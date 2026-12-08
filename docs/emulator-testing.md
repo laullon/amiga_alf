@@ -1,6 +1,6 @@
 # Local emulator testing
 
-Decision date: 2026-12-08. FS-UAE 3.2.35 is installed at `/Applications/FS-UAE.app`; confirmed from its application metadata. It was missed by the earlier PATH-only executable check. The first native image now builds and boots with the internal AROS replacement ROM; see [current UI results](ui-prototype.md).
+Decision date: 2026-12-08. FS-UAE 3.2.35 is installed at `/Applications/FS-UAE.app`; confirmed from its application metadata. It was missed by the earlier PATH-only executable check. The native image builds and boots with Commodore Kickstart 1.3 and the internal AROS replacement ROM; see [current UI results](ui-prototype.md).
 
 ## What the emulator can establish
 
@@ -21,20 +21,20 @@ Ordinary FS-UAE ADF emulation does not establish a connection to a physical Gote
 
 ## Local profile and launch
 
-`emulator/alf-ui.fs-uae` is prepared for the future `build/ALF-UI.adf`. That image is now built by `tools/build_ui.py`. No ROM was found in the standard FS-UAE folders checked; other personal ROM locations were not searched. Use an existing user-supplied Kickstart 1.3 ROM explicitly so a fallback ROM does not get mistaken for KS1.3 validation. Do not copy ROMs into Git.
+`emulator/alf-ui.fs-uae` loads `build/ALF-UI.adf`, built by `tools/build_ui.py`. Use a local copy of the Commodore Kickstart 1.3 ROM outside the repository and select its file explicitly.
 
-Once the image and ROM are available, from the project directory:
+From the project directory, with the image built and your ROM available, run
 
 ```sh
-/Applications/FS-UAE.app/Contents/MacOS/fs-uae emulator/alf-ui.fs-uae --kickstart_file=/absolute/path/to/kick13.rom
+python3 tools/run_ui.py --kickstart /absolute/path/to/kick34005.A500
 ```
 
-This command is a documented invocation, not an already completed boot test. Keep generated images under ignored `build/`; keep machine-specific paths out of the committed profile. User-installed emulator preferences and ROM libraries were not modified.
+Keep generated images under ignored `build/`; keep machine-specific paths out of the committed profile. User-installed emulator preferences and ROM libraries were not modified.
 
-## First UI milestone — achieved with AROS; KS1.3 remains open
+## First UI milestone
 
-A bootable disk now displays a sample list and its native input adapters have been exercised under A500/AROS. Repeat under the provisional A500/KS1.3 configuration with real input delivery. Then add mouse/joystick, artwork and large/empty/error cases. Record emulator version, ROM identity/version, memory configuration, screenshots, observed input behavior and measured memory use with each result. A runnable m68k build toolchain remains the immediate prerequisite; ROM location is needed only when ready to boot.
+The bootable disk and its native input adapters have been tested under A500/AROS and A500/Kickstart 1.3. Physical keyboard, mouse and joystick delivery still need testing. Record emulator version, ROM revision, memory configuration, screenshots, input behavior and memory measurements as tests expand.
 
 ## Sources
 
-Consulted 2026-12-08: [FS-UAE features](https://fs-uae.net/features/) (Amiga models, ADF support and emulated joystick), [getting started](https://fs-uae.net/docs/getting-started/) (A500/KS1.3 setup), [chip memory](https://fs-uae.net/docs/options/chip-memory/), [slow memory](https://fs-uae.net/docs/options/slow-memory/), [Kickstart file](https://fs-uae.net/docs/options/kickstart-file/), [floppy drive zero](https://fs-uae.net/docs/options/floppy-drive-0/) and [keyboard shortcuts](https://fs-uae.net/docs/keyboard-shortcuts/). Local installed-version confirmation is independent of these mutable docs; the supplied profile has not yet been boot-tested against that version.
+Consulted 2026-12-08: [FS-UAE features](https://fs-uae.net/features/) (Amiga models, ADF support and emulated joystick), [getting started](https://fs-uae.net/docs/getting-started/) (A500/KS1.3 setup), [chip memory](https://fs-uae.net/docs/options/chip-memory/), [slow memory](https://fs-uae.net/docs/options/slow-memory/), [Kickstart file](https://fs-uae.net/docs/options/kickstart-file/), [floppy drive zero](https://fs-uae.net/docs/options/floppy-drive-0/) and [keyboard shortcuts](https://fs-uae.net/docs/keyboard-shortcuts/). The profile was tested on the locally installed FS-UAE 3.2.35.

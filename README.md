@@ -38,12 +38,12 @@ The UI boots in local FS-UAE without Workbench and uses a simulated library. Fro
 ```sh
 sh tools/bootstrap_toolchain.sh      # pinned compiler, macOS arm64; local install only
 python3 tools/build_ui.py
-python3 tools/run_ui.py --aros       # built-in replacement ROM; not KS1.3 qualification
-# Alternatively: python3 tools/run_ui.py --kickstart /absolute/path/to/kick13.rom
+python3 tools/run_ui.py --kickstart /absolute/path/to/kick34005.A500
+# Built-in replacement ROM option: python3 tools/run_ui.py --aros
 ```
 
 Arrows up/down select a game; left/right switch categories. Enter/Space opens the simulated launch screen; Enter/Escape returns. F toggles an in-memory favourite. Mouse clicks select rows, tabs and PLAY. The native code also handles port-2 joystick directions/fire; physical controller input is not yet verified. The runner disables keyboard joystick emulation so arrows reach the UI; configure a controller separately when testing one.
 
-![Native A.L.F. UI in FS-UAE](docs/screenshots/alf-menu.png)
+![Native A.L.F. UI in FS-UAE with Kickstart 1.3](docs/screenshots/alf-menu-ks13.png)
 
 See [UI build and test results](docs/ui-prototype.md), [emulator testing](docs/emulator-testing.md) and `emulator/alf-ui.fs-uae`. Images and downloaded tools stay in ignored `build/` and `.local/`.

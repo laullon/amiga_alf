@@ -48,3 +48,10 @@ Accepted ADR 0004: reuse the native UI with a deterministic simulated library se
 7. AROS identifies as 20.05.2015 with ROM CRCs 3AD2601F/A63586E4. Although configured chip/slow memory is 512+512 KB, FS-UAE maps an extra 1 MB of non-autoconfig RAM for AROS. Therefore this is not minimum-RAM/KS1.3 qualification. Measured screen planes total 40,960 bytes; OS/window/font/stack overhead is not yet budgeted. Original ROM, actual controller input, frame timing, NTSC and hardware behavior remain unverified.
 8. Added UI state tests (including 20,000 action invariant checks) and ADF/HUNK checksum/bounds tests. All 17 host tests pass; the full five-state native capture also passed. Rebuilt normal image afterward; its hash is unchanged. Documented ADR 0005, run commands, license provenance, test limits and remaining work in `docs/ui-prototype.md`.
 9. Prepared this increment for commit/push to the existing private repository. Next: manual host keyboard/mouse/controller checks, original KS1.3 ROM validation, memory/performance profiling and richer library artwork/data. Gotek launch and reset return remain separate feasibility gates.
+
+
+## 2026-12-08 — Commodore Kickstart 1.3 test
+
+Found `kick34005.A500` in the user-supplied BIOS folder. Verified its 262,144-byte size and SHA-1 `891e9a547772fe0c6c19b610baf8bc4ea7fcb785` against FS-UAE's published A500 ROM identity. The emulator loaded the supplied file directly and reported CRC32 `C4F0F55F`. The ROM stayed on the mounted volume.
+
+Added the optional `--kickstart` argument to the existing smoke runner. It stores captures separately from AROS results. All five scripted UI states completed in FS-UAE 3.2.35 with the original ROM and an A500 profile of 512 KiB chip plus 512 KiB slow RAM. Visually inspected the frames. The native UI and ADF needed no changes. All 17 host tests passed. Opened the regular ADF with the same ROM for hands-on testing. The smoke run used UAE's diagnostic extension for frame capture. Physical input and actual Amiga/Gotek behavior are pending.

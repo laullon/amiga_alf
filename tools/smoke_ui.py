@@ -17,15 +17,19 @@ ROOT = Path(__file__).resolve().parents[1]
 EMULATOR = '/Applications/FS-UAE.app/Contents/MacOS/fs-uae'
 
 
-def run():
-    out = ROOT / 'build/screenshots'
+def run(kickstart=None):
+    mode = 'kickstart' if kickstart else 'aros'
+    out = ROOT / ('build/screenshots-kickstart' if kickstart else 'build/screenshots')
     out.mkdir(parents=True, exist_ok=True)
     image = ROOT / 'build/ALF-UI-smoke.adf'
     if not image.is_file():
         raise ValueError('run python3 tools/build_ui.py --smoke first')
+    if kickstart and not kickstart.is_file():
+        raise ValueError('Kickstart file does not exist')
+    rom = str(kickstart.resolve()) if kickstart else 'internal'
     command = [EMULATOR, str(ROOT / 'emulator/alf-ui.fs-uae'),
-        f'--floppy_drive_0={image}', '--kickstart_file=internal',
-        f'--base-dir={ROOT / "build/fs-uae-smoke"}', '--fullscreen=0',
+        f'--floppy_drive_0={image}', f'--kickstart_file={rom}',
+        f'--base-dir={ROOT / f"build/fs-uae-smoke-{mode}"}', '--fullscreen=0',
         '--automatic_input_grab=0', '--initial_input_grab=0', '--joystick_port_1=none',
         '--console_debugger=1', '--uae_boot_rom_uae=full']
     process = subprocess.Popen(command, cwd=ROOT, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
@@ -91,7 +95,10 @@ def run():
 
 
 if __name__ == '__main__':
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--kickstart', type=Path, help='path to your Kickstart ROM (default: built-in AROS)')
+    args = parser.parse_args()
     try:
-        run()
+        run(args.kickstart)
     except (OSError, ValueError, RuntimeError, TimeoutError) as error:
         raise SystemExit(f'ui-smoke: {error}')

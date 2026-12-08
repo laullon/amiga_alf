@@ -22,9 +22,25 @@ Pinned compiler: [AmigaPorts v16.2-rc27](https://github.com/AmigaPorts/m68k-amig
 
 `build/ui-build.json` records payload/image sizes, hunk allocation size and SHA-256 for each local normal build. The current program's screen bitplanes consume 40,960 bytes; its executable hunks use roughly 4.3 KiB. These numbers exclude all OS/window/font/stack allocations and are not a total RAM benchmark.
 
-## Emulator validation actually performed
+## Commodore Kickstart 1.3 emulator validation
 
-FS-UAE 3.2.35, A500/68000/OCS, PAL, configured 512 KB chip + 512 KB slow RAM, built-in AROS ROMs (20.05.2015; core CRCs 3AD2601F and A63586E4). The emulator also maps two extra 512 KB non-autoconfig regions for AROS: **this run does not qualify a real 1 MB / Kickstart 1.3 machine.** No original Kickstart ROM has been supplied or used.
+The supplied `kick34005.A500` is the 256 KiB Commodore Kickstart 1.3 rev 34.5 ROM. Its SHA-1 is `891e9a547772fe0c6c19b610baf8bc4ea7fcb785`, matching the [preferred A500 ROM documented by FS-UAE](https://fs-uae.net/docs/kickstart-roms/). The emulator reported CRC32 `C4F0F55F` and mapped 512 KiB chip RAM plus 512 KiB slow RAM. The A500/68000 booted from the launcher disk without Workbench or an HDD.
+
+The scripted native checks passed for the menu, keyboard selection, simulated launch, empty favourites and mouse selection. The smoke image uses UAE's diagnostic ROM for frame capture and exercises the input adapters directly. Physical input delivery and the Amiga/Gotek remain separate checks.
+
+![A.L.F. running with Kickstart 1.3](screenshots/alf-menu-ks13.png)
+
+```sh
+python3 tools/run_ui.py --kickstart /absolute/path/to/kick34005.A500
+python3 tools/build_ui.py --smoke
+python3 tools/smoke_ui.py --kickstart /absolute/path/to/kick34005.A500
+```
+
+Kickstart smoke captures go to `build/screenshots-kickstart/`. The command reads the ROM directly from its supplied path. The ROM stays outside the repository and generated disk.
+
+## Earlier AROS validation
+
+FS-UAE 3.2.35, A500/68000/OCS, PAL, configured 512 KB chip + 512 KB slow RAM, built-in AROS ROMs (20.05.2015; core CRCs 3AD2601F and A63586E4). The emulator also maps two extra 512 KB non-autoconfig regions for AROS: **this run does not qualify a real 1 MB / Kickstart 1.3 machine.**
 
 The application booted without Workbench/HDD. A separate smoke image exercised the native raw-key adapter for down, Enter, Escape and F, and the mouse coordinate adapter for filter/row selection. Captured initial menu, next selection, simulated launch dialog, empty favourites and mouse-selected row. These scripted calls test native UI code on the emulated CPU; they do not prove physical host-key, mouse or joystick event delivery.
 
@@ -50,7 +66,7 @@ Direct macOS capture/input probes reported unavailable permissions. No permissio
 
 17 host unit tests pass, including fixed DA wire vectors, catalog/slot inspection, UI state invariants over 20,000 actions, and boot checksum/HUNK parser rejection cases. The native UI and bootblock compile with warnings treated as errors. The packer accepts only the loader's bounded executable subset (up to 32 hunks and 16-bit copy/relocation counts), validates relocation ranges and emits the Amiga boot checksum.
 
-The renderer currently redraws a single-buffered screen on changes; frame time, tearing and physical hardware responsiveness are unmeasured. Bootloader disk-read retry is unbounded, and failure recovery is prototype quality. Keyboard/controller delivery, KS1.3, actual RAM limits, NTSC and hardware graphics still need validation. Native screen inspection establishes rendering and state transitions only; Gotek transport, session changes, saves and automatic reset return remain separate work.
+The renderer currently redraws a single-buffered screen on changes; frame time, tearing and physical hardware responsiveness are unmeasured. Bootloader disk-read retry is unbounded, and failure recovery is prototype quality. Physical keyboard, mouse and controller delivery, minimum RAM beyond the tested profile, NTSC and real hardware graphics still need validation. Native screen inspection establishes rendering and state transitions only; Gotek transport, session changes, saves and automatic reset return remain separate work.
 
 ## Sources and decisions
 
