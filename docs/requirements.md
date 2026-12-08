@@ -1,0 +1,21 @@
+# Requirements and assumptions
+
+## User requirements
+
+R1. Boot a native menu on an Amiga without an HDD.
+R2. Browse games, categories, favourites and artwork with keyboard, joystick and mouse.
+R3. Select a game and reboot into its first disk.
+R4. Restrict physical Gotek disk selection to the selected multidisk session where feasible.
+R5. Return to menu after soft or hard restart. Distinguish launcher-triggered reboot from later player reboot.
+R6. Preserve the existing USB collection; document steps, decisions, tests and unresolved assumptions. Ask only when blocked.
+R7. Do not flash hardware or change external repositories within this phase.
+
+## Tentative constraints
+
+Kickstart 1.3; 1 MB RAM, split unknown; A500/68000/OCS; software-only; ADF; no HDD; FlashFloppy; Gotek MCU unknown. Original discussion proposed 512 KB and Rust, but neither is a confirmed requirement. PAL 320×256 is a provisional design target; NTSC remains open.
+
+## Acceptance gates
+
+Phase zero: pinned source evidence, executable host experiments and explicit gaps. Native spike: reproducible boot image, input, DA signature read and selection on emulator/hardware. Launch gate: selection acknowledged, first disk mounted, reboot boots it. Session gate: physical controls expose only the intended disks, saves remain usable. Return gate: cold power cycle and warm reset separately demonstrated across games without false menu returns.
+
+A hard reset that retains Gotek power must be tested separately from a complete power cycle. No HDD assumption avoids a priority conflict but does not prove Kickstart boot behavior.

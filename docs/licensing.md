@@ -1,0 +1,3 @@
+# Licensing and provenance
+
+A.L.F. license decision is pending; no blanket third-party relicensing is implied. FlashFloppy COPYING uses public-domain/Unlicense terms with explicit FATFS and USB exceptions. The selector README identifies GPLv3; individual files also contain GPLv2-or-later notices. Any reuse must preserve notices and satisfy the applicable licenses; review COPYING_FULL and each incorporated file before distribution. Current experiments are independently written from observed interfaces. The ignored upstream clones retain their own licenses. Do not distribute copyrighted ROMs, games or scraped artwork without permission.
