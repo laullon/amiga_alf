@@ -58,4 +58,6 @@ Added the optional `--kickstart` argument to the existing smoke runner. It store
 
 ## 2026-12-08 — Keep Kickstart local
 
-The user asked to keep Kickstart out of GitHub. FS-UAE reads the ROM from the local `ArcadeBackup` volume. Checked tracked files and reachable Git history, and added ignore patterns for ROM filenames and a local `Kickstarts/` directory.
+The user asked to keep Kickstart out of GitHub. At the time, FS-UAE read the ROM directly from the mounted `ArcadeBackup` network share. Checked tracked files and reachable Git history, and added ignore patterns for ROM filenames and a local `Kickstarts/` directory.
+
+`ArcadeBackup` is a remote SMB share. Copied the verified ROM to `.local/roms/kick34005.A500` on the Mac and confirmed Git ignores it. The five scripted FS-UAE checks passed with the local copy.
