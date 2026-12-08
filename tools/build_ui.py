@@ -104,7 +104,7 @@ def build(toolchain, smoke=False):
     subprocess.run(common + ['-Os', '-fomit-frame-pointer', '-fno-builtin', '-nostdlib',
         '-Wall', '-Wextra', '-Werror', '-I', 'amiga/ui', '-Wa,--register-prefix-optional',
         '-Wl,-s', '-o', 'build/alf-ui', 'amiga/ui/start.S', 'amiga/ui/model.c',
-        'amiga/ui/main.c', '-lgcc'], cwd=ROOT, check=True)
+        'amiga/ui/main.c', 'amiga/ui/compact_font.c', '-lgcc'], cwd=ROOT, check=True)
     subprocess.run(common + ['-c',
         '-Wa,--register-prefix-optional,--bitwise-or,--base-size-default-16,--disp-size-default-16,--pcrel',
         'amiga/boot/bootblock.S', '-o', 'build/bootblock.o'], cwd=ROOT, check=True)

@@ -1,6 +1,7 @@
 /* Native, no-Workbench UI spike. Uses V34-era Intuition/graphics calls. */
 #include <exec/types.h>
 #include <exec/execbase.h>
+#include <exec/memory.h>
 #include <intuition/intuition.h>
 #include <intuition/screens.h>
 #include <graphics/gfxbase.h>
@@ -16,6 +17,12 @@ struct IntuitionBase *IntuitionBase;
 static struct Screen *screen;
 static struct Window *window;
 static struct RastPort *rp;
+static struct RastPort preview_port;
+static struct BitMap preview_bitmap;
+static int origin_x, origin_y;
+static struct alf_ui displayed;
+static unsigned int displayed_favourites;
+struct TextFont *alf_open_compact_font(void);
 static struct alf_ui ui;
 enum pen {
     INK, PANEL, RULE, MUTED, MINT, HIGHLIGHT, WHITE, GOLD,
@@ -24,7 +31,8 @@ enum pen {
 enum {
     TAB_Y = 47, TAB_HEIGHT = 18, LIST_X = 8, LIST_Y = 86,
     LIST_WIDTH = 165, ROW_STEP = 22, ROW_HEIGHT = 20,
-    CARD_X = 184, CARD_WIDTH = 128,
+    CARD_X = 184, CARD_Y = 73, CARD_WIDTH = 128, CARD_HEIGHT = 145,
+    DEPTH = 4, PREVIEW_PLANE_BYTES = CARD_WIDTH / 8 * CARD_HEIGHT,
     PLAY_X = 190, PLAY_Y = 195, PLAY_WIDTH = 116, PLAY_HEIGHT = 18,
     ART_X = 188, ART_Y = 77, ART_WIDTH = 120, ART_HEIGHT = 70
 };
@@ -33,7 +41,7 @@ static const UWORD palette[16] = {
 #include "palette.inc"
 };
 static struct TextAttr font = {(STRPTR)"topaz.font", 8, 0, FPF_ROMFONT};
-static struct NewScreen ns = {0, 0, 320, 256, 4, 6, 0, 0,
+static struct NewScreen ns = {0, 0, 320, 256, DEPTH, 6, 0, 0,
     CUSTOMSCREEN | SCREENQUIET, &font, 0, 0, 0};
 static struct NewWindow nw = {0, 0, 320, 256, 6, 0,
     IDCMP_RAWKEY | IDCMP_MOUSEBUTTONS,
@@ -43,6 +51,8 @@ static struct NewWindow nw = {0, 0, 320, 256, 6, 0,
 static void box(int x, int y, int w, int h, int color)
 {
     SetAPen(rp, color);
+    x -= origin_x;
+    y -= origin_y;
     RectFill(rp, x, y, x + w - 1, y + h - 1);
 }
 static void label(int x, int baseline, int color, const char *s)
@@ -50,7 +60,7 @@ static void label(int x, int baseline, int color, const char *s)
     int n = 0;
     while (s[n]) n++;
     SetAPen(rp, color);
-    Move(rp, x, baseline);
+    Move(rp, x - origin_x, baseline - origin_y);
     Text(rp, (CONST_STRPTR)s, n);
 }
 static void number(int x, int y, int color, unsigned char n)
@@ -83,8 +93,8 @@ static void logo(void)
 static void line(int x0, int y0, int x1, int y1, int color)
 {
     SetAPen(rp, color);
-    Move(rp, ART_X + x0, ART_Y + y0);
-    Draw(rp, ART_X + x1, ART_Y + y1);
+    Move(rp, ART_X + x0 - origin_x, ART_Y + y0 - origin_y);
+    Draw(rp, ART_X + x1 - origin_x, ART_Y + y1 - origin_y);
 }
 static void pixel_box(int x, int y, int w, int h, int color)
 {
@@ -207,21 +217,25 @@ static void art(unsigned char game)
     else space_scene(game);
     pixel_box(0, ART_HEIGHT - 1, ART_WIDTH, 1, RULE);
 }
+static void draw_row(int row)
+{
+    unsigned char index = row + ui.first, id = ui.ids[index];
+    int y = LIST_Y + row * ROW_STEP;
+    int selected = ui.selected == index;
+    box(LIST_X, y, LIST_WIDTH, ROW_HEIGHT, selected ? MINT : PANEL);
+    if (selected) box(LIST_X, y, 2, ROW_HEIGHT, HIGHLIGHT);
+    label(17, y + 9, selected ? INK : WHITE, alf_games[id].title);
+    label(17, y + 17, selected ? INK : MUTED, alf_games[id].genre);
+    if (alf_games[id].favourite) label(161, y + 9, selected ? INK : GOLD, "*");
+}
 static void draw_list(void)
 {
     int row;
+    box(LIST_X, 69, 172, 150, INK);
     label(LIST_X, 78, MUTED, "GAMES");
     number(155, 78, MUTED, ui.count);
-    for (row = 0; row < ALF_VISIBLE_ROWS && row + ui.first < ui.count; row++) {
-        unsigned char index = row + ui.first, id = ui.ids[index];
-        int y = LIST_Y + row * ROW_STEP;
-        int selected = ui.selected == index;
-        box(LIST_X, y, LIST_WIDTH, ROW_HEIGHT, selected ? MINT : PANEL);
-        if (selected) box(LIST_X, y, 2, ROW_HEIGHT, HIGHLIGHT);
-        label(17, y + 9, selected ? INK : WHITE, alf_games[id].title);
-        label(17, y + 18, selected ? INK : MUTED, alf_games[id].genre);
-        if (alf_games[id].favourite) label(161, y + 9, selected ? INK : GOLD, "*");
-    }
+    for (row = 0; row < ALF_VISIBLE_ROWS && row + ui.first < ui.count; row++)
+        draw_row(row);
     if (ui.count > ALF_VISIBLE_ROWS) {
         int height = ROW_STEP * ALF_VISIBLE_ROWS - 2;
         int thumb = height * ALF_VISIBLE_ROWS / ui.count;
@@ -234,9 +248,9 @@ static void draw_list(void)
         label(16, 129, MUTED, "ADD WITH F IN ALL");
     }
 }
-static void draw_preview(unsigned char game)
+static void paint_preview(unsigned char game)
 {
-    box(CARD_X, 73, CARD_WIDTH, 145, PANEL);
+    box(CARD_X, CARD_Y, CARD_WIDTH, CARD_HEIGHT, PANEL);
     if (game == ALF_NO_GAME) {
         label(200, 124, MUTED, "NO GAME");
         label(200, 140, MUTED, "SELECTED");
@@ -248,38 +262,126 @@ static void draw_preview(unsigned char game)
     number(250, 175, GOLD, alf_games[game].disks);
     label(263, 175, MUTED, alf_games[game].disks == 1 ? "DISK" : "DISKS");
     box(PLAY_X, PLAY_Y, PLAY_WIDTH, PLAY_HEIGHT, MINT);
-    label(203, 207, INK, "PLAY DEMO >");
+    label(PLAY_X + (PLAY_WIDTH - TextLength(rp, (CONST_STRPTR)"PLAY DEMO >", 11)) / 2,
+          207, INK, "PLAY DEMO >");
 }
-static void draw(void)
+static void init_preview(struct TextFont *text_font)
 {
-    static const char *tabs[4] = {"ALL", "ACTION", "RACING", "FAVS"};
-    unsigned char game = alf_ui_game(&ui);
+    UBYTE *pixels;
+    int i;
+    /* The classic planar buffer works on our Kickstart target. Newer graphics
+     * drivers can draw the card directly on the screen's own RastPort. */
+    if (GfxBase->LibNode.lib_Version >= 39) return;
+    pixels = AllocMem(DEPTH * PREVIEW_PLANE_BYTES, MEMF_CHIP | MEMF_CLEAR);
+    if (!pixels) return;
+    InitBitMap(&preview_bitmap, DEPTH, CARD_WIDTH, CARD_HEIGHT);
+    for (i = 0; i < DEPTH; i++)
+        preview_bitmap.Planes[i] = pixels + i * PREVIEW_PLANE_BYTES;
+    InitRastPort(&preview_port);
+    preview_port.BitMap = &preview_bitmap;
+    SetFont(&preview_port, text_font);
+    SetDrMd(&preview_port, JAM1);
+}
+static void draw_preview(unsigned char game)
+{
+    if (!preview_port.BitMap) {
+        paint_preview(game);
+        return;
+    }
+    /* Assemble the whole card off screen so its background never flashes. */
+    WaitBlit();
+    rp = &preview_port;
+    origin_x = CARD_X;
+    origin_y = CARD_Y;
+    paint_preview(game);
+    origin_x = origin_y = 0;
+    rp = window->RPort;
+    WaitBlit();
+    BltBitMapRastPort(&preview_bitmap, 0, 0, rp, CARD_X, CARD_Y, CARD_WIDTH, CARD_HEIGHT, 0xc0);
+}
+static void draw_tab(int index)
+{
+    static const char *names[] = {"ALL", "ACTION", "RACING", "FAVS"};
+    int x = tab_edges[index];
+    int selected = ui.filter == index;
+    box(x, TAB_Y, tab_edges[index + 1] - x - 4, TAB_HEIGHT, selected ? MINT : PANEL);
+    label(x + 7, TAB_Y + 12, selected ? INK : MUTED, names[index]);
+}
+static void draw_dialog(unsigned char game)
+{
+    box(34, 88, 252, 104, MINT);
+    box(36, 90, 248, 100, PANEL);
+    label(48, 110, GOLD, "SIMULATED LAUNCH");
+    label(48, 133, WHITE, alf_games[game].title);
+    label(48, 151, MUTED, "NO DISK WAS LOADED");
+    box(48, 161, 224, 1, RULE);
+    label(48, 179, HIGHLIGHT, "ENTER / ESC TO RETURN");
+}
+static void draw_static(void)
+{
     int i;
     box(0, 0, 320, 256, INK);
     logo();
     label(106, 22, WHITE, "AMIGA GAME LIBRARY");
     box(8, 39, 304, 1, RULE);
-    for (i = 0; i < 4; i++) {
-        int x = tab_edges[i];
-        int selected = ui.filter == i;
-        box(x, TAB_Y, tab_edges[i + 1] - x - 4, TAB_HEIGHT, selected ? MINT : PANEL);
-        label(x + 7, TAB_Y + 12, selected ? INK : MUTED, tabs[i]);
-    }
+    for (i = 0; i < 4; i++) draw_tab(i);
     draw_list();
-    draw_preview(game);
+    draw_preview(alf_ui_game(&ui));
     box(8, 224, 304, 1, RULE);
     label(8, 237, WHITE, "ARROWS MOVE / FILTER   ENTER PLAY");
     label(8, 249, GOLD, "F FAVOURITE");
     label(200, 249, MUTED, "SAMPLE LIBRARY");
-    if (ui.modal && game != ALF_NO_GAME) {
-        box(34, 88, 252, 104, MINT);
-        box(36, 90, 248, 100, PANEL);
-        label(48, 110, GOLD, "SIMULATED LAUNCH");
-        label(48, 133, WHITE, alf_games[game].title);
-        label(48, 151, MUTED, "NO DISK WAS LOADED");
-        box(48, 161, 224, 1, RULE);
-        label(48, 179, HIGHLIGHT, "ENTER / ESC TO RETURN");
+}
+static unsigned int favourites(void)
+{
+    unsigned int mask = 0;
+    int i;
+    for (i = 0; i < ALF_GAME_COUNT; i++) {
+        if (alf_games[i].favourite) mask |= 1u << i;
     }
+    return mask;
+}
+static int list_changed(void)
+{
+    int i;
+    if (ui.count != displayed.count || ui.first != displayed.first || ui.filter != displayed.filter)
+        return 1;
+    for (i = ui.first; i < ui.count && i < ui.first + ALF_VISIBLE_ROWS; i++) {
+        if (ui.ids[i] != displayed.ids[i]) return 1;
+    }
+    return 0;
+}
+static void redraw(void)
+{
+    unsigned char game = alf_ui_game(&ui);
+    unsigned int current_favourites = favourites();
+    unsigned int changed_favourites = current_favourites ^ displayed_favourites;
+    int changed_game = game != alf_ui_game(&displayed);
+    int uncovered = displayed.modal && !ui.modal;
+    int row;
+
+    if (ui.filter != displayed.filter) {
+        draw_tab(displayed.filter);
+        draw_tab(ui.filter);
+    }
+    if (uncovered) {
+        /* Restore the gap between the two panels as well as their contents. */
+        box(180, 88, CARD_X - 180, 104, INK);
+    }
+    if (uncovered || list_changed()) {
+        draw_list();
+    } else {
+        for (row = 0; row < ALF_VISIBLE_ROWS && row + ui.first < ui.count; row++) {
+            unsigned char index = row + ui.first;
+            if ((index == ui.selected) != (index == displayed.selected)
+                || (changed_favourites & (1u << ui.ids[index])))
+                draw_row(row);
+        }
+    }
+    if (uncovered || changed_game) draw_preview(game);
+    if (ui.modal && game != ALF_NO_GAME) draw_dialog(game);
+    CopyMem(&ui, &displayed, sizeof(displayed));
+    displayed_favourites = current_favourites;
 }
 static int rawkey(UWORD code)
 {
@@ -317,6 +419,7 @@ static int mouse(int x, int y)
 void ui_main(void)
 {
     struct IntuiMessage *message;
+    struct TextFont *compact;
     unsigned int previous = 0, held = 0;
     IntuitionBase = (struct IntuitionBase *)OpenLibrary((CONST_STRPTR)"intuition.library", 0);
     GfxBase = (struct GfxBase *)OpenLibrary((CONST_STRPTR)"graphics.library", 0);
@@ -327,26 +430,35 @@ void ui_main(void)
     window = OpenWindow(&nw);
     if (!window) { CloseScreen(screen); return; }
     rp = window->RPort;
+    compact = alf_open_compact_font();
+    if (compact) SetFont(rp, compact);
+    init_preview(rp->Font);
     SetDrMd(rp, JAM1);
     LoadRGB4(&screen->ViewPort, palette, 16);
     alf_ui_init(&ui);
-    draw();
+    CopyMem(&ui, &displayed, sizeof(displayed));
+    displayed_favourites = favourites();
+    draw_static();
 #ifdef ALF_UI_SMOKE
     /* Test-only scripted calls use the same input adapters and renderer.
      * Break after completed frames so the host can read actual chip planes. */
     {
         extern void alf_smoke_break(struct BitMap *bitmap);
         WaitTOF(); WaitTOF(); alf_smoke_break(rp->BitMap);
-        rawkey(0x4d); draw();
+        rawkey(0x4d); redraw();
         WaitTOF(); WaitTOF(); alf_smoke_break(rp->BitMap);
-        rawkey(0x44); draw();
+        rawkey(0x44); redraw();
         WaitTOF(); WaitTOF(); alf_smoke_break(rp->BitMap);
-        rawkey(0x45); mouse(250, 58); rawkey(0x23); draw();
+        rawkey(0x45); redraw();
         WaitTOF(); WaitTOF(); alf_smoke_break(rp->BitMap);
-        mouse(20, 58); mouse(20, 115); draw();
+        rawkey(0x23); redraw();
+        WaitTOF(); WaitTOF(); alf_smoke_break(rp->BitMap);
+        rawkey(0x23); mouse(250, 58); rawkey(0x23); redraw();
+        WaitTOF(); WaitTOF(); alf_smoke_break(rp->BitMap);
+        mouse(20, 58); mouse(20, 115); redraw();
         WaitTOF(); WaitTOF(); alf_smoke_break(rp->BitMap);
         for (int step = 0; step < 6; step++) rawkey(0x4d);
-        rawkey(0x4c); draw();
+        rawkey(0x4c); redraw();
         WaitTOF(); WaitTOF(); alf_smoke_break(rp->BitMap);
     }
 #endif
@@ -379,6 +491,6 @@ void ui_main(void)
         }
         if (state && held < 1000) held++;
         previous = state;
-        if (dirty) draw();
+        if (dirty) redraw();
     }
 }

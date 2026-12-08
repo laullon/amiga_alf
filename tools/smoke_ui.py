@@ -17,6 +17,37 @@ ROOT = Path(__file__).resolve().parents[1]
 EMULATOR = '/Applications/FS-UAE.app/Contents/MacOS/fs-uae'
 
 
+def verify_frame_changes(out):
+    def changed_pixels(before, after):
+        plane_pairs = [((out / f'{before}-p{i}.bin').read_bytes(),
+                        (out / f'{after}-p{i}.bin').read_bytes()) for i in range(4)]
+        for offset in range(10240):
+            changed = 0
+            for left, right in plane_pairs:
+                changed |= left[offset] ^ right[offset]
+            for bit in range(8):
+                if changed & (0x80 >> bit):
+                    yield ((offset % 40) * 8 + bit, offset // 40)
+
+    cases = [
+        ('menu', 'selected', [(8, 86, 173, 106), (8, 108, 173, 128), (184, 73, 312, 218)]),
+        ('selected', 'dismiss', []),
+        ('dismiss', 'favourite', [(8, 108, 173, 128)]),
+    ]
+    for before, after, bounds in cases:
+        changed_regions = set()
+        for x, y in changed_pixels(before, after):
+            for index, (left, top, right, bottom) in enumerate(bounds):
+                if left <= x < right and top <= y < bottom:
+                    changed_regions.add(index)
+                    break
+            else:
+                raise RuntimeError(f'{before} → {after}: unexpected pixel change at {x},{y}')
+        if len(changed_regions) != len(bounds):
+            raise RuntimeError(f'{before} → {after}: expected changes in all affected regions')
+    print('Verified selection, dialog restoration and favourite frame differences', flush=True)
+
+
 def run(kickstart=None):
     mode = 'kickstart' if kickstart else 'aros'
     out = ROOT / ('build/screenshots-kickstart' if kickstart else 'build/screenshots')
@@ -58,7 +89,7 @@ def run(kickstart=None):
         process.stdin.write((command + '\n').encode())
         process.stdin.flush()
 
-    stages = ['menu', 'selected', 'launch', 'empty', 'mouse', 'scroll']
+    stages = ['menu', 'selected', 'launch', 'dismiss', 'favourite', 'empty', 'mouse', 'scroll']
     try:
         for stage in stages:
             state = prompt()
@@ -84,6 +115,7 @@ def run(kickstart=None):
         process.wait(timeout=15)
         if process.returncode:
             raise RuntimeError(f'emulator exit {process.returncode}')
+        verify_frame_changes(out)
     finally:
         if process.poll() is None:
             process.terminate()
