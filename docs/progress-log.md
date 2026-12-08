@@ -55,3 +55,7 @@ Accepted ADR 0004: reuse the native UI with a deterministic simulated library se
 Found `kick34005.A500` in the user-supplied BIOS folder. Verified its 262,144-byte size and SHA-1 `891e9a547772fe0c6c19b610baf8bc4ea7fcb785` against FS-UAE's published A500 ROM identity. The emulator loaded the supplied file directly and reported CRC32 `C4F0F55F`. The ROM stayed on the mounted volume.
 
 Added the optional `--kickstart` argument to the existing smoke runner. It stores captures separately from AROS results. All five scripted UI states completed in FS-UAE 3.2.35 with the original ROM and an A500 profile of 512 KiB chip plus 512 KiB slow RAM. Visually inspected the frames. The native UI and ADF needed no changes. All 17 host tests passed. Opened the regular ADF with the same ROM for hands-on testing. The smoke run used UAE's diagnostic extension for frame capture. Physical input and actual Amiga/Gotek behavior are pending.
+
+## 2026-12-08 — Keep Kickstart local
+
+The user asked to keep Kickstart out of GitHub. FS-UAE reads the ROM from the local `ArcadeBackup` volume. Checked tracked files and reachable Git history, and added ignore patterns for ROM filenames and a local `Kickstarts/` directory.

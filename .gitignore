@@ -4,3 +4,9 @@ __pycache__/
 build/
 .DS_Store
 .local/
+
+# Local Amiga ROM images and ROM keys.
+*.[rR][oO][mM]
+[kK][iI][cC][kK][0-9]*
+[rR][oO][mM].[kK][eE][yY]
+[kK][iI][cC][kK][sS][tT][aA][rR][tT][sS]/
