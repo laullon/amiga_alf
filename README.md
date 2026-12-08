@@ -30,3 +30,7 @@ The initial native C payload core is host-tested; no m68k binary or floppy trans
 - [Requirements](docs/requirements.md), [architecture](docs/architecture.md), [research](docs/research-log.md), [roadmap](docs/roadmap.md), [progress](docs/progress-log.md), [decisions](docs/adr/README.md), [launch sequence](docs/launch-sequence.md) and [reset experiment](docs/reset-experiment.md).
 
 No ROMs, games, artwork, firmware binaries or upstream source are redistributed by this repository. Licensing for A.L.F. is pending; upstream licenses remain applicable. See [license notes](docs/licensing.md).
+
+## UI development in an emulator
+
+FS-UAE is installed locally. The planned native UI test build will boot without Workbench and use a simulated library instead of Gotek communication. See [emulator testing](docs/emulator-testing.md) and `emulator/alf-ui.fs-uae`. The profile is prepared; a bootable UI image still needs to be built.

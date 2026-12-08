@@ -27,3 +27,11 @@ Joystick/mouse, search/categories, bounded artwork caching, favourites/recent ga
 ## Phase 4 — release qualification
 
 Known MCU matrix, reproducible builds, recovery instructions, game compatibility and reset false-positive tests. Hardware flashing requires separate authorization.
+
+## Emulator UI track — ADR 0004
+
+- [x] Locate installed FS-UAE and prepare a provisional A500/1 MB profile.
+- [ ] Establish native toolchain and build ALF-UI.adf with deterministic sample data.
+- [ ] Boot without Workbench; verify keyboard list navigation and sample selection.
+- [ ] Add mouse/joystick, artwork and empty/large/error catalog cases.
+- [ ] Repeat on target hardware; keep Gotek integration evidence separate.

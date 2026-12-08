@@ -30,3 +30,9 @@ Relocation succeeded. All five tests passed again at the new location. Created p
 6. Consulted AmigaOS boot documentation; general DF0/no-HDD route has support, exact KS1.3 behavior remains open. Found ffemu cannot transfer floppy data. Docker daemon is stopped; no native cross-compiler found. No packages installed, hardware flashed or upstream source modified.
 7. Added reset experiment matrix, updated README/roadmap and documented every new source, assumption and limitation. Next: choose/pin an isolated m68k toolchain and portable ADF packaging route, then implement a minimal native boot/read-signature experiment. Actual remount readiness, recoverable session writes and reset discrimination remain gates.
 8. Final CLI smoke check successfully inspected a synthetic two-drive sparse-slot config. `git diff --check` passed. Prepared this increment for commit and push to the existing private `main`; no upstream repositories or hardware are changed.
+
+## 2026-12-08 — Local emulator UI testing
+
+User proposed using local Amiga emulation for graphical testing separately from Gotek interaction. Found FS-UAE and FS-UAE Launcher in Applications; FS-UAE metadata reports 3.2.35. Earlier PATH-only check had missed it. Checked official model/input/config documentation and standard local FS-UAE folders; no ROM found in those checked locations. Did not search unrelated personal directories or change emulator preferences.
+
+Accepted ADR 0004: reuse the native UI with a deterministic simulated library service for emulator builds. Added an A500/1 MB provisional profile and documented launch command, input/graphics test scope and limitations. Workbench/HDD remain unnecessary. No boot image exists yet, so no UI boot was attempted. Native toolchain and image creation precede the first run; ask for ROM location only when it blocks that run. Gotek transport, session remount and reset return still need separate hardware validation.

@@ -1,0 +1,10 @@
+[fs-uae]
+# A.L.F. UI test profile; requires the future build/ALF-UI.adf.
+# Run with a user-supplied Kickstart 1.3 ROM explicitly selected.
+amiga_model = A500
+# Provisional 1 MB layout: 512 KB chip + 512 KB slow RAM.
+chip_memory = 512
+slow_memory = 512
+floppy_drive_0 = $config/../build/ALF-UI.adf
+# No hard-drive directory or Workbench disk is configured.
+# Configure keyboard/mouse/gamepad mappings in FS-UAE as needed.
