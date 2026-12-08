@@ -17,3 +17,5 @@ Next: native build/toolchain feasibility, authoritative boot-priority evidence, 
 ## 2026-12-08 — Relocation and GitHub publication
 
 User requested moving the project to `/Users/laullon/dev/amiga_alf` and pushing it to GitHub. Selected `laullon/amiga_alf`, private by default because visibility was unspecified. Move the entire workspace, including ignored upstream reference clones; those clones remain excluded from GitHub. Initial project files will be committed and pushed on `main`. Publication result is recorded after verification.
+
+Relocation succeeded. All five tests passed again at the new location. Created private repository https://github.com/laullon/amiga_alf and pushed initial commit `cc94188` to `main`; origin tracking configured. Upstream reference clones were not included.
