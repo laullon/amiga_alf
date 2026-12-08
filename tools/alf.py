@@ -4,6 +4,11 @@ import json
 from pathlib import Path
 import struct
 
+# Direct execution and import-based tests both resolve the local inspector.
+import sys
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from hxc import inspect_config
+
 SIGNATURE = b'HxCFEDA\0'
 
 
@@ -49,6 +54,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     sub = parser.add_subparsers(dest='action', required=True)
     sub.add_parser('scan').add_argument('root')
+    sub.add_parser('inspect-hxc').add_argument('config')
     cmd = sub.add_parser('command')
     cmd.add_argument('command', choices=['select-slot', 'set-lba'])
     cmd.add_argument('value', type=lambda v: int(v, 0))
@@ -56,6 +62,8 @@ def main():
     try:
         if args.action == 'scan':
             print(json.dumps(scan(args.root), indent=2, ensure_ascii=False))
+        elif args.action == 'inspect-hxc':
+            print(json.dumps(inspect_config(args.config), indent=2))
         else:
             print(command_sector(args.command, args.value).hex())
     except (OSError, ValueError) as error:

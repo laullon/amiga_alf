@@ -7,7 +7,9 @@
 - [x] Implement read-only catalog and DA command encoding experiments.
 - [ ] Reproduce a native selector build using an isolated, pinned toolchain.
 - [ ] Verify Amiga boot priority/KS1.3 against authoritative documentation.
-- [ ] Trace DA mount completion and HXCSDFE slot/config write behavior.
+- [x] Trace DA mount boundary and HXCSDFE slot/config writes in pinned source.
+- [x] Add portable C payload core and bounded read-only HxC v2 inspection.
+- [ ] Validate actual DA exit/remount readiness and recoverable config updates on disposable media.
 - [ ] Measure reset observability; decide whether automatic return is feasible.
 
 ## Phase 1 — native vertical slice

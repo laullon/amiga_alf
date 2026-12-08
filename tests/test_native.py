@@ -1,0 +1,20 @@
+"""Compile and execute the future launcher's portable C payload core."""
+from pathlib import Path
+import shutil
+import subprocess
+import tempfile
+import unittest
+
+ROOT = Path(__file__).resolve().parents[1]
+
+@unittest.skipUnless(shutil.which('cc'), 'host C compiler unavailable')
+class NativeTests(unittest.TestCase):
+    def test_native_codec(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            binary = Path(temporary) / 'test_da'
+            subprocess.run(['cc', '-std=c99', '-Wall', '-Wextra', '-Werror',
+                            '-pedantic', '-I', str(ROOT / 'amiga/include'),
+                            str(ROOT / 'amiga/src/alf_da.c'),
+                            str(ROOT / 'amiga/tests/test_da.c'), '-o', str(binary)],
+                           check=True, capture_output=True, text=True)
+            subprocess.run([str(binary)], check=True)

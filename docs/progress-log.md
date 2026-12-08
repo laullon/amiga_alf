@@ -19,3 +19,14 @@ Next: native build/toolchain feasibility, authoritative boot-priority evidence, 
 User requested moving the project to `/Users/laullon/dev/amiga_alf` and pushing it to GitHub. Selected `laullon/amiga_alf`, private by default because visibility was unspecified. Move the entire workspace, including ignored upstream reference clones; those clones remain excluded from GitHub. Initial project files will be committed and pushed on `main`. Publication result is recorded after verification.
 
 Relocation succeeded. All five tests passed again at the new location. Created private repository https://github.com/laullon/amiga_alf and pushed initial commit `cc94188` to `main`; origin tracking configured. Upstream reference clones were not included.
+
+## 2026-12-08 — Phase-zero continuation
+
+1. Continued in the relocated project; working tree initially clean. Inspected cached-slot validation, name lookup, DA exit/remount, HxC v2 records/bitmap, selector writes and seek-before-reboot behavior at the pinned upstream revisions.
+2. Recorded a concrete stock launch experiment with separate acknowledgement and mount/readiness boundaries. Identified why a newly rewritten map must not be mixed with a numeric command against the old cached map without further testing. Kept power-loss recovery and actual hardware behavior open.
+3. Added a bounded, read-only HxC v2 inspector (`inspect-hxc`) supporting sparse slots and one/two drives, preserving raw name bytes and rejecting unsupported/malformed regions. Does not write config or validate clusters against the FAT volume.
+4. Added the first native-side C99 source: DA command encoder and status decoder. Explicit byte access supports the intended big-endian/alignment constraints; host compilation is not target validation. Recorded ADR 0003.
+5. Added six inspector tests and a native host compilation/runtime test. All 12 tests passed. C codec also passed AddressSanitizer/UndefinedBehaviorSanitizer. Fixtures are synthetic; no game data redistributed.
+6. Consulted AmigaOS boot documentation; general DF0/no-HDD route has support, exact KS1.3 behavior remains open. Found ffemu cannot transfer floppy data. Docker daemon is stopped; no native cross-compiler found. No packages installed, hardware flashed or upstream source modified.
+7. Added reset experiment matrix, updated README/roadmap and documented every new source, assumption and limitation. Next: choose/pin an isolated m68k toolchain and portable ADF packaging route, then implement a minimal native boot/read-signature experiment. Actual remount readiness, recoverable session writes and reset discrimination remain gates.
+8. Final CLI smoke check successfully inspected a synthetic two-drive sparse-slot config. `git diff --check` passed. Prepared this increment for commit and push to the existing private `main`; no upstream repositories or hardware are changed.
