@@ -17,9 +17,20 @@ static struct Screen *screen;
 static struct Window *window;
 static struct RastPort *rp;
 static struct alf_ui ui;
+enum pen {
+    INK, PANEL, RULE, MUTED, MINT, HIGHLIGHT, WHITE, GOLD,
+    RIDGE, PLUM, CORAL, SKY, SLATE, BLUE, ROSE, DARK
+};
+enum {
+    TAB_Y = 47, TAB_HEIGHT = 18, LIST_X = 8, LIST_Y = 86,
+    LIST_WIDTH = 165, ROW_STEP = 22, ROW_HEIGHT = 20,
+    CARD_X = 184, CARD_WIDTH = 128,
+    PLAY_X = 190, PLAY_Y = 195, PLAY_WIDTH = 116, PLAY_HEIGHT = 18,
+    ART_X = 188, ART_Y = 77, ART_WIDTH = 120, ART_HEIGHT = 70
+};
+static const int tab_edges[5] = {8, 62, 137, 212, 312};
 static const UWORD palette[16] = {
-    0x112, 0x223, 0x345, 0x789, 0x5dc, 0x9fe, 0xeee, 0xfbd,
-    0x435, 0x857, 0xc79, 0x235, 0x468, 0x78a, 0xfc8, 0x000
+#include "palette.inc"
 };
 static struct TextAttr font = {(STRPTR)"topaz.font", 8, 0, FPF_ROMFONT};
 static struct NewScreen ns = {0, 0, 320, 256, 4, 6, 0, 0,
@@ -49,96 +60,225 @@ static void number(int x, int y, int color, unsigned char n)
     else { text[0] = '0' + n; text[1] = 0; }
     label(x, y, color, text);
 }
+static int inside(int x, int y, int left, int top, int width, int height)
+{
+    return x >= left && x < left + width && y >= top && y < top + height;
+}
 static void logo(void)
 {
     static const unsigned char glyphs[3][7] = {
         {14,17,17,31,17,17,17}, {16,16,16,16,16,16,31}, {31,16,16,30,16,16,16}
     };
-    int g, x, y;
-    for (g = 0; g < 3; g++) {
-        for (y = 0; y < 7; y++) for (x = 0; x < 5; x++)
-            if (glyphs[g][y] & (16 >> x)) box(12 + g * 17 + x * 2, 13 + y * 2, 2, 2, 5);
-        box(23 + g * 17, 25, 2, 2, 4);
+    int glyph, x, y;
+    for (glyph = 0; glyph < 3; glyph++) {
+        for (y = 0; y < 7; y++) {
+            for (x = 0; x < 5; x++) {
+                if (glyphs[glyph][y] & (16 >> x))
+                    box(12 + glyph * 24 + x * 3, 10 + y * 3, 3, 3, HIGHLIGHT);
+            }
+        }
+        box(30 + glyph * 24, 28, 3, 3, MINT);
     }
+}
+static void line(int x0, int y0, int x1, int y1, int color)
+{
+    SetAPen(rp, color);
+    Move(rp, ART_X + x0, ART_Y + y0);
+    Draw(rp, ART_X + x1, ART_Y + y1);
+}
+static void pixel_box(int x, int y, int w, int h, int color)
+{
+    box(ART_X + x, ART_Y + y, w, h, color);
+}
+static void sky(unsigned int game)
+{
+    int i;
+    pixel_box(0, 0, ART_WIDTH, ART_HEIGHT, SKY);
+    pixel_box(0, 0, ART_WIDTH, 19, INK);
+    pixel_box(0, 19, ART_WIDTH, 2, PANEL);
+    for (i = 0; i < 29; i++) {
+        int x = 2 + (i * 43 + game * 17) % 115;
+        int y = 2 + (i * 23 + game * 3) % 46;
+        pixel_box(x, y, 1, 1, i % 4 ? BLUE : WHITE);
+    }
+}
+static void planet(int cx, int cy)
+{
+    int row;
+    static const unsigned char half_width[] = {4,6,8,9,10,10,11,11,11,11,11,11,10,10,9,8,6,4};
+    for (row = 0; row < (int)sizeof(half_width); row++) {
+        int half = half_width[row];
+        pixel_box(cx - half, cy + row, 2 * half, 1, row < 7 ? GOLD : row < 13 ? CORAL : PLUM);
+    }
+    line(cx - 16, cy + 14, cx + 17, cy + 5, ROSE);
+    line(cx - 13, cy + 16, cx + 15, cy + 8, PLUM);
+}
+static void terrain(int baseline, int shift, int color)
+{
+    int x;
+    for (x = 0; x < ART_WIDTH; x++) {
+        int hill = (x + shift) % 48;
+        if (hill > 24) hill = 48 - hill;
+        pixel_box(x, baseline - hill / 2, 1, ART_HEIGHT - baseline + hill / 2, color);
+    }
+}
+static void space_scene(unsigned char game)
+{
+    static const unsigned char ship[] = {0x18,0x3c,0x3c,0x7e,0xff,0xff,0x66,0x24};
+    int x, y;
+    sky(game);
+    planet(86 - game * 3, 11);
+    terrain(61, 8 + game * 7, PLUM);
+    terrain(68, 34 + game, RIDGE);
+    for (y = 0; y < 8; y++) {
+        for (x = 0; x < 8; x++) {
+            if (ship[y] & (128 >> x))
+                pixel_box(36 + 2 * x, 30 + 2 * y, 2, 2, y < 4 ? WHITE : MINT);
+        }
+    }
+    pixel_box(42, 37, 4, 4, SLATE);
+    pixel_box(44, 46, 2, 9, CORAL);
+    pixel_box(44, 46, 2, 4, GOLD);
+}
+static void racing_scene(unsigned char game)
+{
+    int y, horizon = 31, center = game == 1 ? 61 : 54;
+    sky(game);
+    planet(game == 1 ? 94 : 23, 8);
+    terrain(48, 16, PLUM);
+    for (y = horizon; y < ART_HEIGHT; y++) {
+        int d = y - horizon;
+        int edge = 2 + d;
+        int mid = center + d / 7;
+        if (y >= 49) pixel_box(0, y, ART_WIDTH, 1, (y & 4) ? PANEL : RIDGE);
+        pixel_box(mid - edge, y, edge * 2, 1, DARK);
+        pixel_box(mid - edge, y, 2, 1, (y & 4) ? CORAL : GOLD);
+        pixel_box(mid + edge - 2, y, 2, 1, (y & 4) ? CORAL : GOLD);
+        if (y & 4) pixel_box(mid - 1, y, 2, 1, MUTED);
+    }
+    pixel_box(56, 55, 17, 7, game == 1 ? CORAL : BLUE);
+    pixel_box(59, 52, 11, 5, MUTED);
+    pixel_box(61, 53, 7, 3, SKY);
+    pixel_box(56, 61, 4, 3, DARK);
+    pixel_box(69, 61, 4, 3, DARK);
+    pixel_box(57, 57, 3, 2, GOLD);
+    pixel_box(69, 57, 3, 2, GOLD);
+}
+static void ruins_scene(unsigned char game)
+{
+    int i;
+    sky(game);
+    planet(21 + game * 5, 9);
+    terrain(55, game * 7, PLUM);
+    terrain(64, 11, RIDGE);
+    pixel_box(76, 43, 26, 19, SLATE);
+    pixel_box(79, 35, 20, 8, BLUE);
+    pixel_box(83, 31, 12, 4, MUTED);
+    pixel_box(86, 45, 6, 17, DARK);
+    for (i = 0; i < 3; i++) {
+        pixel_box(16 + i * 19, 53 + i * 2, 11, 4, MINT);
+        pixel_box(19 + i * 19, 57 + i * 2, 5, 5, SLATE);
+    }
+    pixel_box(0, 66, ART_WIDTH, 4, INK);
+}
+static void arena_scene(unsigned char game)
+{
+    int y;
+    sky(game);
+    pixel_box(0, 29, ART_WIDTH, 13, PLUM);
+    for (y = 30; y < 40; y += 3)
+        line(0, y, ART_WIDTH - 1, y, RIDGE);
+    pixel_box(0, 42, ART_WIDTH, 28, SLATE);
+    line(48, 44, 20, 69, MINT);
+    line(72, 44, 100, 69, MINT);
+    line(41, 52, 79, 52, BLUE);
+    line(31, 61, 89, 61, BLUE);
+    pixel_box(51, 36, 18, 3, WHITE);
+    pixel_box(51, 39, 2, 8, WHITE);
+    pixel_box(67, 39, 2, 8, WHITE);
+    pixel_box(59, 57, 3, 3, GOLD);
+    pixel_box(57, 61, 6, 6, game == 4 ? CORAL : ROSE);
 }
 static void art(unsigned char game)
 {
-    int i, x, y;
-    /* Original procedural pixel landscape; not game artwork. */
-    box(204, 76, 108, 80, 11);
-    for (i = 0; i < 24; i++) {
-        x = 207 + ((i * 37 + game * 11) % 100);
-        y = 80 + ((i * 19 + game * 7) % 43);
-        box(x, y, 1, 1, i & 1 ? 13 : 6);
+    if (game == 1 || game == 7) racing_scene(game);
+    else if (game == 4 || game == 6) arena_scene(game);
+    else if (game == 2 || game == 3 || game == 5) ruins_scene(game);
+    else space_scene(game);
+    pixel_box(0, ART_HEIGHT - 1, ART_WIDTH, 1, RULE);
+}
+static void draw_list(void)
+{
+    int row;
+    label(LIST_X, 78, MUTED, "GAMES");
+    number(155, 78, MUTED, ui.count);
+    for (row = 0; row < ALF_VISIBLE_ROWS && row + ui.first < ui.count; row++) {
+        unsigned char index = row + ui.first, id = ui.ids[index];
+        int y = LIST_Y + row * ROW_STEP;
+        int selected = ui.selected == index;
+        box(LIST_X, y, LIST_WIDTH, ROW_HEIGHT, selected ? MINT : PANEL);
+        if (selected) box(LIST_X, y, 2, ROW_HEIGHT, HIGHLIGHT);
+        label(17, y + 9, selected ? INK : WHITE, alf_games[id].title);
+        label(17, y + 18, selected ? INK : MUTED, alf_games[id].genre);
+        if (alf_games[id].favourite) label(161, y + 9, selected ? INK : GOLD, "*");
     }
-    for (i = 0; i < 16; i++) {
-        int width = i < 8 ? i + 2 : 17 - i;
-        box(267 - width, 87 + i, width * 2, 1, i < 8 ? 7 : 10);
+    if (ui.count > ALF_VISIBLE_ROWS) {
+        int height = ROW_STEP * ALF_VISIBLE_ROWS - 2;
+        int thumb = height * ALF_VISIBLE_ROWS / ui.count;
+        int offset = (height - thumb) * ui.first / (ui.count - ALF_VISIBLE_ROWS);
+        box(177, LIST_Y, 2, height, RULE);
+        box(177, LIST_Y + offset, 2, thumb, MINT);
     }
-    for (i = 0; i < 108; i++) {
-        int h = (i < 44 ? i : 88 - i);
-        if (h < 0) h = -h;
-        box(204 + i, 143 - h / 3, 1, 13 + h / 3, 8);
-        if (i > 28) box(204 + i, 153 - (i - 28) / 4, 1, 3 + (i - 28) / 4, 1);
+    if (!ui.count) {
+        label(16, 110, WHITE, "NO FAVOURITES");
+        label(16, 129, MUTED, "ADD WITH F IN ALL");
     }
-    box(204, 155, 108, 1, 4);
-    label(208, 151, 5, "SAMPLE ART");
+}
+static void draw_preview(unsigned char game)
+{
+    box(CARD_X, 73, CARD_WIDTH, 145, PANEL);
+    if (game == ALF_NO_GAME) {
+        label(200, 124, MUTED, "NO GAME");
+        label(200, 140, MUTED, "SELECTED");
+        return;
+    }
+    art(game);
+    label(191, 157, MUTED, "ILLUSTRATION");
+    label(191, 175, WHITE, alf_games[game].year);
+    number(250, 175, GOLD, alf_games[game].disks);
+    label(263, 175, MUTED, alf_games[game].disks == 1 ? "DISK" : "DISKS");
+    box(PLAY_X, PLAY_Y, PLAY_WIDTH, PLAY_HEIGHT, MINT);
+    label(203, 207, INK, "PLAY DEMO >");
 }
 static void draw(void)
 {
     static const char *tabs[4] = {"ALL", "ACTION", "RACING", "FAVS"};
-    static const int tx[4] = {12, 65, 145, 234};
-    static const int tw[4] = {41, 68, 77, 74};
     unsigned char game = alf_ui_game(&ui);
-    unsigned char first = ui.selected >= 6 ? ui.selected - 5 : 0;
     int i;
-    box(0, 0, 320, 256, 0);
+    box(0, 0, 320, 256, INK);
     logo();
-    label(150, 20, 6, "AMIGA LAUNCHER");
-    label(150, 31, 3, "FIND YOUR NEXT");
-    label(150, 40, 4, "ADVENTURE.");
-    box(12, 45, 296, 1, 2);
+    label(106, 22, WHITE, "AMIGA GAME LIBRARY");
+    box(8, 39, 304, 1, RULE);
     for (i = 0; i < 4; i++) {
-        box(tx[i] - 4, 52, tw[i], 16, ui.filter == i ? 4 : 1);
-        label(tx[i], 63, ui.filter == i ? 0 : 3, tabs[i]);
+        int x = tab_edges[i];
+        int selected = ui.filter == i;
+        box(x, TAB_Y, tab_edges[i + 1] - x - 4, TAB_HEIGHT, selected ? MINT : PANEL);
+        label(x + 7, TAB_Y + 12, selected ? INK : MUTED, tabs[i]);
     }
-    label(12, 79, 3, "YOUR COLLECTION");
-    for (i = 0; i < 6 && i + first < ui.count; i++) {
-        unsigned char idx = i + first, id = ui.ids[idx];
-        int y = 85 + i * 21;
-        int selected = ui.selected == idx;
-        box(8, y, 188, 20, selected ? 4 : 0);
-        if (selected) box(8, y, 2, 20, 5);
-        label(16, y + 9, selected ? 0 : 6, alf_games[id].title);
-        label(16, y + 18, selected ? 11 : 3, alf_games[id].genre);
-        if (alf_games[id].favourite) label(184, y + 9, selected ? 0 : 14, "*");
-    }
-    if (!ui.count) {
-        label(16, 110, 6, "NO FAVOURITES");
-        label(16, 127, 3, "PRESS F ON A GAME");
-    }
-    if (game != ALF_NO_GAME) {
-        art(game);
-        label(204, 171, 6, alf_games[game].year);
-        label(204, 184, 3, alf_games[game].genre);
-        number(204, 197, 4, alf_games[game].disks);
-        label(220, 197, 3, "DISKS");
-        box(204, 205, 108, 16, 4);
-        label(218, 216, 0, "PLAY  >");
-    }
-    box(8, 225, 304, 1, 2);
-    number(12, 238, 4, ui.count);
-    label(28, 238, 3, "GAMES");
-    label(108, 238, 4, "SAMPLE LIBRARY");
-    label(12, 251, 6, "ARROWS MOVE  ENTER PLAY  F FAV");
+    draw_list();
+    draw_preview(game);
+    box(8, 224, 304, 1, RULE);
+    label(8, 237, WHITE, "ARROWS MOVE / FILTER   ENTER PLAY");
+    label(8, 249, GOLD, "F FAVOURITE");
+    label(200, 249, MUTED, "SAMPLE LIBRARY");
     if (ui.modal && game != ALF_NO_GAME) {
-        box(14, 88, 292, 108, 4);
-        box(16, 90, 288, 104, 1);
-        label(30, 108, 5, "READY FOR ADVENTURE");
-        label(30, 129, 6, alf_games[game].title);
-        label(30, 147, 14, "SIMULATED SELECTION");
-        label(30, 160, 3, "NO GOTEK COMMAND WAS SENT");
-        label(30, 182, 5, "ENTER / ESC TO RETURN");
+        box(34, 88, 252, 104, MINT);
+        box(36, 90, 248, 100, PANEL);
+        label(48, 110, GOLD, "SIMULATED LAUNCH");
+        label(48, 133, WHITE, alf_games[game].title);
+        label(48, 151, MUTED, "NO DISK WAS LOADED");
+        box(48, 161, 224, 1, RULE);
+        label(48, 179, HIGHLIGHT, "ENTER / ESC TO RETURN");
     }
 }
 static int rawkey(UWORD code)
@@ -157,19 +297,21 @@ static int rawkey(UWORD code)
 }
 static int mouse(int x, int y)
 {
-    int i;
+    int tab;
     if (ui.modal) return alf_ui_action(&ui, ALF_BACK);
-    if (y >= 52 && y < 68) {
-        int target = x < 57 ? 0 : x < 137 ? 1 : x < 226 ? 2 : 3;
-        while (ui.filter != target) alf_ui_action(&ui, ALF_NEXT_FILTER);
-        return 1;
+    for (tab = 0; tab < 4; tab++) {
+        int left = tab_edges[tab];
+        if (inside(x, y, left, TAB_Y, tab_edges[tab + 1] - left - 4, TAB_HEIGHT)) {
+            if (ui.filter == tab) return 0;
+            while (ui.filter != tab) alf_ui_action(&ui, ALF_NEXT_FILTER);
+            return 1;
+        }
     }
-    if (x >= 204 && x < 312 && y >= 205 && y < 221) return alf_ui_action(&ui, ALF_PLAY);
-    if (x >= 8 && x < 196 && y >= 85 && y < 211) {
-        unsigned char first = ui.selected >= 6 ? ui.selected - 5 : 0;
-        i = first + (y - 85) / 21;
-        return alf_ui_select(&ui, (unsigned char)i);
-    }
+    if (inside(x, y, PLAY_X, PLAY_Y, PLAY_WIDTH, PLAY_HEIGHT))
+        return alf_ui_action(&ui, ALF_PLAY);
+    if (inside(x, y, LIST_X, LIST_Y, LIST_WIDTH, ALF_VISIBLE_ROWS * ROW_STEP)
+        && (y - LIST_Y) % ROW_STEP < ROW_HEIGHT)
+        return alf_ui_select(&ui, ui.first + (y - LIST_Y) / ROW_STEP);
     return 0;
 }
 void ui_main(void)
@@ -202,6 +344,9 @@ void ui_main(void)
         rawkey(0x45); mouse(250, 58); rawkey(0x23); draw();
         WaitTOF(); WaitTOF(); alf_smoke_break(rp->BitMap);
         mouse(20, 58); mouse(20, 115); draw();
+        WaitTOF(); WaitTOF(); alf_smoke_break(rp->BitMap);
+        for (int step = 0; step < 6; step++) rawkey(0x4d);
+        rawkey(0x4c); draw();
         WaitTOF(); WaitTOF(); alf_smoke_break(rp->BitMap);
     }
 #endif

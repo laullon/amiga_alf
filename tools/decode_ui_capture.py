@@ -4,9 +4,9 @@ from pathlib import Path
 import struct
 import zlib
 
-# Must match the UI RGB4 palette; this is pixel decoding, not a mock rendering.
-PALETTE = [0x112,0x223,0x345,0x789,0x5dc,0x9fe,0xeee,0xfbd,
-           0x435,0x857,0xc79,0x235,0x468,0x78a,0xfc8,0x000]
+# Use the same RGB4 values as the native renderer.
+PALETTE_PATH = Path(__file__).resolve().parents[1] / 'amiga/ui/palette.inc'
+PALETTE = [int(value, 16) for value in PALETTE_PATH.read_text().strip().split(',')]
 
 
 def decode(prefix, output):

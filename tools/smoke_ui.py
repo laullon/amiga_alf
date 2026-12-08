@@ -58,8 +58,9 @@ def run(kickstart=None):
         process.stdin.write((command + '\n').encode())
         process.stdin.flush()
 
+    stages = ['menu', 'selected', 'launch', 'empty', 'mouse', 'scroll']
     try:
-        for stage in ['menu', 'selected', 'launch', 'empty', 'mouse']:
+        for stage in stages:
             state = prompt()
             addresses = re.findall(r'A0\s+([0-9A-Fa-f]{8})', state)
             if not addresses:
@@ -79,7 +80,7 @@ def run(kickstart=None):
                 prompt()
             decode(out / stage, out / f'alf-{stage}.png')
             print(f'Captured {stage}: live {stride*8}x{rows}, {depth} planes', flush=True)
-            send('q' if stage == 'mouse' else 'g')
+            send('q' if stage == stages[-1] else 'g')
         process.wait(timeout=15)
         if process.returncode:
             raise RuntimeError(f'emulator exit {process.returncode}')

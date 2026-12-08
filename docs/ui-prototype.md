@@ -20,7 +20,7 @@ The bootstrap is for macOS arm64. Other hosts can set `ALF_TOOLCHAIN` to a compa
 
 Pinned compiler: [AmigaPorts v16.2-rc27](https://github.com/AmigaPorts/m68k-amigaos-gcc/releases/tag/v16.2-rc27), `m68k-amigaos-gcc-16.2-rc27-arm64-darwin.tar.xz`. SHA-256 `52e26c1d5162cc98557c93888742e828656258633d58d165dae357a88e204577`, checked against the GitHub release asset digest before extraction. Compiler identifies as AmigaDev 16.2-rc27 / 16.2.1b. Flags include `-m68000 -mcrt=nix13 -nostdlib`; only arithmetic helpers from libgcc are linked. The source interface uses classic OpenScreen/OpenWindow/graphics operations; using 1.3 headers is not itself proof of KS1.3 execution.
 
-`build/ui-build.json` records payload/image sizes, hunk allocation size and SHA-256 for each local normal build. The current program's screen bitplanes consume 40,960 bytes; its executable hunks use roughly 4.3 KiB. These numbers exclude all OS/window/font/stack allocations and are not a total RAM benchmark.
+`build/ui-build.json` records payload/image sizes, hunk allocation size and SHA-256 for each local normal build. The screen bitplanes consume 40,960 bytes. The latest normal build allocates 5,992 bytes for the executable hunks. These numbers exclude all OS/window/font/stack allocations and are not a total RAM benchmark.
 
 ## Commodore Kickstart 1.3 emulator validation
 
@@ -37,6 +37,16 @@ python3 tools/smoke_ui.py --kickstart /absolute/path/to/kick34005.A500
 ```
 
 Kickstart smoke captures go to `build/screenshots-kickstart/`. The command reads the ROM directly from its supplied path. The ROM stays outside the repository and generated disk.
+
+## Library design pass
+
+The revised 320×256 screen uses mint highlights for the active category and game, a six-row list with a scroll indicator, a larger preview and a persistent control legend. The preview shows original space, racing, ruins or arena illustrations alongside the sample year and disk count. The current game stays visible as the list scrolls. Toggling a favourite in the main list preserves the scroll position. Mouse targets share the same bounds as the drawn tabs, rows and Play button.
+
+![Library with a space illustration](screenshots/alf-library.png)
+
+[Scrolled library](screenshots/alf-library-scroll.png) · [Simulated launch dialog](screenshots/alf-library-launch.png)
+
+The six-state capture on FS-UAE 3.2.35 used the local Commodore Kickstart 1.3 ROM, the 1 MB A500 configuration and the bundled sample catalog. It verified the menu, next selection, simulated launch, empty favourites, mouse selection and scrolling back upward with the list already scrolled. The viewport model also passed the host tests. Frame timing and physical input remain open.
 
 ## Earlier AROS validation
 

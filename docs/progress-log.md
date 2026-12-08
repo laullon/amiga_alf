@@ -61,3 +61,9 @@ Added the optional `--kickstart` argument to the existing smoke runner. It store
 The user asked to keep Kickstart out of GitHub. At the time, FS-UAE read the ROM directly from the mounted `ArcadeBackup` network share. Checked tracked files and reachable Git history, and added ignore patterns for ROM filenames and a local `Kickstarts/` directory.
 
 `ArcadeBackup` is a remote SMB share. Copied the verified ROM to `.local/roms/kick34005.A500` on the Mac and confirmed Git ignores it. The five scripted FS-UAE checks passed with the local copy.
+
+## 2026-12-08 — Library UI design pass
+
+Focused on the native menu while the user's game collection is unavailable. Reworked the 16-colour layout around a six-row list, filter tabs, a scrollbar, a larger preview and a control legend. Drew original procedural illustrations in four themes using the same palette as the menu. Kept the sample catalog and simulated launch flow. The list now scrolls only when selection moves past a visible edge, and mouse hit areas follow the drawn controls.
+
+Built the ADF with the pinned compiler. All 17 host tests passed, including scroll and favourite viewport checks. Inspected six live FS-UAE captures under the local Kickstart 1.3 ROM and 1 MB A500 profile. The normal ADF has a payload of 6,540 bytes and allocates 5,992 bytes for executable hunks. Real input delivery and physical Amiga rendering performance remain unmeasured.

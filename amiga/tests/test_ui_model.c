@@ -5,6 +5,7 @@ static void invariant(const struct alf_ui *ui)
     unsigned int i, j;
     assert(ui->count <= ALF_GAME_COUNT && ui->filter < 4);
     assert(!ui->count || ui->selected < ui->count);
+    assert(ui->first <= ui->selected && ui->selected < ui->first + ALF_VISIBLE_ROWS);
     for (i = 0; i < ui->count; i++) {
         unsigned int id = ui->ids[i];
         assert(id < ALF_GAME_COUNT);
@@ -22,6 +23,12 @@ int main(void)
     assert(!alf_ui_action(&ui, ALF_UP));
     for (i = 0; i < 20; i++) alf_ui_action(&ui, ALF_DOWN);
     assert(ui.selected == 7 && alf_ui_game(&ui) == 7);
+    assert(ui.first == 2);
+    assert(alf_ui_action(&ui, ALF_UP) && ui.first == 2);
+    assert(alf_ui_action(&ui, ALF_FAVOURITE) && ui.first == 2 && ui.selected == 6);
+    assert(alf_ui_action(&ui, ALF_FAVOURITE));
+    assert(alf_ui_select(&ui, 1) && ui.first == 1);
+    assert(alf_ui_select(&ui, 7) && ui.first == 2);
     assert(!alf_ui_select(&ui, 8));
     alf_ui_action(&ui, ALF_PLAY);
     assert(ui.modal && !alf_ui_action(&ui, ALF_DOWN));
