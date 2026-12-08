@@ -1,6 +1,6 @@
 [fs-uae]
 # A.L.F. native UI profile; build with python3 tools/build_ui.py.
-# Select a ROM explicitly with tools/run_ui.py --aros or --kickstart PATH.
+# tools/run_ui.py defaults to the local Kickstart 1.3 ROM. Use --kickstart for 2.04.
 amiga_model = A500
 # Provisional 1 MB layout: 512 KB chip + 512 KB slow RAM.
 chip_memory = 512

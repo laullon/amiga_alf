@@ -4,6 +4,7 @@ Uses ALF-UI-smoke.adf only. No desktop capture/input permissions required.
 Exercises the UI's native input adapters; it does not inject physical host input.
 """
 import argparse
+import json
 import os
 from pathlib import Path
 import re
@@ -48,21 +49,23 @@ def verify_frame_changes(out):
     print('Verified selection, dialog restoration and favourite frame differences', flush=True)
 
 
-def run(kickstart=None):
-    mode = 'kickstart' if kickstart else 'aros'
-    out = ROOT / ('build/screenshots-kickstart' if kickstart else 'build/screenshots')
+def run(kickstart, out=None):
+    mode = kickstart.stem
+    out = (out or ROOT / 'build' / f'screenshots-{mode}').resolve()
+    if any(char.isspace() for char in str(out)):
+        raise ValueError('the emulator debugger requires an output path without spaces')
     out.mkdir(parents=True, exist_ok=True)
     image = ROOT / 'build/ALF-UI-smoke.adf'
     if not image.is_file():
         raise ValueError('run python3 tools/build_ui.py --smoke first')
-    if kickstart and not kickstart.is_file():
+    if not kickstart.is_file():
         raise ValueError('Kickstart file does not exist')
-    rom = str(kickstart.resolve()) if kickstart else 'internal'
+    rom = str(kickstart.resolve())
     command = [EMULATOR, str(ROOT / 'emulator/alf-ui.fs-uae'),
         f'--floppy_drive_0={image}', f'--kickstart_file={rom}',
         f'--base-dir={ROOT / f"build/fs-uae-smoke-{mode}"}', '--fullscreen=0',
         '--automatic_input_grab=0', '--initial_input_grab=0', '--joystick_port_1=none',
-        '--console_debugger=1', '--uae_boot_rom_uae=full']
+        '--console_debugger=1', '--uae_boot_rom_uae=full', '--ntsc_mode=0']
     process = subprocess.Popen(command, cwd=ROOT, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
                                stderr=subprocess.STDOUT)
     pending = b''
@@ -90,12 +93,15 @@ def run(kickstart=None):
         process.stdin.flush()
 
     stages = ['menu', 'selected', 'launch', 'dismiss', 'favourite', 'empty', 'mouse', 'scroll']
+    scanlines = {}
     try:
         for stage in stages:
             state = prompt()
             addresses = re.findall(r'A0\s+([0-9A-Fa-f]{8})', state)
-            if not addresses:
-                raise RuntimeError('debugger did not report bitmap pointer in A0')
+            elapsed = re.findall(r'A1\s+([0-9A-Fa-f]{8})', state)
+            if not addresses or not elapsed:
+                raise RuntimeError('debugger did not report bitmap pointer and timing')
+            scanlines[stage] = int(elapsed[-1], 16)
             bitmap = out / f'{stage}-bitmap.bin'
             send(f'S {bitmap} {addresses[-1]} 28')
             prompt()
@@ -116,6 +122,9 @@ def run(kickstart=None):
         if process.returncode:
             raise RuntimeError(f'emulator exit {process.returncode}')
         verify_frame_changes(out)
+        measurements = {stage: round(count * 0.064, 3) for stage, count in scanlines.items()}
+        (out / 'timing.json').write_text(json.dumps({'scanlines': scanlines, 'pal_ms': measurements}, indent=2) + '\n')
+        print(f"Emulated PAL selection redraw: {measurements['selected']:.2f} ms", flush=True)
     finally:
         if process.poll() is None:
             process.terminate()
@@ -129,9 +138,11 @@ def run(kickstart=None):
 
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--kickstart', type=Path, help='path to your Kickstart ROM (default: built-in AROS)')
+    parser.add_argument('--kickstart', type=Path, default=ROOT / '.local/roms/kick34005.A500',
+                        help='path to the local Kickstart ROM')
+    parser.add_argument('--output', type=Path, help='directory for captures and timing')
     args = parser.parse_args()
     try:
-        run(args.kickstart)
+        run(args.kickstart, args.output)
     except (OSError, ValueError, RuntimeError, TimeoutError) as error:
         raise SystemExit(f'ui-smoke: {error}')

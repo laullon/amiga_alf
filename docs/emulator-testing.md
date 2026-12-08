@@ -1,6 +1,6 @@
 # Local emulator testing
 
-Decision date: 2026-12-08. FS-UAE 3.2.35 is installed at `/Applications/FS-UAE.app`; confirmed from its application metadata. It was missed by the earlier PATH-only executable check. The native image builds and boots with Commodore Kickstart 1.3 and the internal AROS replacement ROM; see [current UI results](ui-prototype.md).
+Decision date: 2026-12-08. FS-UAE 3.2.35 is installed at `/Applications/FS-UAE.app`; confirmed from its application metadata. It was missed by the earlier PATH-only executable check. The native image builds and boots with Commodore Kickstart 1.3 and 2.04; see [current UI results](ui-prototype.md).
 
 ## What the emulator can establish
 
@@ -21,19 +21,20 @@ Ordinary FS-UAE ADF emulation does not establish a connection to a physical Gote
 
 ## Local profile and launch
 
-`emulator/alf-ui.fs-uae` loads `build/ALF-UI.adf`, built by `tools/build_ui.py`. Use a local copy of the Commodore Kickstart 1.3 ROM outside the repository and select its file explicitly.
+`emulator/alf-ui.fs-uae` loads `build/ALF-UI.adf`, built by `tools/build_ui.py`. Keep the ROM files in the ignored `.local/roms/` directory or another private local directory.
 
 From the project directory, with the image built and your ROM available, run
 
 ```sh
-python3 tools/run_ui.py --kickstart /absolute/path/to/kick34005.A500
+python3 tools/run_ui.py
+python3 tools/run_ui.py --kickstart .local/roms/kick37175.A500
 ```
 
 Keep generated images under ignored `build/`; keep machine-specific paths out of the committed profile. User-installed emulator preferences and ROM libraries were not modified.
 
 ## First UI milestone
 
-The bootable disk and its native input adapters have been tested under A500/AROS and A500/Kickstart 1.3. Physical keyboard, mouse and joystick delivery still need testing. Record emulator version, ROM revision, memory configuration, screenshots, input behavior and memory measurements as tests expand.
+The bootable disk and its native input adapters have been tested on the A500 profile with Kickstart 1.3 and 2.04. Physical keyboard, mouse and joystick delivery still need testing. Record emulator version, ROM revision, memory configuration, screenshots, input behavior and memory measurements as tests expand.
 
 ## Sources
 

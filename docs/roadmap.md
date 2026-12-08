@@ -33,8 +33,9 @@ Known MCU matrix, reproducible builds, recovery instructions, game compatibility
 
 - [x] Locate installed FS-UAE and prepare a provisional A500/1 MB profile.
 - [x] Establish native toolchain and build ALF-UI.adf with deterministic sample data.
-- [x] Boot without Workbench; exercise native key adapters and sample selection under AROS.
-- [x] Verify UI boot and scripted interactions with original Kickstart 1.3 and 1 MB in FS-UAE.
+- [x] Boot without Workbench and exercise native key adapters and sample selection.
+- [x] Verify UI boot and scripted interactions with original Kickstart 1.3 and 2.04 and 1 MB in FS-UAE.
+- [x] Measure and reduce native menu redraw time on the PAL A500 emulator profile.
 - [ ] Verify physical host input delivery.
 - [x] Add mouse/joystick handling, original preview art and empty favourites.
 - [ ] Test physical controller delivery, large/error catalogs and graphical performance.
