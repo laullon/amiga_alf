@@ -8,3 +8,5 @@
 Add a dated ADR for meaningful changes; supersede rather than silently erase old decisions.
 
 - [0004: Native emulator UI with a simulated library](0004-emulator-ui.md)
+
+- [0005: Native UI boot and rendering](0005-native-ui-boot.md)

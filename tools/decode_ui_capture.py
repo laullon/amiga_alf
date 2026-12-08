@@ -1,0 +1,39 @@
+"""Decode four actual 320x256 Amiga bitplanes dumped by the UAE debugger."""
+import argparse
+from pathlib import Path
+import struct
+import zlib
+
+# Must match the UI RGB4 palette; this is pixel decoding, not a mock rendering.
+PALETTE = [0x112,0x223,0x345,0x789,0x5dc,0x9fe,0xeee,0xfbd,
+           0x435,0x857,0xc79,0x235,0x468,0x78a,0xfc8,0x000]
+
+
+def decode(prefix, output):
+    planes = [Path(f'{prefix}-p{i}.bin').read_bytes() for i in range(4)]
+    if any(len(plane) != 10240 for plane in planes):
+        raise ValueError('expected four 10240-byte bitplanes (40 bytes x 256 rows)')
+    rows = bytearray()
+    for y in range(256):
+        rows.append(0)
+        for x in range(320):
+            offset, mask = y * 40 + x // 8, 0x80 >> (x % 8)
+            index = sum((1 << bit) for bit, plane in enumerate(planes) if plane[offset] & mask)
+            color = PALETTE[index]
+            rows.extend((((color >> 8) & 15) * 17, ((color >> 4) & 15) * 17, (color & 15) * 17))
+
+    def chunk(kind, data):
+        return struct.pack('>I', len(data)) + kind + data + struct.pack('>I', zlib.crc32(kind + data))
+
+    image = b'\x89PNG\r\n\x1a\n'
+    image += chunk(b'IHDR', struct.pack('>2I5B', 320, 256, 8, 2, 0, 0, 0))
+    image += chunk(b'IDAT', zlib.compress(bytes(rows))) + chunk(b'IEND', b'')
+    Path(output).write_bytes(image)
+
+
+if __name__ == '__main__':
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('prefix', help='path prefix before -p0.bin')
+    parser.add_argument('output')
+    args = parser.parse_args()
+    decode(args.prefix, args.output)

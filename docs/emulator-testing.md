@@ -1,6 +1,6 @@
 # Local emulator testing
 
-Decision date: 2026-12-08. FS-UAE 3.2.35 is installed at `/Applications/FS-UAE.app`; confirmed from its application metadata. It was missed by the earlier PATH-only executable check. No launcher image has been built or booted yet.
+Decision date: 2026-12-08. FS-UAE 3.2.35 is installed at `/Applications/FS-UAE.app`; confirmed from its application metadata. It was missed by the earlier PATH-only executable check. The first native image now builds and boots with the internal AROS replacement ROM; see [current UI results](ui-prototype.md).
 
 ## What the emulator can establish
 
@@ -21,7 +21,7 @@ Ordinary FS-UAE ADF emulation does not establish a connection to a physical Gote
 
 ## Local profile and launch
 
-`emulator/alf-ui.fs-uae` is prepared for the future `build/ALF-UI.adf`. It is not runnable as a launcher until that image exists. No ROM was found in the standard FS-UAE folders checked; other personal ROM locations were not searched. Use an existing user-supplied Kickstart 1.3 ROM explicitly so a fallback ROM does not get mistaken for KS1.3 validation. Do not copy ROMs into Git.
+`emulator/alf-ui.fs-uae` is prepared for the future `build/ALF-UI.adf`. That image is now built by `tools/build_ui.py`. No ROM was found in the standard FS-UAE folders checked; other personal ROM locations were not searched. Use an existing user-supplied Kickstart 1.3 ROM explicitly so a fallback ROM does not get mistaken for KS1.3 validation. Do not copy ROMs into Git.
 
 Once the image and ROM are available, from the project directory:
 
@@ -31,9 +31,9 @@ Once the image and ROM are available, from the project directory:
 
 This command is a documented invocation, not an already completed boot test. Keep generated images under ignored `build/`; keep machine-specific paths out of the committed profile. User-installed emulator preferences and ROM libraries were not modified.
 
-## First UI milestone
+## First UI milestone — achieved with AROS; KS1.3 remains open
 
-Produce a bootable disk that displays a small sample list and reacts to keyboard movement/selection under the provisional A500/KS1.3 configuration. Then add mouse/joystick, artwork and large/empty/error cases. Record emulator version, ROM identity/version, memory configuration, screenshots, observed input behavior and measured memory use with each result. A runnable m68k build toolchain remains the immediate prerequisite; ROM location is needed only when ready to boot.
+A bootable disk now displays a sample list and its native input adapters have been exercised under A500/AROS. Repeat under the provisional A500/KS1.3 configuration with real input delivery. Then add mouse/joystick, artwork and large/empty/error cases. Record emulator version, ROM identity/version, memory configuration, screenshots, observed input behavior and measured memory use with each result. A runnable m68k build toolchain remains the immediate prerequisite; ROM location is needed only when ready to boot.
 
 ## Sources
 

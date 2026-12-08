@@ -1,3 +1,6 @@
 # Licensing and provenance
 
 A.L.F. license decision is pending; no blanket third-party relicensing is implied. FlashFloppy COPYING uses public-domain/Unlicense terms with explicit FATFS and USB exceptions. The selector README identifies GPLv3; individual files also contain GPLv2-or-later notices. Any reuse must preserve notices and satisfy the applicable licenses; review COPYING_FULL and each incorporated file before distribution. Current experiments are independently written from observed interfaces. The ignored upstream clones retain their own licenses. Do not distribute copyrighted ROMs, games or scraped artwork without permission.
+
+
+The native UI reuses `amiga/boot/bootblock.S` from the pinned selector's `amiga/adf/bootblock.S`, written by Keir Fraser and released into the public domain/Unlicense. Its notice is preserved, and `amiga/boot/COPYING` supplies the referenced terms. A.L.F. changes remove the DOS fallback, add a hunk-allocation failure check and reserve a 32-entry table. The image packer and UI sources are newly written; compiler-provided Amiga headers are not vendored. Compiler runtime arithmetic helpers are linked into local build output via `-lgcc`; review the toolchain's applicable runtime terms before binary release. No compiler archive, ROM or game binary is committed.

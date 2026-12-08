@@ -1,0 +1,57 @@
+# First native UI prototype — 2026-12-08
+
+## Delivered behavior
+
+A native 68000 application boots from a raw 880 KiB ADF, opens its own 320×256 16-colour screen, and uses Kickstart/ROM system libraries without loading Workbench or mounting an HDD. The bootblock loads and relocates its HUNK executable. No DOS process or C runtime startup is used.
+
+The prototype has an original pixel logo and procedural landscape preview, eight sample titles, six visible rows with scrolling, category tabs, in-memory favourites, empty-list handling and a visibly simulated selection dialog. Sample years, categories and disk counts are illustrative, not a verified game database. No game files or downloaded game artwork are present. State resets on reboot; there is no persistence or actual game boot.
+
+Keyboard: up/down select; left/right filter; Enter/Space select; Enter/Escape dismiss; F favourite. Mouse: click row, category or PLAY. Joystick: port 2 directions/fire code is implemented; physical controller mapping and timing still require testing.
+
+## Build and run
+
+```sh
+sh tools/bootstrap_toolchain.sh
+python3 tools/build_ui.py
+python3 tools/run_ui.py --aros
+```
+
+The bootstrap is for macOS arm64. Other hosts can set `ALF_TOOLCHAIN` to a compatible installation. The compiler remains local; no system package changes. Select `--kickstart /path/to/rom` instead of `--aros` to test an existing ROM. The normal image is `build/ALF-UI.adf`; it contains no emulator probe or Gotek command transport. The raw disk has no user-browsable AmigaDOS filesystem, by design; do not treat it as a Workbench data disk.
+
+Pinned compiler: [AmigaPorts v16.2-rc27](https://github.com/AmigaPorts/m68k-amigaos-gcc/releases/tag/v16.2-rc27), `m68k-amigaos-gcc-16.2-rc27-arm64-darwin.tar.xz`. SHA-256 `52e26c1d5162cc98557c93888742e828656258633d58d165dae357a88e204577`, checked against the GitHub release asset digest before extraction. Compiler identifies as AmigaDev 16.2-rc27 / 16.2.1b. Flags include `-m68000 -mcrt=nix13 -nostdlib`; only arithmetic helpers from libgcc are linked. The source interface uses classic OpenScreen/OpenWindow/graphics operations; using 1.3 headers is not itself proof of KS1.3 execution.
+
+`build/ui-build.json` records payload/image sizes, hunk allocation size and SHA-256 for each local normal build. The current program's screen bitplanes consume 40,960 bytes; its executable hunks use roughly 4.3 KiB. These numbers exclude all OS/window/font/stack allocations and are not a total RAM benchmark.
+
+## Emulator validation actually performed
+
+FS-UAE 3.2.35, A500/68000/OCS, PAL, configured 512 KB chip + 512 KB slow RAM, built-in AROS ROMs (20.05.2015; core CRCs 3AD2601F and A63586E4). The emulator also maps two extra 512 KB non-autoconfig regions for AROS: **this run does not qualify a real 1 MB / Kickstart 1.3 machine.** No original Kickstart ROM has been supplied or used.
+
+The application booted without Workbench/HDD. A separate smoke image exercised the native raw-key adapter for down, Enter, Escape and F, and the mouse coordinate adapter for filter/row selection. Captured initial menu, next selection, simulated launch dialog, empty favourites and mouse-selected row. These scripted calls test native UI code on the emulated CPU; they do not prove physical host-key, mouse or joystick event delivery.
+
+Screens below are decoded from the actual live screen bitplanes read through UAE's debugger with the application's palette. They are not desktop mockups and exclude the emulator window border and hardware mouse sprite.
+
+![Initial menu](screenshots/alf-menu.png)
+![Simulated selection](screenshots/alf-launch.png)
+![Empty favourites](screenshots/alf-empty.png)
+
+## Repeat the native smoke capture
+
+```sh
+python3 tools/build_ui.py --smoke
+python3 tools/smoke_ui.py
+python3 tools/build_ui.py       # leave normal build as the default output
+```
+
+The emulator-only smoke image calls UAE's diagnostic trap after completed frames, passing the live bitmap pointer. The runner enables UAE's diagnostic boot ROM, reads bitmap metadata and each plane through console-debugger memory dumps, decodes PNGs and exits. It uses no OS screen-capture/input privileges. Do not boot `ALF-UI-smoke.adf` on real hardware. Probe calls are excluded from the normal image. The runner currently supports this local macOS FS-UAE location and version; paths with spaces are not supported by the debugger's dump command. Runtime captures and console transcript are under ignored `build/screenshots/`.
+
+Direct macOS capture/input probes reported unavailable permissions. No permission settings changed. An initial interactive capture was interrupted by an emulator close; the complete scripted capture then passed for all five states with exit status zero.
+
+## Checks and remaining limits
+
+17 host unit tests pass, including fixed DA wire vectors, catalog/slot inspection, UI state invariants over 20,000 actions, and boot checksum/HUNK parser rejection cases. The native UI and bootblock compile with warnings treated as errors. The packer accepts only the loader's bounded executable subset (up to 32 hunks and 16-bit copy/relocation counts), validates relocation ranges and emits the Amiga boot checksum.
+
+The renderer currently redraws a single-buffered screen on changes; frame time, tearing and physical hardware responsiveness are unmeasured. Bootloader disk-read retry is unbounded, and failure recovery is prototype quality. Keyboard/controller delivery, KS1.3, actual RAM limits, NTSC and hardware graphics still need validation. Native screen inspection establishes rendering and state transitions only; Gotek transport, session changes, saves and automatic reset return remain separate work.
+
+## Sources and decisions
+
+[Public-domain reference bootloader](https://github.com/keirf/flashfloppy-hxc-file-selector/blob/f7d540627eba90dba1e02778dbfdc372c70fe614/amiga/adf/bootblock.S), reused with its notice and local COPYING. [FS-UAE v3.2.35 source](https://github.com/FrodeSolheim/fs-uae/tree/4ae7ddaec50b567ed80d71ffbff067cb58e945a3) was inspected for `uaelib.cpp`, `expansion.cpp`, `cfgfile.cpp` and `debug.cpp`; no upstream modifications. Its startup debugger setting is gated by a stubbed `debuggable()`, so the test uses explicit guest diagnostic calls. Its debugger screenshot command is also stubbed, motivating read-only framebuffer capture. [FS-UAE ROM documentation](https://fs-uae.net/docs/kickstart-roms/) documents the explicit internal replacement option. ADR 0005 records the build/rendering choice.

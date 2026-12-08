@@ -64,3 +64,11 @@ Boot documentation consulted: [AmigaOS Expansion Library — Events at BOOT Time
 Toolchain discovery: a Docker client is installed, but an approved daemon check reports it is not running. No compiler was found in the checked VS Code extension paths. A host C compiler is available and runs the new transport-independent codec tests. No daemon started or system packages installed. Candidate cross-toolchain sources found for later review: [AmigaPorts compiler project](https://github.com/AmigaPorts/m68k-amigaos-gcc/releases) and [adtools build scripts](https://github.com/adtools/amigaos-cross-toolchain). Neither was downloaded, pinned or validated in this increment.
 
 Implementation: read-only bounded HxC inspector plus portable C99 DA payload codec; fixed vectors, invalid inputs and unaligned buffers checked on host. All 12 unit tests pass; C codec passes AddressSanitizer and UndefinedBehaviorSanitizer. These findings do not establish m68k buildability, wire compatibility, mount readiness or reset detection.
+
+## Native UI build and emulator validation — 2026-12-08
+
+The first bootable UI now exists; see [build/test evidence](ui-prototype.md) and ADR 0005. The earlier missing-cross-compiler blocker is resolved with a checksum-pinned local AmigaPorts release. The full reference selector build has not been reproduced and is no longer a prerequisite for UI work. A new Python packer avoids the reference Linux-only image utility.
+
+Read-only FS-UAE source reference: version v3.2.35, commit `4ae7ddaec50b567ed80d71ffbff067cb58e945a3`. Reviewed `src/uaelib.cpp` (stack-argument diagnostic command 15), `src/expansion.cpp`/`src/cfgfile.cpp` (explicit full UAE diagnostic boot ROM), `src/debug.cpp` (memory-save console command), and `src/od-fs/stubs.cpp` (unavailable startup-debug/screenshot paths). No emulator source changes. The test-specific guest hook and host console runner obtain framebuffer evidence without OS capture/input privileges. Normal UI output excludes the hook.
+
+AROS ROM execution has verified native rendering and scripted adapter/state transitions, not Kickstart 1.3 compatibility or actual 1 MB minimum RAM. The extra AROS memory mappings and synthetic sample library are explicitly recorded. No Gotek transport, firmware flash or automatic-reset detector was introduced.

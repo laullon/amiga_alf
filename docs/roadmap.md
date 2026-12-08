@@ -5,7 +5,8 @@
 - [x] Establish project and decision log.
 - [x] Inspect pinned firmware and selector source.
 - [x] Implement read-only catalog and DA command encoding experiments.
-- [ ] Reproduce a native selector build using an isolated, pinned toolchain.
+- [x] Establish a pinned local m68k toolchain and boot a new native UI.
+- [ ] Reproduce the full reference selector build if reuse still requires it.
 - [ ] Verify Amiga boot priority/KS1.3 against authoritative documentation.
 - [x] Trace DA mount boundary and HXCSDFE slot/config writes in pinned source.
 - [x] Add portable C payload core and bounded read-only HxC v2 inspection.
@@ -31,7 +32,9 @@ Known MCU matrix, reproducible builds, recovery instructions, game compatibility
 ## Emulator UI track — ADR 0004
 
 - [x] Locate installed FS-UAE and prepare a provisional A500/1 MB profile.
-- [ ] Establish native toolchain and build ALF-UI.adf with deterministic sample data.
-- [ ] Boot without Workbench; verify keyboard list navigation and sample selection.
-- [ ] Add mouse/joystick, artwork and empty/large/error catalog cases.
+- [x] Establish native toolchain and build ALF-UI.adf with deterministic sample data.
+- [x] Boot without Workbench; exercise native key adapters and sample selection under AROS.
+- [ ] Verify actual host input delivery and original KS1.3 execution.
+- [x] Add mouse/joystick handling, original preview art and empty favourites.
+- [ ] Test physical controller delivery, large/error catalogs and graphical performance.
 - [ ] Repeat on target hardware; keep Gotek integration evidence separate.
