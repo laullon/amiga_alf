@@ -119,9 +119,8 @@ static enum alf_catalog_read_result read_file(alf_sector_reader reader, void *co
 }
 
 enum alf_catalog_read_result alf_catalog_read(alf_sector_reader reader, void *context,
-                                               char *text, size_t capacity, size_t *length)
+                                               const char name[11], char *text, size_t capacity, size_t *length)
 {
-    static const char name[] = "ALFCAT  TXT";
     struct volume volume;
     uint8_t block[SECTOR];
     uint32_t cluster;

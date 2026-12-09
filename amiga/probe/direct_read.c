@@ -213,8 +213,8 @@ static enum probe_result read_status(uint16_t *words, struct alf_da_status *stat
 #ifdef ALF_USB_CATALOG
                     if (catalog) {
                         struct da_window window = {words, 0, status->command_count, 0};
-                        catalog->result = alf_catalog_read(read_usb_sector, &window, catalog->text,
-                                                           catalog->capacity, catalog->length);
+                        catalog->result = alf_catalog_read(read_usb_sector, &window, ALF_CATALOG_FAT_NAME,
+                                                           catalog->text, catalog->capacity, catalog->length);
                         break;
                     }
 #endif

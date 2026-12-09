@@ -16,6 +16,8 @@ SWAP_MARKER = b'A.L.F. Gotek swap target v1'
 BOOT_TARGET = 'ALFBOOT.ADF'
 BOOT_MARKER = b'A.L.F. Gotek boot target v1'
 BOOT_MARKER_OFFSET = 21 * 512
+USB_CATALOG_GAMES = 64
+USB_CATALOG_BYTES = 4096
 
 
 def validate_hunks(data):
@@ -176,7 +178,8 @@ def prepare_game_catalog(path, output):
 
 
 def build(toolchain, smoke=False, gotek_test=False, gotek_swap=False, gotek_boot=False,
-          gotek_launcher=False, game_catalog=None, usb_catalog=False):
+          gotek_launcher=False, game_catalog=None, usb_catalog=False,
+          catalog_name='ALFCAT.TXT', catalog_fixture=None):
     out = ROOT / 'build'
     out.mkdir(exist_ok=True)
     gotek_launcher = gotek_launcher or game_catalog is not None or usb_catalog
@@ -215,10 +218,24 @@ def build(toolchain, smoke=False, gotek_test=False, gotek_swap=False, gotek_boot
         count = prepare_game_catalog(game_catalog, out / 'alf_game_catalog.inc')
         common.extend(['-DALF_GOTEK_GAMES', f'-DALF_GAME_COUNT={count}', '-iquote', str(out)])
         sources.append('amiga/src/alf_adf.c')
+    if not usb_catalog and catalog_name != 'ALFCAT.TXT':
+        raise ValueError('--catalog-name requires --usb-catalog')
+    if catalog_fixture and not (smoke and usb_catalog):
+        raise ValueError('--catalog-fixture requires --usb-catalog and --smoke')
     if usb_catalog:
         name, target = 'usb-catalog', 'ALFRUN'
-        common.extend(['-DALF_GOTEK_GAMES', '-DALF_USB_CATALOG', '-DALF_GAME_COUNT=32'])
+        if not re.fullmatch(r'[A-Z0-9_]{1,8}\.TXT', catalog_name):
+            raise ValueError('catalog name must be an uppercase 8.3 TXT name')
+        fat_name = catalog_name.split('.')[0].ljust(8) + 'TXT'
+        common.extend(['-DALF_GOTEK_GAMES', '-DALF_USB_CATALOG', f'-DALF_GAME_COUNT={USB_CATALOG_GAMES}',
+                       f'-DALF_CATALOG_NAME="{catalog_name}"', f'-DALF_CATALOG_FAT_NAME="{fat_name}"'])
         sources.extend(['amiga/src/alf_adf.c', 'amiga/src/alf_fat32.c', 'amiga/src/alf_catalog.c'])
+        if catalog_fixture:
+            content = catalog_fixture.read_text(encoding='ascii')
+            if len(content) > USB_CATALOG_BYTES or not 8 <= len(content.splitlines()) - 1 <= USB_CATALOG_GAMES:
+                raise ValueError('speed fixture must contain 8 to 64 titles within 4096 bytes')
+            (out / 'alf_catalog_smoke.inc').write_text(f'static const char fixture[] = {json.dumps(content)};\n')
+            common.extend(['-DALF_CATALOG_SPEED_TEST', '-iquote', str(out)])
     if smoke:
         name += '-smoke'
         target += '-smoke'
@@ -271,9 +288,11 @@ if __name__ == '__main__':
     targets.add_argument('--gotek-launcher', action='store_true', help='build the graphical Gotek launcher test for ALFBOOT.ADF')
     targets.add_argument('--game-catalog', type=Path, help='build ALFGAMES from a local JSON catalog of test ADFs')
     targets.add_argument('--usb-catalog', action='store_true', help='build the launcher that reads ALFCAT.TXT from USB')
+    parser.add_argument('--catalog-name', default='ALFCAT.TXT', help='root text filename for the USB launcher')
+    parser.add_argument('--catalog-fixture', type=Path, help='external text fixture for the emulator speed test')
     args = parser.parse_args()
     try:
         build(args.toolchain.resolve(), args.smoke, args.gotek_test, args.gotek_swap, args.gotek_boot,
-              args.gotek_launcher, args.game_catalog, args.usb_catalog)
+              args.gotek_launcher, args.game_catalog, args.usb_catalog, args.catalog_name, args.catalog_fixture)
     except (OSError, ValueError, subprocess.CalledProcessError) as error:
         parser.exit(1, f'build-ui: {error}\n')

@@ -71,7 +71,7 @@ int main(void)
     memcpy(disk.first, header, sizeof(header) - 1);
     memcpy(disk.second, next, sizeof(next) - 1);
 
-    assert(alf_catalog_read(read_sector, &disk, file, sizeof(file), &length) == ALF_CATALOG_READ);
+    assert(alf_catalog_read(read_sector, &disk, "ALFCAT  TXT", file, sizeof(file), &length) == ALF_CATALOG_READ);
     assert(length == size);
     assert(alf_catalog_parse(file, length, games, 2) == 2);
     assert(strcmp(games[0].title, "Another World") == 0 && games[0].disks == 2);
@@ -80,10 +80,14 @@ int main(void)
     assert(alf_catalog_parse(file, length, games, 1) == -1);
     file[0] = 'B';
     assert(alf_catalog_parse(file, length, games, 2) == -1);
-    assert(alf_catalog_read(read_sector, &disk, file, 512, &length) == ALF_CATALOG_SIZE);
+    assert(alf_catalog_read(read_sector, &disk, "ALFCAT  TXT", file, 512, &length) == ALF_CATALOG_SIZE);
     put32(disk.fat + 5 * 4, 0x0fffffffu);
-    assert(alf_catalog_read(read_sector, &disk, file, sizeof(file), &length) == ALF_CATALOG_FAT);
+    assert(alf_catalog_read(read_sector, &disk, "ALFCAT  TXT", file, sizeof(file), &length) == ALF_CATALOG_FAT);
+    memcpy(disk.tail, "ALFSPEEDTXT", 11);
+    put32(disk.fat + 5 * 4, 9);
+    assert(alf_catalog_read(read_sector, &disk, "ALFSPEEDTXT", file, sizeof(file), &length) == ALF_CATALOG_READ);
+    assert(length == size);
     disk.tail[0] = 0;
-    assert(alf_catalog_read(read_sector, &disk, file, sizeof(file), &length) == ALF_CATALOG_MISSING);
+    assert(alf_catalog_read(read_sector, &disk, "ALFCAT  TXT", file, sizeof(file), &length) == ALF_CATALOG_MISSING);
     return 0;
 }

@@ -157,3 +157,9 @@ The user said the per-game selector was much better. Keep the game-scoped disk l
 The user requested a separate catalog file. Added a reusable `ALFRUN.ADF` with no embedded games and a readable `ALFCAT.TXT` generated from the existing local catalog. The launcher reads the file via stock Direct Access and a bounded FAT32 reader. Titles and order can be changed in the text file. The per-game selector and boot-disk verification still use the recorded folder and checksum.
 
 Confirmed the user's USB layout is MBR/FAT32 with 512-byte blocks. All 22 host tests passed. Both local Kickstarts loaded the smoke fixture and handled the expected emulator no-reply path. Verified the physical copies of `ALFCAT.TXT` and `ALFPLAY/ALFRUN.ADF` and ejected the stick. The real Gotek read of the catalog is pending.
+
+## 2026-12-09 — 50-game speed test
+
+The user reported that the external catalog looked OK and requested 50 games for a speed test. Increased the runtime limit to 64 entries and 4 KiB and added selectable root catalog names so the 50-game trial can coexist with the original. The hardware menu has no favourites bitmask above 32 entries. The 50-title catalog is 2,090 bytes. It contains validated ADFs copied into 50 game folders, including the two disks for Another World.
+
+All 22 host tests passed. Cycle-exact PAL FS-UAE reached the last title on both Kickstarts. Measured selection redraw at 28.6 ms / 25.4 ms and one-row viewport scroll at 69.9 ms / 64.1 ms on Kickstart 1.3 / 2.04. These figures exclude USB load time. Verified the copied games, `ALFSPEED.TXT`, and `ALFSPEED/ALFRUN.ADF`, then ejected the stick. The real-machine load and scroll timings are pending.

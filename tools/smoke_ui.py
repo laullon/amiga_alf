@@ -56,13 +56,15 @@ def run(kickstart, out=None, probe='', boot_target=False):
         raise ValueError('the emulator debugger requires an output path without spaces')
     out.mkdir(parents=True, exist_ok=True)
     image_name = 'ALFBOOT-smoke.adf' if boot_target else f'ALF-{probe.upper() or "UI"}-smoke.adf'
-    if probe == 'usb-catalog':
+    if probe in ('usb-catalog', 'catalog-speed'):
         image_name = 'ALFRUN-smoke.adf'
     if probe == 'gotek-games':
         image_name = 'ALFGAMES-smoke.adf'
     image = ROOT / 'build' / image_name
     if not image.is_file():
         option = ' --gotek-boot' if boot_target else f' --{probe}' if probe else ''
+        if probe == 'catalog-speed':
+            option = ' --usb-catalog --catalog-fixture <catalog.txt>'
         if probe == 'gotek-games':
             option = ' --game-catalog <catalog.json>'
         raise ValueError(f'run python3 tools/build_ui.py --smoke{option} first')
@@ -104,6 +106,8 @@ def run(kickstart, out=None, probe='', boot_target=False):
         'menu', 'selected', 'launch', 'dismiss', 'favourite', 'empty', 'mouse', 'scroll']
     if probe in ('gotek-launcher', 'gotek-games', 'usb-catalog'):
         stages = ['menu', 'result', 'dismiss']
+    if probe == 'catalog-speed':
+        stages = ['menu', 'selected', 'scroll', 'last']
     if boot_target:
         stages = ['before-reboot', 'after-reboot']
     scanlines = {}
@@ -140,7 +144,7 @@ def run(kickstart, out=None, probe='', boot_target=False):
             (out / 'result.json').write_text(json.dumps({'reboot_passed': True}) + '\n')
             print('Booted the same target ADF twice with an actual guest reboot', flush=True)
             return
-        if probe:
+        if probe and probe != 'catalog-speed':
             # FS-UAE has an ordinary floppy image. Both raw-read timeout and
             # a completed read without a DA status are expected negative cases.
             result = scanlines['result'] & 255
@@ -159,7 +163,11 @@ def run(kickstart, out=None, probe='', boot_target=False):
             (out / 'result.json').write_text(json.dumps({'probe_result': result, 'remount_passed': True}) + '\n')
             print(f'Gotek diagnostic reported no reply ({result}) and reread the same boot block', flush=True)
             return
-        verify_frame_changes(out)
+        if probe == 'catalog-speed':
+            if (out / 'alf-menu.png').read_bytes() == (out / 'alf-last.png').read_bytes():
+                raise RuntimeError('catalog did not scroll to the final entry')
+        else:
+            verify_frame_changes(out)
         measurements = {stage: round(count * 0.064, 3) for stage, count in scanlines.items()}
         (out / 'timing.json').write_text(json.dumps({'scanlines': scanlines, 'pal_ms': measurements}, indent=2) + '\n')
         print(f"Emulated PAL selection redraw: {measurements['selected']:.2f} ms", flush=True)
@@ -186,6 +194,7 @@ if __name__ == '__main__':
     targets.add_argument('--gotek-launcher', dest='probe', action='store_const', const='gotek-launcher', help='exercise launch and error dismissal from the graphical menu')
     targets.add_argument('--gotek-games', dest='probe', action='store_const', const='gotek-games', help='exercise the selected game launch and failure handling')
     targets.add_argument('--usb-catalog', dest='probe', action='store_const', const='usb-catalog', help='exercise runtime catalog parsing and launch in FS-UAE')
+    targets.add_argument('--catalog-speed', dest='probe', action='store_const', const='catalog-speed', help='time selection, scrolling, and the final row with the catalog fixture')
     targets.add_argument('--boot-target', action='store_true', help='verify a software reset boots the target ADF again')
     args = parser.parse_args()
     try:

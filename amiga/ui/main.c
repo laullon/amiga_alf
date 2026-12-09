@@ -38,7 +38,9 @@ static struct RastPort *rp;
 static struct BitMap row_bitmap;
 static UBYTE *row_tiles;
 static struct alf_ui displayed;
+#ifndef ALF_GOTEK_LAUNCHER
 static unsigned int displayed_favourites;
+#endif
 struct TextFont *alf_open_compact_font(void);
 static struct alf_ui ui;
 enum pen { INK, PANEL, RULE, MUTED, MINT, HIGHLIGHT, WHITE, GOLD };
@@ -198,7 +200,7 @@ static void draw_list(int restore)
 #ifdef ALF_USB_CATALOG
         label(16, 110, GOLD, "COULD NOT LOAD CATALOG");
         label(16, 129, WHITE, catalog_error);
-        label(16, 148, MUTED, "CHECK ALFCAT.TXT AND RESET");
+        label(16, 148, MUTED, "CHECK " ALF_CATALOG_NAME " AND RESET");
 #else
         label(16, 110, WHITE, "NO FAVOURITES");
         label(16, 129, MUTED, "ADD WITH F IN ALL");
@@ -331,6 +333,7 @@ static void draw_static(void)
 #endif
     draw_play();
 }
+#ifndef ALF_GOTEK_LAUNCHER
 static unsigned int favourites(void)
 {
     unsigned int mask = 0;
@@ -340,6 +343,7 @@ static unsigned int favourites(void)
     }
     return mask;
 }
+#endif
 static int list_changed(void)
 {
     int i;
@@ -353,8 +357,10 @@ static int list_changed(void)
 static void redraw(void)
 {
     unsigned char game = alf_ui_game(&ui);
+#ifndef ALF_GOTEK_LAUNCHER
     unsigned int current_favourites = favourites();
     unsigned int changed_favourites = current_favourites ^ displayed_favourites;
+#endif
     int uncovered = displayed.modal && !ui.modal;
     int row;
 
@@ -369,9 +375,12 @@ static void redraw(void)
     } else {
         for (row = 0; row < ALF_VISIBLE_ROWS && row + ui.first < ui.count; row++) {
             unsigned char index = row + ui.first;
-            if ((index == ui.selected) != (index == displayed.selected)
-                || (changed_favourites & (1u << ui.ids[index])))
+            if ((index == ui.selected) != (index == displayed.selected))
                 draw_row(row);
+#ifndef ALF_GOTEK_LAUNCHER
+            else if (changed_favourites & (1u << ui.ids[index]))
+                draw_row(row);
+#endif
         }
     }
     if ((!ui.count) != (!displayed.count)) draw_play();
@@ -384,7 +393,9 @@ static void redraw(void)
     if (ui.modal && game != ALF_NO_GAME) draw_dialog(game);
 #endif
     CopyMem(&ui, &displayed, sizeof(displayed));
+#ifndef ALF_GOTEK_LAUNCHER
     displayed_favourites = current_favourites;
+#endif
 }
 static int rawkey(UWORD code)
 {
@@ -477,13 +488,17 @@ static void load_usb_catalog(struct IOStdReq *boot_io)
     box(0, 0, 320, 256, INK);
     logo();
     label(106, 22, WHITE, "AMIGA GAME LIBRARY");
-    label(8, 77, MINT, "READING ALFCAT.TXT FROM USB");
+    label(8, 77, MINT, "READING " ALF_CATALOG_NAME " FROM USB");
     WaitBlit();
     result = alf_df0_read_catalog(boot_io, catalog_text, sizeof(catalog_text), &length);
 #ifdef ALF_UI_SMOKE
     if (result == ALF_CATALOG_NOT_READ) {
+#ifdef ALF_CATALOG_SPEED_TEST
+#include "alf_catalog_smoke.inc"
+#else
         static const char fixture[] = "ALF1\nDemo One|ONE|ONE.ADF|1|01234567\n"
                                       "Demo Two|TWO|DISK1.ADF|2|fedcba98\n";
+#endif
         result = ALF_CATALOG_READ;
         text = fixture;
         length = sizeof(fixture) - 1;
@@ -492,14 +507,14 @@ static void load_usb_catalog(struct IOStdReq *boot_io)
     switch (result) {
     case ALF_CATALOG_READ: break;
     case ALF_CATALOG_NOT_READ: catalog_error = "FLASHFLOPPY DID NOT REPLY"; return;
-    case ALF_CATALOG_MISSING: catalog_error = "ALFCAT.TXT MISSING FROM USB ROOT"; return;
-    case ALF_CATALOG_SIZE: catalog_error = "ALFCAT.TXT IS EMPTY OR TOO LARGE"; return;
+    case ALF_CATALOG_MISSING: catalog_error = ALF_CATALOG_NAME " MISSING FROM USB ROOT"; return;
+    case ALF_CATALOG_SIZE: catalog_error = ALF_CATALOG_NAME " IS EMPTY OR TOO LARGE"; return;
     case ALF_CATALOG_FAT: catalog_error = "FAT32 USB VOLUME COULD NOT BE READ"; return;
     default: catalog_error = "USB READ FAILED"; return;
     }
     count = alf_catalog_parse(text, length, catalog_games, ALF_GAME_COUNT);
     if (count < 0) {
-        catalog_error = "INVALID ALFCAT.TXT";
+        catalog_error = "INVALID " ALF_CATALOG_NAME;
         return;
     }
     for (i = 0; i < count; i++) {
@@ -550,7 +565,9 @@ void ui_main(void)
 #endif
     alf_ui_init(&ui);
     CopyMem(&ui, &displayed, sizeof(displayed));
+#ifndef ALF_GOTEK_LAUNCHER
     displayed_favourites = favourites();
+#endif
 #ifdef ALF_UI_SMOKE
     WaitTOF();
     start = scanlines();
@@ -561,6 +578,27 @@ void ui_main(void)
     /* Test-only scripted calls use the same input adapters and renderer.
      * Break after completed frames so the host can read actual chip planes. */
     {
+#ifdef ALF_CATALOG_SPEED_TEST
+        capture_frame(start);
+        WaitTOF();
+        start = scanlines();
+        rawkey(0x4d); redraw();
+        capture_frame(start);
+        for (int step = 1; step < ALF_VISIBLE_ROWS - 1; step++) {
+            rawkey(0x4d); redraw();
+        }
+        WaitTOF();
+        start = scanlines();
+        rawkey(0x4d); redraw();
+        capture_frame(start);
+        for (int step = ALF_VISIBLE_ROWS; step < alf_game_count - 2; step++) {
+            rawkey(0x4d); redraw();
+        }
+        WaitTOF();
+        start = scanlines();
+        rawkey(0x4d); redraw();
+        capture_frame(start);
+#else
 #ifdef ALF_GOTEK_GAMES
         rawkey(0x4d); redraw();
 #endif
@@ -603,6 +641,7 @@ void ui_main(void)
         for (int step = 0; step < 6; step++) rawkey(0x4d);
         rawkey(0x4c); redraw();
         capture_frame(start);
+#endif
 #endif
     }
 #endif

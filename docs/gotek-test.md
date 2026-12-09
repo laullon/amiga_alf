@@ -97,8 +97,25 @@ For this layout, add a short uppercase `folder` to each catalog entry. Resolve i
 
 Boot `ALFPLAY/ALFRUN.ADF` on the Gotek. The launcher shows **READING ALFCAT.TXT FROM USB** while it opens Direct Access. The expected menu has the four current titles. Launch Another World or a single-disk game to verify the entries still target their per-game folders.
 
-The catalog is a separate `ALFCAT.TXT` at the USB root. It begins with `ALF1` on its own line. Each subsequent line is `title|folder|boot-image|number-of-disks|cylinder-zero-crc32`. The folder and image are relative to the launcher's folder in FlashFloppy. An empty folder selects the boot image directly. Changing a title or line order and rebooting tests that the same ADF uses the updated file. For new images, use the JSON manifest to generate the correct checksum and catalog with `python3 tools/write_catalog.py path/to/catalog.json ALFCAT.TXT`. The shipped runtime build accepts up to 32 entries.
+The catalog is a separate `ALFCAT.TXT` at the USB root. It begins with `ALF1` on its own line. Each subsequent line is `title|folder|boot-image|number-of-disks|cylinder-zero-crc32`. The folder and image are relative to the launcher's folder in FlashFloppy. An empty folder selects the boot image directly. Changing a title or line order and rebooting tests that the same ADF uses the updated file. For new images, use the JSON manifest to generate the correct checksum and catalog with `python3 tools/write_catalog.py path/to/catalog.json ALFCAT.TXT`. The current runtime build accepts up to 64 entries in 4 KiB.
 
 The loader reads sectors through a CRC-checked FlashFloppy Direct Access window. It sends `SET_LBA` only to the virtual command sector and reads the USB's FAT32 metadata and file data. The reader accepts a FAT32 volume at sector zero or in an MBR partition, with 512-byte sectors. It follows fragmented directory and file chains and bounds the scan and text size. It checks that the original launcher disk is readable again before showing game entries. [FlashFloppy 3.44 Direct Access implementation](https://github.com/keirf/flashfloppy/blob/v3.44/src/image/da.c) · [Microsoft FAT32 specification](https://cscie92.dce.harvard.edu/fall2025/Microsoft%20Extensible%20Firmware%20Initiative%20FAT32%20File%20System%20Specification%2C%20Version%201.03%2C%2020001206.pdf)
 
 The host tests cover raw MFM data-sector decoding, a fragmented FAT32 catalog on a partitioned disk, missing and corrupt files, and text records. FS-UAE on Kickstart 1.3 and 2.04 exercised the menu with a test-only text fixture after the expected no-reply result. The ordinary ADF contains no fixture or built-in catalog. Connecting the physical Gotek is required to exercise the USB sector transport.
+
+## 50-game performance test
+
+Boot `ALFSPEED/ALFRUN.ADF`. This image reads `ALFSPEED.TXT` at the USB root so the regular `ALFCAT.TXT` and `ALFPLAY` test can coexist. It lists 50 titles with a separate folder per game. Another World is first and Spindizzy Worlds is last. The copies total 51 disks because Another World has two.
+
+On the Amiga, time the interval from **READING ALFSPEED.TXT FROM USB** to the list. Tap Down within the first screen, then hold Down to scroll past the first six rows and check responsiveness until the last title. The emulator timings below isolate rendering after the catalog has been loaded. They use the actual 50-entry text as an emulator-only fixture.
+
+| Operation | Kickstart 1.3 | Kickstart 2.04 |
+| --- | ---: | ---: |
+| Draw first menu | 189.6 ms | 179.8 ms |
+| Change selection within the visible list | 28.6 ms | 25.4 ms |
+| Scroll the viewport by one row | 69.9 ms | 64.1 ms |
+| Reach the final row | 72.0 ms | 61.9 ms |
+
+The renderer draws the visible rows directly when the catalog grows beyond eight entries. This bounds chip-memory use. The normal speed-test ADF reads its catalog from USB and the emulator measures render time independently of Direct Access.
+
+Build a runtime launcher that reads a different root filename with `python3 tools/build_ui.py --usb-catalog --catalog-name ALFSPEED.TXT`. Generate or replace the text with `tools/write_catalog.py`. For emulator measurements, add `--smoke --catalog-fixture path/to/ALFSPEED.TXT` to the build and run `python3 tools/smoke_ui.py --catalog-speed`.

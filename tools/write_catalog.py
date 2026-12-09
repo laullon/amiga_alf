@@ -1,12 +1,12 @@
 """Generate ALFCAT.TXT from ADFs and their local JSON catalog."""
 import argparse
 from pathlib import Path
-from build_ui import read_game_catalog
+from build_ui import USB_CATALOG_GAMES, read_game_catalog
 
 
 def catalog_text(path):
     lines = ['ALF1']
-    for title, folder, name, disks, crc in read_game_catalog(path, maximum=32):
+    for title, folder, name, disks, crc in read_game_catalog(path, maximum=USB_CATALOG_GAMES):
         if '|' in title:
             raise ValueError('game titles cannot contain the | separator')
         lines.append(f'{title}|{folder or ""}|{name}|{disks}|{crc:08x}')

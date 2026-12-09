@@ -4,7 +4,7 @@
 #include <stddef.h>
 #include <stdint.h>
 
-#define ALF_CATALOG_BYTES 2048
+#define ALF_CATALOG_BYTES 4096
 
 struct alf_catalog_game {
     char title[24], folder[9], image[13];
@@ -21,6 +21,6 @@ enum alf_catalog_read_result {
 
 typedef int (*alf_sector_reader)(void *context, uint32_t lba, uint8_t *sector);
 enum alf_catalog_read_result alf_catalog_read(alf_sector_reader read_sector, void *context,
-                                               char *text, size_t capacity, size_t *length);
+                                               const char name[11], char *text, size_t capacity, size_t *length);
 
 #endif
