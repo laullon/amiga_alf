@@ -2,6 +2,8 @@
 
 Date: 2026-12-08. Status: proposed; no captures or detector implemented.
 
+The standalone boot test now exercises an intentional software reset into a verified target ADF. Detecting player-initiated resets remains a separate experiment. See [the reboot instructions](gotek-test.md#reboot-into-the-selected-adf).
+
 Purpose: determine whether a software-only Gotek can distinguish player reset from ordinary game floppy activity while allowing the launcher's own reboot to boot a game. Slot-zero startup only covers firmware/media initialization; do not treat it as an Amiga reset detector.
 
 ## Test matrix

@@ -169,7 +169,7 @@ static enum probe_result read_status(uint16_t *words, struct alf_da_status *stat
     return result;
 }
 
-static int read_disk_start(struct IOStdReq *io, void *buffer, ULONG bytes)
+static int read_disk(struct IOStdReq *io, void *buffer, ULONG offset, ULONG bytes)
 {
     /* A cached boot track would give a false pass after leaving DA. */
     io->io_Command = CMD_CLEAR;
@@ -177,7 +177,7 @@ static int read_disk_start(struct IOStdReq *io, void *buffer, ULONG bytes)
         return 0;
     io->io_Command = CMD_READ;
     io->io_Data = buffer;
-    io->io_Offset = 0;
+    io->io_Offset = offset;
     io->io_Length = bytes;
     return !DoIO((struct IORequest *)io) && io->io_Actual == bytes;
 }
@@ -193,7 +193,7 @@ static enum remount_result verify_boot_block(struct IOStdReq *io, uint8_t *actua
                                                const uint8_t *expected)
 {
     unsigned int i;
-    if (!read_disk_start(io, actual, BOOT_BLOCK_BYTES))
+    if (!read_disk(io, actual, 0, BOOT_BLOCK_BYTES))
         return REMOUNT_READ_ERROR;
     for (i = 0; i < BOOT_BLOCK_BYTES; i++) {
         if (actual[i] != expected[i])
@@ -203,24 +203,49 @@ static enum remount_result verify_boot_block(struct IOStdReq *io, uint8_t *actua
 }
 
 #ifdef ALF_GOTEK_SWAP
-static enum remount_result verify_target(struct IOStdReq *io, uint8_t *buffer)
+static enum remount_result read_target_sector(struct IOStdReq *io, uint8_t *buffer)
 {
     static const uint8_t expected[ALF_DA_SECTOR_SIZE] = ALF_SWAP_MARKER;
+    unsigned int i;
+    if (!read_disk(io, buffer, ALF_SWAP_OFFSET, sizeof(expected)))
+        return REMOUNT_READ_ERROR;
+    for (i = 0; i < sizeof(expected); i++) {
+        if (buffer[i] != expected[i])
+            return REMOUNT_WRONG_DISK;
+    }
+    return REMOUNT_OK;
+}
+
+static enum remount_result verify_target(struct IOStdReq *io, uint8_t *buffer)
+{
     enum remount_result result = REMOUNT_READ_ERROR;
     unsigned int attempt;
     for (attempt = 0; attempt < 3; attempt++) {
-        unsigned int i;
+        enum remount_result read;
         frames(10);
-        if (!read_disk_start(io, buffer, sizeof(expected)))
-            continue;
-        for (i = 0; i < sizeof(expected) && buffer[i] == expected[i]; i++)
-            ;
-        if (i == sizeof(expected))
-            return REMOUNT_OK;
-        result = REMOUNT_WRONG_DISK;
+        read = read_target_sector(io, buffer);
+        if (read == REMOUNT_OK)
+            return read;
+        if (read == REMOUNT_WRONG_DISK)
+            result = read;
     }
     return result;
 }
+
+#ifdef ALF_GOTEK_BOOT
+int alf_boot_target_mounted(struct IOStdReq *boot_io)
+{
+    uint8_t *buffer = AllocMem(ALF_DA_SECTOR_SIZE, MEMF_CHIP);
+    int matched;
+    if (!buffer)
+        return 0;
+    matched = read_target_sector(boot_io, buffer) == REMOUNT_OK;
+    stop_motor(boot_io);
+    boot_io->io_Data = 0;
+    FreeMem(buffer, ALF_DA_SECTOR_SIZE);
+    return matched;
+}
+#endif
 #endif
 
 static enum probe_result probe_with_port(struct IOStdReq *boot_io, struct MsgPort *port,
@@ -252,7 +277,7 @@ static enum probe_result probe_with_port(struct IOStdReq *boot_io, struct MsgPor
         return PROBE_MEMORY;
 
     boot_block = (uint8_t *)(words + CAPTURE_WORDS);
-    if (!read_disk_start(boot_io, boot_block, BOOT_BLOCK_BYTES)) {
+    if (!read_disk(boot_io, boot_block, 0, BOOT_BLOCK_BYTES)) {
         stop_motor(boot_io);
         result = PROBE_BOOT_READ;
         goto release_buffer;

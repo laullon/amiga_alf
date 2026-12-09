@@ -4,7 +4,7 @@ A native, bootable Amiga game browser backed by a Gotek USB library. Project sta
 
 The intended experience is power on → menu → select game → reboot into game → use Gotek controls for multidisk swapping → return to menu after restart. Automatic return on warm reset is an unresolved feasibility gate.
 
-The provisional launcher target is an Amiga 500 with Kickstart 1.3, 1 MB RAM, OCS/68000, no HDD and a software-only setup with an ADF library. The Gotek test used a user-identified STM32F105 with FlashFloppy 3.28.
+The provisional launcher target is an Amiga 500 with Kickstart 1.3, 1 MB RAM, OCS/68000, no HDD and a software-only setup with an ADF library. The Gotek tests used a user-identified STM32F105 with FlashFloppy 3.28 and 3.44.
 
 ## Run the proof of concept
 

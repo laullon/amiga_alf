@@ -1,6 +1,6 @@
 """Capture actual UI bitplanes through FS-UAE 3.2.35's console debugger.
 
-Uses ALF-UI-smoke.adf only. No desktop capture/input permissions required.
+Uses emulator-only ADF builds. No desktop capture/input permissions required.
 Exercises the UI's native input adapters; it does not inject physical host input.
 """
 import argparse
@@ -49,17 +49,16 @@ def verify_frame_changes(out):
     print('Verified selection, dialog restoration and favourite frame differences', flush=True)
 
 
-def run(kickstart, out=None, gotek_test=False, gotek_swap=False):
-    probe = 'gotek-swap' if gotek_swap else 'gotek-test' if gotek_test else ''
-    mode = (probe + '-' if probe else '') + kickstart.stem
+def run(kickstart, out=None, probe='', boot_target=False):
+    mode = ('boot-target-' if boot_target else probe + '-' if probe else '') + kickstart.stem
     out = (out or ROOT / 'build' / f'screenshots-{mode}').resolve()
     if any(char.isspace() for char in str(out)):
         raise ValueError('the emulator debugger requires an output path without spaces')
     out.mkdir(parents=True, exist_ok=True)
-    image_name = f'ALF-{probe.upper() or "UI"}-smoke.adf'
+    image_name = 'ALFBOOT-smoke.adf' if boot_target else f'ALF-{probe.upper() or "UI"}-smoke.adf'
     image = ROOT / 'build' / image_name
     if not image.is_file():
-        option = f' --{probe}' if probe else ''
+        option = ' --gotek-boot' if boot_target else f' --{probe}' if probe else ''
         raise ValueError(f'run python3 tools/build_ui.py --smoke{option} first')
     if not kickstart.is_file():
         raise ValueError('Kickstart file does not exist')
@@ -97,6 +96,8 @@ def run(kickstart, out=None, gotek_test=False, gotek_swap=False):
 
     stages = ['ready', 'result'] if probe else [
         'menu', 'selected', 'launch', 'dismiss', 'favourite', 'empty', 'mouse', 'scroll']
+    if boot_target:
+        stages = ['before-reboot', 'after-reboot']
     scanlines = {}
     try:
         for stage in stages:
@@ -125,6 +126,12 @@ def run(kickstart, out=None, gotek_test=False, gotek_swap=False):
         process.wait(timeout=15)
         if process.returncode:
             raise RuntimeError(f'emulator exit {process.returncode}')
+        if boot_target:
+            if list(scanlines.values()) != [0xb007, 0xb007]:
+                raise RuntimeError(f'boot target checkpoint failed: {scanlines}')
+            (out / 'result.json').write_text(json.dumps({'reboot_passed': True}) + '\n')
+            print('Booted the same target ADF twice with an actual guest reboot', flush=True)
+            return
         if probe:
             # FS-UAE has an ordinary floppy image. Both raw-read timeout and
             # a completed read without a DA status are expected negative cases.
@@ -160,10 +167,12 @@ if __name__ == '__main__':
                         help='path to the local Kickstart ROM')
     parser.add_argument('--output', type=Path, help='directory for captures and timing')
     targets = parser.add_mutually_exclusive_group()
-    targets.add_argument('--gotek-test', action='store_true', help='exercise the diagnostic on an ordinary emulated floppy')
-    targets.add_argument('--gotek-swap', action='store_true', help='verify that swap is skipped without DA')
+    targets.add_argument('--gotek-test', dest='probe', action='store_const', const='gotek-test', help='exercise the diagnostic on an ordinary emulated floppy')
+    targets.add_argument('--gotek-swap', dest='probe', action='store_const', const='gotek-swap', help='verify that swap is skipped without DA')
+    targets.add_argument('--gotek-boot', dest='probe', action='store_const', const='gotek-boot', help='verify no reboot is attempted without a mount')
+    targets.add_argument('--boot-target', action='store_true', help='verify a software reset boots the target ADF again')
     args = parser.parse_args()
     try:
-        run(args.kickstart, args.output, args.gotek_test, args.gotek_swap)
+        run(args.kickstart, args.output, args.probe or '', args.boot_target)
     except (OSError, ValueError, RuntimeError, TimeoutError) as error:
         raise SystemExit(f'ui-smoke: {error}')

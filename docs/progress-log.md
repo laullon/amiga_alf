@@ -109,3 +109,9 @@ The user then reported `PASS: Boot disk readable again` on the physical Amiga, c
 The user confirmed `PASS: Direct Access replied` with FlashFloppy 3.44, in addition to the prior boot-disk reread pass from the same run. This closes the physical status-and-return check for this Gotek.
 
 Built a separate swap diagnostic targeting the synthetic uppercase short filename `ALFTGT.ADF`. The Amiga confirms valid Direct Access status before transmitting one named-sector-zero command. It then verifies acknowledgement and uncached target-sector data independently. Retained the read-only diagnostic as the default Gotek test. All 18 host tests passed, including a fixed command/CRC vector. The swap build on both Kickstarts skipped transmission when no Direct Access status was available in FS-UAE and reread the original disk. Both 880 KiB ADFs were built locally. First physical command acceptance and target mount are pending.
+
+## 2026-12-09 — Physical image switch and boot experiment
+
+The user reported `PASS: ALFTGT.ADF mounted` on the real Amiga after the named-image switch. Matching target bytes establish mount readiness. The user's report did not include the separate acknowledgement line.
+
+Built `ALF-GOTEK-BOOT.adf` and `ALFBOOT.ADF` for the next physical check. The test only resets after it reads the matching target marker. After reboot, booting the target itself displays the pass screen. Tested actual software reset to the mounted target with both local Kickstarts in FS-UAE, inspected the word-aligned RESET/JMP machine instructions, and checked that a plain ADF without a DA reply skips the reset. All 18 host tests passed. First physical switch-and-reboot result remains pending.

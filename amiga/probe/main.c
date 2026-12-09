@@ -7,6 +7,10 @@
 #include <proto/intuition.h>
 #include "direct_read.h"
 
+#ifdef ALF_GOTEK_BOOT
+extern void alf_reboot(void) __attribute__((noreturn));
+#endif
+
 struct ExecBase *SysBase;
 struct GfxBase *GfxBase;
 struct IntuitionBase *IntuitionBase;
@@ -99,7 +103,12 @@ static void result_screen(enum probe_result result, const struct alf_da_status *
     if (remount != REMOUNT_NOT_RUN)
         line(8, 199, remount == REMOUNT_OK ? 4 : 7, remount_messages[remount]);
 #endif
-#ifdef ALF_GOTEK_SWAP
+#ifdef ALF_GOTEK_BOOT
+    if (remount == REMOUNT_OK && swap != SWAP_NOT_SENT)
+        line(8, 234, 4, "Rebooting into " ALF_SWAP_TARGET);
+    else
+        line(8, 234, 3, "Check the Gotek before resetting.");
+#elif defined(ALF_GOTEK_SWAP)
     line(8, 234, 3, "Reselect the boot ADF before reset.");
 #else
     line(8, 224, 3, "Reset the Amiga to test again.");
@@ -140,7 +149,25 @@ void ui_main(struct IOStdReq *boot_io)
     SetDrMd(port, JAM1);
     SetAPen(port, 0);
     RectFill(port, 0, 0, 319, 255);
-#ifdef ALF_GOTEK_SWAP
+#ifdef ALF_GOTEK_BOOT
+    if (alf_boot_target_mounted(boot_io)) {
+        line(8, 24, 4, "A.L.F. / BOOT TARGET");
+        line(8, 85, 4, "PASS: Booted " ALF_SWAP_TARGET);
+        line(8, 110, 6, "Reselect the launcher on the Gotek.");
+#ifdef ALF_UI_SMOKE
+        /* The emulator can exercise the actual reset with this ADF mounted.
+         * The debugger stops after the second boot, before another reset. */
+        checkpoint(0xb007);
+        alf_reboot();
+#else
+        goto idle;
+#endif
+    }
+    line(8, 24, 4, "A.L.F. / GOTEK BOOT TEST");
+    line(8, 45, 6, "Target: " ALF_SWAP_TARGET);
+    line(8, 69, 7, "Put both test ADFs in the USB root.");
+    line(8, 86, 6, "Press Enter to switch and reboot.");
+#elif defined(ALF_GOTEK_SWAP)
     line(8, 24, 4, "A.L.F. / GOTEK SWAP TEST");
     line(8, 45, 6, "Target: " ALF_SWAP_TARGET);
     line(8, 69, 7, "Put both test ADFs in the USB root.");
@@ -178,6 +205,17 @@ void ui_main(struct IOStdReq *boot_io)
 #ifdef ALF_UI_SMOKE
     (void)msg;
     checkpoint((ULONG)swap << 16 | (ULONG)remount << 8 | (ULONG)result);
+#endif
+#ifdef ALF_GOTEK_BOOT
+    if (remount == REMOUNT_OK && swap != SWAP_NOT_SENT) {
+        unsigned int frame;
+        for (frame = 0; frame < 60; frame++)
+            WaitTOF();
+        alf_reboot();
+    }
+#ifndef ALF_UI_SMOKE
+idle:
+#endif
 #endif
     for (;;) {
         WaitPort(window->UserPort);

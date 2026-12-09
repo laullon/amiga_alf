@@ -16,7 +16,9 @@
 - [x] Confirm a fresh read of the same boot disk after the probe on the physical Gotek.
 - [x] Confirm the status reply and boot-block reread on FlashFloppy 3.44.
 - [x] Build a named-image switch test with independent target-disk verification.
-- [ ] Verify a different image is selected and readable on the physical Gotek.
+- [x] Verify a different image is selected and readable on the physical Gotek.
+- [x] Build and emulate the bootable target and software reset.
+- [ ] Verify switch followed by software reset reaches the selected ADF on hardware.
 - [ ] Validate image selection and recoverable config updates on disposable media.
 - [ ] Measure reset observability; decide whether automatic return is feasible.
 
