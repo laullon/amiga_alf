@@ -42,7 +42,8 @@ static void number(int x, int y, uint16_t value)
     line(x, y, 6, start);
 }
 
-static void result_screen(enum probe_result result, const struct alf_da_status *status)
+static void result_screen(enum probe_result result, const struct alf_da_status *status,
+                          enum remount_result remount)
 {
     static const char *const messages[] = {
         "PASS: Direct Access replied",
@@ -53,7 +54,12 @@ static void result_screen(enum probe_result result, const struct alf_da_status *
         "STOP: DF0 did not start at track 0",
         "FAIL: Disk read timed out",
         "FAIL: No Direct Access status",
-        "FAIL: DF0 did not return to track 0"
+        "FAIL: DF0 did not return to track 0",
+        "STOP: Could not read boot block"
+    };
+    static const char *const remount_messages[] = {
+        "", "PASS: Boot disk readable again", "FAIL: Boot disk reread failed",
+        "FAIL: Boot disk contents changed"
     };
     line(8, 118, result == PROBE_OK ? 4 : 7, messages[result]);
     if (result == PROBE_OK) {
@@ -71,6 +77,8 @@ static void result_screen(enum probe_result result, const struct alf_da_status *
         line(8, 173, 6, "Data sectors");
         number(120, 173, status->data_sectors);
     }
+    if (remount != REMOUNT_NOT_RUN)
+        line(8, 199, remount == REMOUNT_OK ? 4 : 7, remount_messages[remount]);
     line(8, 224, 3, "Reset the Amiga to test again.");
 }
 
@@ -90,6 +98,7 @@ void ui_main(struct IOStdReq *boot_io)
     struct IntuiMessage *msg;
     struct alf_da_status status;
     enum probe_result result;
+    enum remount_result remount;
 
     IntuitionBase = (struct IntuitionBase *)OpenLibrary((CONST_STRPTR)"intuition.library", 0);
     GfxBase = (struct GfxBase *)OpenLibrary((CONST_STRPTR)"graphics.library", 0);
@@ -130,13 +139,13 @@ void ui_main(struct IOStdReq *boot_io)
     RectFill(port, 0, 58, 319, 255);
     line(8, 85, 6, "Reading status. Please wait...");
     WaitBlit();
-    result = alf_probe_df0(boot_io, &status);
+    result = alf_probe_df0(boot_io, &status, &remount);
     SetAPen(port, 0);
     RectFill(port, 0, 58, 319, 255);
-    result_screen(result, &status);
+    result_screen(result, &status, remount);
 #ifdef ALF_UI_SMOKE
     (void)msg;
-    checkpoint(result);
+    checkpoint((ULONG)remount << 8 | (ULONG)result);
 #endif
     for (;;) {
         WaitPort(window->UserPort);

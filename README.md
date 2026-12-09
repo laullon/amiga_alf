@@ -50,4 +50,4 @@ See [UI build and test results](docs/ui-prototype.md), [emulator testing](docs/e
 
 ## Test a real Gotek
 
-Build with `python3 tools/build_ui.py --gotek-test`. Select `build/ALF-GOTEK-TEST.adf` on a Gotek installed as DF0, boot the Amiga and press Enter. The test reads the FlashFloppy firmware string and slot from its Direct Access status sector. See the [hardware test instructions](docs/gotek-test.md).
+Build with `python3 tools/build_ui.py --gotek-test`. Select `build/ALF-GOTEK-TEST.adf` on a Gotek installed as DF0, boot the Amiga and press Enter. The test reads the firmware string and slot from the FlashFloppy status sector, then checks that the boot disk is readable again. See the [hardware test instructions](docs/gotek-test.md).

@@ -12,7 +12,9 @@
 - [x] Add portable C payload core and bounded read-only HxC v2 inspection.
 - [x] Build a standalone read-only Direct Access status test for DF0.
 - [x] Confirm a valid Direct Access status on the STM32F105 Gotek with FlashFloppy 3.28.
-- [ ] Validate actual DA exit/remount readiness and recoverable config updates on disposable media.
+- [x] Add an uncached boot-disk reread after issuing the Direct Access probe.
+- [ ] Confirm the same image is readable after Direct Access on the physical Gotek.
+- [ ] Validate image selection and recoverable config updates on disposable media.
 - [ ] Measure reset observability; decide whether automatic return is feasible.
 
 ## Phase 1 — native vertical slice

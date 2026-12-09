@@ -7,9 +7,15 @@ struct IOStdReq;
 
 enum probe_result {
     PROBE_OK, PROBE_BOOT_DRIVE, PROBE_RESOURCE, PROBE_MEMORY, PROBE_MOTOR,
-    PROBE_START_TRACK, PROBE_TIMEOUT, PROBE_NO_STATUS, PROBE_RETURN_TRACK
+    PROBE_START_TRACK, PROBE_TIMEOUT, PROBE_NO_STATUS, PROBE_RETURN_TRACK,
+    PROBE_BOOT_READ
 };
 
-enum probe_result alf_probe_df0(struct IOStdReq *boot_io, struct alf_da_status *status);
+enum remount_result {
+    REMOUNT_NOT_RUN, REMOUNT_OK, REMOUNT_READ_ERROR, REMOUNT_WRONG_DISK
+};
+
+enum probe_result alf_probe_df0(struct IOStdReq *boot_io, struct alf_da_status *status,
+                                enum remount_result *remount);
 
 #endif

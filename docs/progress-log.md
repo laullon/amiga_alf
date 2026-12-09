@@ -95,3 +95,9 @@ The previous redraw on Kickstart 1.3 took about 344 ms for the scripted one-row 
 The user booted the diagnostic on the real Amiga and reported FlashFloppy 3.28, current slot 7 and 8 data sectors on the STM32F105 Gotek. This passes the read-only Direct Access gate. Image mounting, multidisk sessions and reset behavior still need physical verification.
 
 The user also reported difficulty updating to 3.44. The file previously seen on the USB root was `flashfloppy-3.44.upd`, the universal package. An older bootloader on an STM32F105 may require the legacy `FF_Gotek-*.upd` from the official release. The installed bootloader revision and any update error are unknown. [FlashFloppy firmware update guide](https://github.com/keirf/flashfloppy/wiki/Firmware-Update) · [FlashFloppy 3.44 README](https://github.com/keirf/flashfloppy/blob/v3.44/README)
+
+## 2026-12-09 — Verify the boot disk after Direct Access
+
+The user reported completing the firmware update. The revised diagnostic clears the trackdisk cache before reading the 1 KiB boot block on both sides of the probe. It compares the bytes and displays the disk-read result separately from the firmware status. This measures returning to the same image before attempting any slot-change command. The direct access operation remains read-only.
+
+FS-UAE with Kickstart 1.3 and 2.04 gave the expected no-reply result on an ordinary emulated disk and successfully reread the same boot block. The test image SHA-256 is `7061910671011dbd4388f9cabfe97fb8ae6dd58c5a73e908b1dbd0c3c3f23aaf`. The updated firmware string and first physical reread are pending. [CMD_CLEAR Autodoc](https://d0.se/autodocs/trackdisk.device/CMD_CLEAR)

@@ -127,11 +127,14 @@ def run(kickstart, out=None, gotek_test=False):
         if gotek_test:
             # FS-UAE has an ordinary floppy image. Both raw-read timeout and
             # a completed read without a DA status are expected negative cases.
-            result = scanlines['result']
+            result = scanlines['result'] & 255
+            remount = scanlines['result'] >> 8
             if result not in (6, 7):
                 raise RuntimeError(f'unexpected diagnostic result {result}')
-            (out / 'result.json').write_text(json.dumps({'probe_result': result}) + '\n')
-            print(f'Gotek diagnostic completed the expected no-reply path ({result})', flush=True)
+            if remount != 1:
+                raise RuntimeError(f'fresh boot-block reread failed ({remount})')
+            (out / 'result.json').write_text(json.dumps({'probe_result': result, 'remount_passed': True}) + '\n')
+            print(f'Gotek diagnostic reported no reply ({result}) and reread the same boot block', flush=True)
             return
         verify_frame_changes(out)
         measurements = {stage: round(count * 0.064, 3) for stage, count in scanlines.items()}

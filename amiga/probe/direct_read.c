@@ -23,6 +23,8 @@ static volatile struct CIA *const ciab = (volatile struct CIA *)0xbfd000;
 enum {
     DA_CYLINDER = 255,
     CAPTURE_WORDS = 8192,
+    BOOT_BLOCK_BYTES = 1024,
+    BUFFER_BYTES = CAPTURE_WORDS * sizeof(uint16_t) + BOOT_BLOCK_BYTES,
     DMA_TIMEOUT_FRAMES = 36,
     DISK_IRQS = INTF_DSKSYNC | INTF_DSKBLK,
     DISK_CONTROL = ADKF_WORDSYNC | ADKF_MSBSYNC | ADKF_FAST | ADKF_MFMPREC
@@ -122,12 +124,46 @@ static enum probe_result read_status(uint16_t *words, struct alf_da_status *stat
     return result;
 }
 
+static int read_boot_block(struct IOStdReq *io, void *buffer)
+{
+    /* A cached boot track would give a false pass after leaving DA. */
+    io->io_Command = CMD_CLEAR;
+    if (DoIO((struct IORequest *)io))
+        return 0;
+    io->io_Command = CMD_READ;
+    io->io_Data = buffer;
+    io->io_Offset = 0;
+    io->io_Length = BOOT_BLOCK_BYTES;
+    return !DoIO((struct IORequest *)io) && io->io_Actual == BOOT_BLOCK_BYTES;
+}
+
+static int stop_motor(struct IOStdReq *io)
+{
+    io->io_Command = TD_MOTOR;
+    io->io_Length = 0;
+    return !DoIO((struct IORequest *)io);
+}
+
+static enum remount_result verify_boot_block(struct IOStdReq *io, uint8_t *actual,
+                                               const uint8_t *expected)
+{
+    unsigned int i;
+    if (!read_boot_block(io, actual))
+        return REMOUNT_READ_ERROR;
+    for (i = 0; i < BOOT_BLOCK_BYTES; i++) {
+        if (actual[i] != expected[i])
+            return REMOUNT_WRONG_DISK;
+    }
+    return REMOUNT_OK;
+}
+
 static enum probe_result probe_with_port(struct IOStdReq *boot_io, struct MsgPort *port,
-                                          struct alf_da_status *status)
+                                          struct alf_da_status *status, enum remount_result *remount)
 {
     static struct IOStdReq df0;
     static struct DiscResourceUnit owner;
     uint16_t *words;
+    uint8_t *boot_block;
     int booted_df0;
     enum probe_result result;
 
@@ -144,15 +180,19 @@ static enum probe_result probe_with_port(struct IOStdReq *boot_io, struct MsgPor
     DiskBase = OpenResource((CONST_STRPTR)DISKNAME);
     if (!DiskBase)
         return PROBE_RESOURCE;
-    words = AllocMem(CAPTURE_WORDS * sizeof(*words), MEMF_CHIP);
+    words = AllocMem(BUFFER_BYTES, MEMF_CHIP);
     if (!words)
         return PROBE_MEMORY;
 
-    boot_io->io_Command = TD_MOTOR;
-    boot_io->io_Length = 0;
-    if (DoIO((struct IORequest *)boot_io)) {
-        FreeMem(words, CAPTURE_WORDS * sizeof(*words));
-        return PROBE_MOTOR;
+    boot_block = (uint8_t *)(words + CAPTURE_WORDS);
+    if (!read_boot_block(boot_io, boot_block)) {
+        stop_motor(boot_io);
+        result = PROBE_BOOT_READ;
+        goto release_buffer;
+    }
+    if (!stop_motor(boot_io)) {
+        result = PROBE_MOTOR;
+        goto release_buffer;
     }
 
     owner.dru_Message.mn_Node.ln_Type = NT_MESSAGE;
@@ -168,15 +208,23 @@ static enum probe_result probe_with_port(struct IOStdReq *boot_io, struct MsgPor
     }
     result = read_status(words, status);
     GiveUnit();
-    FreeMem(words, CAPTURE_WORDS * sizeof(*words));
+    if (result == PROBE_OK || result == PROBE_TIMEOUT || result == PROBE_NO_STATUS) {
+        *remount = verify_boot_block(boot_io, (uint8_t *)words, boot_block);
+        stop_motor(boot_io);
+    }
+release_buffer:
+    boot_io->io_Data = 0;
+    FreeMem(words, BUFFER_BYTES);
     return result;
 }
 
-enum probe_result alf_probe_df0(struct IOStdReq *boot_io, struct alf_da_status *status)
+enum probe_result alf_probe_df0(struct IOStdReq *boot_io, struct alf_da_status *status,
+                                enum remount_result *remount)
 {
     struct MsgPort port;
     LONG bit = AllocSignal(-1);
     enum probe_result result;
+    *remount = REMOUNT_NOT_RUN;
     if (bit < 0)
         return PROBE_RESOURCE;
     port.mp_Node.ln_Type = NT_MSGPORT;
@@ -187,7 +235,7 @@ enum probe_result alf_probe_df0(struct IOStdReq *boot_io, struct alf_da_status *
     port.mp_MsgList.lh_Tail = 0;
     port.mp_MsgList.lh_TailPred = (struct Node *)&port.mp_MsgList.lh_Head;
 
-    result = probe_with_port(boot_io, &port, status);
+    result = probe_with_port(boot_io, &port, status, remount);
     FreeSignal(bit);
     return result;
 }
