@@ -4,13 +4,13 @@
 
 1. Copy `build/ALF-GOTEK-TEST.adf` to the Gotek USB stick. Choose it on the Gotek and boot the Amiga with the Gotek configured as DF0.
 2. Press Enter at the A.L.F. test screen. Keep the image selected while the test runs. Expect about 12 seconds on a PAL Amiga.
-3. Record the result exactly as shown. A Direct Access pass reports the firmware string, current slot and data sector count. The second result, `PASS: Boot disk readable again`, confirms the test could reread the same boot block after leaving Direct Access. If the test fails, also record the Gotek display and whether it briefly showed `Direct Access` or `D-A`. Reset the Amiga to repeat the test.
+3. Record the result exactly as shown. A Direct Access pass reports the firmware string, current slot and data sector count. The second result, `PASS: Boot disk readable again`, confirms the test could reread the same boot block after the probe. It runs even if the Direct Access read times out. If the test fails, also record the Gotek display and whether it briefly showed `Direct Access` or `D-A`. Reset the Amiga to repeat the test.
 
 The test is for a Gotek booting as DF0. A mechanical floppy drive cannot provide this virtual track. The boot ADF and any game files on the stick remain read-only during the test. The diagnostic sends no firmware update, USB write, slot change or game-launch command. This test checks the status reply and the return to the current disk. Selecting a different image, swapping disks and reset behavior still require separate physical tests.
 
 ## Physical result
 
-On 2026-12-09 the user reported a successful run on their Amiga with a Gotek using an STM32F105. The diagnostic displayed FlashFloppy **3.28**, current slot **7** and **8 data sectors**. The sector count is the size of the Direct Access data window, independent of the number of game disks. The user subsequently reported completing a firmware update. Rerun the revised ADF to record its firmware string and verify the boot disk is readable again before testing image selection.
+On 2026-12-09 the user reported a successful run on their Amiga with a Gotek using an STM32F105. The diagnostic displayed FlashFloppy **3.28**, current slot **7** and **8 data sectors**. The sector count is the size of the Direct Access data window, independent of the number of game disks. The user subsequently reported completing a firmware update. The revised ADF returned `PASS: Boot disk readable again` on the real hardware. The separate Direct Access result and firmware string from this run still need confirmation before the image-selection test.
 
 ## Build and verification
 

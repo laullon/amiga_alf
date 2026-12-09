@@ -13,7 +13,8 @@
 - [x] Build a standalone read-only Direct Access status test for DF0.
 - [x] Confirm a valid Direct Access status on the STM32F105 Gotek with FlashFloppy 3.28.
 - [x] Add an uncached boot-disk reread after issuing the Direct Access probe.
-- [ ] Confirm the same image is readable after Direct Access on the physical Gotek.
+- [x] Confirm a fresh read of the same boot disk after the probe on the physical Gotek.
+- [ ] Confirm the status reply and firmware version after the update.
 - [ ] Validate image selection and recoverable config updates on disposable media.
 - [ ] Measure reset observability; decide whether automatic return is feasible.
 

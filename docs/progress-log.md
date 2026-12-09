@@ -101,3 +101,5 @@ The user also reported difficulty updating to 3.44. The file previously seen on 
 The user reported completing the firmware update. The revised diagnostic clears the trackdisk cache before reading the 1 KiB boot block on both sides of the probe. It compares the bytes and displays the disk-read result separately from the firmware status. This measures returning to the same image before attempting any slot-change command. The direct access operation remains read-only.
 
 FS-UAE with Kickstart 1.3 and 2.04 gave the expected no-reply result on an ordinary emulated disk and successfully reread the same boot block. The test image SHA-256 is `7061910671011dbd4388f9cabfe97fb8ae6dd58c5a73e908b1dbd0c3c3f23aaf`. The updated firmware string and first physical reread are pending. [CMD_CLEAR Autodoc](https://d0.se/autodocs/trackdisk.device/CMD_CLEAR)
+
+The user then reported `PASS: Boot disk readable again` on the physical Amiga, confirming the fresh read matched the original boot block. Only the disk-reread result was reported for this run. The separate Direct Access result and updated firmware version are still pending.
