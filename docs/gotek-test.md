@@ -1,5 +1,9 @@
 # Read-only Gotek hardware test
 
+## Preparing the user's test stick
+
+For each A.L.F. hardware test, copy the required ADFs to the mounted `AMIGA_GOTEK` stick, verify each against its build, and safely eject the stick. Then provide the exact boot filename, input to start the test, and expected on-screen result.
+
 ## Run on the Amiga
 
 1. Copy `build/ALF-GOTEK-TEST.adf` to the Gotek USB stick. Choose it on the Gotek and boot the Amiga with the Gotek configured as DF0.

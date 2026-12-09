@@ -121,3 +121,5 @@ Built `ALF-GOTEK-BOOT.adf` and `ALFBOOT.ADF` for the next physical check. The te
 The user reported `PASS: Booted ALFBOOT.ADF` on the real Amiga. The standalone flow selected a second disk, verified its mount and rebooted into its program using stock FlashFloppy 3.44.
 
 Added `ALF-GOTEK-LAUNCHER.adf` with the native compact menu and a single **Boot test ADF** entry. Enter, Play or joystick fire opens the same real launch path. Failure leaves the UI available. Success uses the same reset delay as the standalone test after verifying the target sector. The launcher continues to use the physically tested `ALFBOOT.ADF` as the fixture. The immediate next physical check is the same boot pass initiated from this graphical menu. Game catalog integration remains independent of the tested transport.
+
+The user requested the same USB handoff for future hardware builds: copy the required images, verify them, eject the stick, then provide the test steps. Verified the graphical launcher and its existing boot target byte for byte and ejected `AMIGA_GOTEK`.
