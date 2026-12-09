@@ -22,6 +22,11 @@ enum swap_result {
 enum probe_result alf_probe_df0(struct IOStdReq *boot_io, struct alf_da_status *status,
                                 enum remount_result *remount, enum swap_result *swap);
 
+#if defined(ALF_GOTEK_BOOT) || defined(ALF_GOTEK_LAUNCHER)
+void alf_reboot(void) __attribute__((noreturn));
+void alf_reboot_after_mount(void) __attribute__((noreturn));
+#endif
+
 #ifdef ALF_GOTEK_BOOT
 int alf_boot_target_mounted(struct IOStdReq *boot_io);
 #endif

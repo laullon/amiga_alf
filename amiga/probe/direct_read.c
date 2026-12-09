@@ -38,6 +38,14 @@ static void frames(unsigned int count)
         WaitTOF();
 }
 
+#if defined(ALF_GOTEK_BOOT) || defined(ALF_GOTEK_LAUNCHER)
+void alf_reboot_after_mount(void)
+{
+    frames(60);
+    alf_reboot();
+}
+#endif
+
 static int track_zero(void)
 {
     return !(ciaa->ciapra & CIAF_DSKTRACK0);

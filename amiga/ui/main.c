@@ -12,6 +12,14 @@
 #include <proto/graphics.h>
 #include <proto/intuition.h>
 #include "model.h"
+#ifdef ALF_GOTEK_LAUNCHER
+#include "../probe/direct_read.h"
+static struct IOStdReq *launcher_disk;
+static const char *launch_error;
+#ifdef ALF_UI_SMOKE
+static ULONG launch_result;
+#endif
+#endif
 
 struct ExecBase *SysBase;
 struct GfxBase *GfxBase;
@@ -34,7 +42,9 @@ enum {
     SCROLL_X = 309, GENRE_X = 146, YEAR_X = 222, DISKS_X = 267,
     PLAY_X = 244, PLAY_Y = 230, PLAY_WIDTH = 68, PLAY_HEIGHT = 20
 };
+#ifndef ALF_GOTEK_LAUNCHER
 static const int tab_edges[5] = {8, 62, 137, 212, 312};
+#endif
 static const UWORD palette[1 << DEPTH] = {
 #include "palette.inc"
 };
@@ -177,6 +187,7 @@ static void draw_play(void)
     box(PLAY_X, PLAY_Y, PLAY_WIDTH, PLAY_HEIGHT, available ? MINT : PANEL);
     label(PLAY_X + 19, PLAY_Y + 13, available ? INK : MUTED, "PLAY >");
 }
+#ifndef ALF_GOTEK_LAUNCHER
 static void draw_tab(int index)
 {
     static const char *names[] = {"ALL", "ACTION", "RACING", "FAVS"};
@@ -185,28 +196,85 @@ static void draw_tab(int index)
     box(x, TAB_Y, tab_edges[index + 1] - x - 4, TAB_HEIGHT, selected ? MINT : PANEL);
     label(x + 7, TAB_Y + 12, selected ? INK : MUTED, names[index]);
 }
+#endif
 static void draw_dialog(unsigned char game)
 {
     box(34, 88, 252, 104, MINT);
     box(36, 90, 248, 100, PANEL);
+#ifdef ALF_GOTEK_LAUNCHER
+    if (launch_error) {
+        label(48, 110, GOLD, "COULD NOT LAUNCH");
+        label(48, 137, WHITE, launch_error);
+        label(48, 179, HIGHLIGHT, "ENTER / ESC TO RETURN");
+    } else {
+        label(48, 110, MINT, "STARTING " ALF_SWAP_TARGET);
+        label(48, 137, WHITE, alf_games[game].title);
+        label(48, 162, MUTED, "READING GOTEK. PLEASE WAIT.");
+    }
+#else
     label(48, 110, GOLD, "SIMULATED LAUNCH");
     label(48, 133, WHITE, alf_games[game].title);
     label(48, 151, MUTED, "NO DISK WAS LOADED");
     box(48, 161, 224, 1, RULE);
     label(48, 179, HIGHLIGHT, "ENTER / ESC TO RETURN");
+#endif
 }
+#ifdef ALF_GOTEK_LAUNCHER
+static void launch_from_menu(unsigned char game)
+{
+    struct alf_da_status status;
+    enum remount_result remount;
+    enum swap_result swap;
+    enum probe_result probe;
+    launch_error = 0;
+    draw_dialog(game);
+    WaitBlit();
+    probe = alf_probe_df0(launcher_disk, &status, &remount, &swap);
+    if (swap != SWAP_NOT_SENT && remount == REMOUNT_OK) {
+        box(48, 154, 224, 18, PANEL);
+        label(48, 162, MINT, "DISK READY. RESTARTING AMIGA.");
+        WaitBlit();
+        alf_reboot_after_mount();
+    }
+#ifdef ALF_UI_SMOKE
+    launch_result = (ULONG)swap << 16 | (ULONG)remount << 8 | (ULONG)probe;
+#endif
+    if (probe == PROBE_TIMEOUT || probe == PROBE_NO_STATUS)
+        launch_error = "FLASHFLOPPY DID NOT REPLY";
+    else if (probe != PROBE_OK)
+        launch_error = "COULD NOT PROBE DF0";
+    else if (swap == SWAP_NOT_SENT || swap == SWAP_REJECTED)
+        launch_error = "COULD NOT SELECT " ALF_SWAP_TARGET;
+    else if (remount == REMOUNT_WRONG_DISK)
+        launch_error = "MOUNTED DISK DOES NOT MATCH";
+    else
+        launch_error = "COULD NOT READ " ALF_SWAP_TARGET;
+    draw_dialog(game);
+}
+#endif
+
 static void draw_static(void)
 {
-    int i;
     box(0, 0, 320, 256, INK);
     logo();
+#ifdef ALF_GOTEK_LAUNCHER
+    label(106, 22, WHITE, "GOTEK LAUNCH TEST");
+#else
     label(106, 22, WHITE, "AMIGA GAME LIBRARY");
+#endif
     box(8, 39, 304, 1, RULE);
-    for (i = 0; i < 4; i++) draw_tab(i);
+#ifndef ALF_GOTEK_LAUNCHER
+    for (int i = 0; i < 4; i++) draw_tab(i);
+#endif
     draw_list(1);
     box(8, 224, 304, 1, RULE);
+#ifdef ALF_GOTEK_LAUNCHER
+    label(8, 236, WHITE, "TARGET " ALF_SWAP_TARGET);
+    label(8, 249, GOLD, "ENTER / FIRE / CLICK PLAY");
+#else
     label(8, 236, WHITE, "ARROWS MOVE / FILTER");
     label(8, 249, GOLD, "F FAVOURITE   ENTER PLAY");
+#endif
     draw_play();
 }
 static unsigned int favourites(void)
@@ -236,10 +304,12 @@ static void redraw(void)
     int uncovered = displayed.modal && !ui.modal;
     int row;
 
+#ifndef ALF_GOTEK_LAUNCHER
     if (ui.filter != displayed.filter) {
         draw_tab(displayed.filter);
         draw_tab(ui.filter);
     }
+#endif
     if (uncovered || list_changed()) {
         draw_list(uncovered);
     } else {
@@ -251,7 +321,11 @@ static void redraw(void)
         }
     }
     if ((!ui.count) != (!displayed.count)) draw_play();
+#ifdef ALF_GOTEK_LAUNCHER
+    if (ui.modal && !displayed.modal && game != ALF_NO_GAME) launch_from_menu(game);
+#else
     if (ui.modal && game != ALF_NO_GAME) draw_dialog(game);
+#endif
     CopyMem(&ui, &displayed, sizeof(displayed));
     displayed_favourites = current_favourites;
 }
@@ -261,9 +335,11 @@ static int rawkey(UWORD code)
     switch (code) {
     case 0x4c: return alf_ui_action(&ui, ALF_UP);
     case 0x4d: return alf_ui_action(&ui, ALF_DOWN);
+#ifndef ALF_GOTEK_LAUNCHER
     case 0x4f: return alf_ui_action(&ui, ALF_PREV_FILTER);
     case 0x4e: return alf_ui_action(&ui, ALF_NEXT_FILTER);
     case 0x23: return alf_ui_action(&ui, ALF_FAVOURITE);
+#endif
     case 0x44: case 0x43: case 0x40: return alf_ui_action(&ui, ALF_PLAY);
     case 0x45: return alf_ui_action(&ui, ALF_BACK);
     default: return 0;
@@ -271,9 +347,9 @@ static int rawkey(UWORD code)
 }
 static int mouse(int x, int y)
 {
-    int tab;
     if (ui.modal) return alf_ui_action(&ui, ALF_BACK);
-    for (tab = 0; tab < 4; tab++) {
+#ifndef ALF_GOTEK_LAUNCHER
+    for (int tab = 0; tab < 4; tab++) {
         int left = tab_edges[tab];
         if (inside(x, y, left, TAB_Y, tab_edges[tab + 1] - left - 4, TAB_HEIGHT)) {
             if (ui.filter == tab) return 0;
@@ -281,6 +357,7 @@ static int mouse(int x, int y)
             return 1;
         }
     }
+#endif
     if (inside(x, y, PLAY_X, PLAY_Y, PLAY_WIDTH, PLAY_HEIGHT))
         return alf_ui_action(&ui, ALF_PLAY);
     if (inside(x, y, LIST_X, LIST_Y, LIST_WIDTH, ALF_VISIBLE_ROWS * ROW_STEP)
@@ -311,6 +388,7 @@ static void install_vblank(void)
     AddIntServer(INTB_VERTB, &vblank_server);
 }
 #ifdef ALF_UI_SMOKE
+extern void alf_smoke_break(struct BitMap *bitmap, ULONG value);
 static ULONG scanlines(void)
 {
     ULONG frames, beam;
@@ -323,7 +401,6 @@ static ULONG scanlines(void)
 }
 static void capture_frame(ULONG start)
 {
-    extern void alf_smoke_break(struct BitMap *bitmap, ULONG elapsed);
     ULONG elapsed;
     WaitBlit();
     elapsed = scanlines() - start;
@@ -332,7 +409,11 @@ static void capture_frame(ULONG start)
     alf_smoke_break(rp->BitMap, elapsed);
 }
 #endif
+#ifdef ALF_GOTEK_LAUNCHER
+void ui_main(struct IOStdReq *boot_io)
+#else
 void ui_main(void)
+#endif
 {
     struct IntuiMessage *message;
     struct TextFont *compact;
@@ -341,6 +422,9 @@ void ui_main(void)
     ULONG start;
 #endif
     unsigned int previous = 0, held = 0;
+#ifdef ALF_GOTEK_LAUNCHER
+    launcher_disk = boot_io;
+#endif
     IntuitionBase = (struct IntuitionBase *)OpenLibrary((CONST_STRPTR)"intuition.library", 0);
     GfxBase = (struct GfxBase *)OpenLibrary((CONST_STRPTR)"graphics.library", 0);
     if (!IntuitionBase || !GfxBase) return;
@@ -370,6 +454,15 @@ void ui_main(void)
      * Break after completed frames so the host can read actual chip planes. */
     {
         capture_frame(start);
+#ifdef ALF_GOTEK_LAUNCHER
+        rawkey(0x44); redraw();
+        WaitBlit();
+        WaitTOF();
+        alf_smoke_break(rp->BitMap, launch_result);
+        start = scanlines();
+        rawkey(0x45); redraw();
+        capture_frame(start);
+#else
         WaitTOF();
         start = scanlines();
         rawkey(0x4d); redraw();
@@ -399,6 +492,7 @@ void ui_main(void)
         for (int step = 0; step < 6; step++) rawkey(0x4d);
         rawkey(0x4c); redraw();
         capture_frame(start);
+#endif
     }
 #endif
     for (;;) {
@@ -427,8 +521,10 @@ void ui_main(void)
             if (state && (!held || (held >= 18 && !(held & 3)))) {
                 if (state & 1) dirty |= alf_ui_action(&ui, ALF_UP);
                 else if (state & 2) dirty |= alf_ui_action(&ui, ALF_DOWN);
+#ifndef ALF_GOTEK_LAUNCHER
                 else if (!held && (state & 4)) dirty |= alf_ui_action(&ui, ALF_PREV_FILTER);
                 else if (!held && (state & 8)) dirty |= alf_ui_action(&ui, ALF_NEXT_FILTER);
+#endif
                 if (!held && (state & 16)) dirty |= alf_ui_action(&ui, ALF_PLAY);
             }
             if (state && held < 1000) held++;

@@ -7,10 +7,6 @@
 #include <proto/intuition.h>
 #include "direct_read.h"
 
-#ifdef ALF_GOTEK_BOOT
-extern void alf_reboot(void) __attribute__((noreturn));
-#endif
-
 struct ExecBase *SysBase;
 struct GfxBase *GfxBase;
 struct IntuitionBase *IntuitionBase;
@@ -207,12 +203,8 @@ void ui_main(struct IOStdReq *boot_io)
     checkpoint((ULONG)swap << 16 | (ULONG)remount << 8 | (ULONG)result);
 #endif
 #ifdef ALF_GOTEK_BOOT
-    if (remount == REMOUNT_OK && swap != SWAP_NOT_SENT) {
-        unsigned int frame;
-        for (frame = 0; frame < 60; frame++)
-            WaitTOF();
-        alf_reboot();
-    }
+    if (remount == REMOUNT_OK && swap != SWAP_NOT_SENT)
+        alf_reboot_after_mount();
 #ifndef ALF_UI_SMOKE
 idle:
 #endif

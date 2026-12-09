@@ -1,6 +1,9 @@
 #include "model.h"
 /* Sample metadata only; no game files or third-party artwork. */
 struct alf_game alf_games[ALF_GAME_COUNT] = {
+#ifdef ALF_GOTEK_LAUNCHER
+    {"Boot test ADF", "TEST", "-", 1, 0, 0}
+#else
     {"Turrican II", "ACTION", "1991", 2, 1, 1},
     {"Lotus Turbo II", "RACING", "1991", 1, 2, 0},
     {"Another World", "ADVENTURE", "1991", 2, 1, 0},
@@ -9,6 +12,7 @@ struct alf_game alf_games[ALF_GAME_COUNT] = {
     {"Monkey Island", "ADVENTURE", "1990", 4, 0, 0},
     {"Speedball 2", "SPORT", "1990", 1, 1, 0},
     {"Stunt Car Racer", "RACING", "1989", 1, 2, 0}
+#endif
 };
 unsigned char alf_ui_game(const struct alf_ui *ui)
 {

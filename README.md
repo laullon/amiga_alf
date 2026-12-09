@@ -1,6 +1,6 @@
 # A.L.F. — Amiga Launcher for FlashFloppy
 
-A native, bootable Amiga game browser backed by a Gotek USB library. Project started 2026-12-08. **Native UI prototype available:** boots from its own ADF without Workbench. A sample library supports navigation and simulated selection. The read-only Gotek diagnostic passed on an STM32F105 Gotek running FlashFloppy 3.28 and 3.44. Game launch and automatic reset return are still under development.
+A native, bootable Amiga game browser backed by a Gotek USB library. Project started 2026-12-08. **Native UI prototype available:** boots from its own ADF without Workbench. A sample library supports navigation and simulated selection. The read-only Gotek diagnostic passed on an STM32F105 Gotek running FlashFloppy 3.28 and 3.44. The standalone test selected and booted a second ADF on the real Amiga. A graphical build tests that same launch path with a known bootable disk.
 
 The intended experience is power on → menu → select game → reboot into game → use Gotek controls for multidisk swapping → return to menu after restart. Automatic return on warm reset is an unresolved feasibility gate.
 
@@ -50,4 +50,4 @@ See [UI build and test results](docs/ui-prototype.md), [emulator testing](docs/e
 
 ## Test a real Gotek
 
-Build with `python3 tools/build_ui.py --gotek-test`. Select `build/ALF-GOTEK-TEST.adf` on a Gotek installed as DF0, boot the Amiga and press Enter. The test reads the firmware string and slot from the FlashFloppy status sector, then checks that the boot disk is readable again. See the [hardware test instructions](docs/gotek-test.md).
+Build with `python3 tools/build_ui.py --gotek-test`. Select `build/ALF-GOTEK-TEST.adf` on a Gotek installed as DF0, boot the Amiga and press Enter. The test reads the firmware string and slot from the FlashFloppy status sector, then checks that the boot disk is readable again. See the [hardware test instructions](docs/gotek-test.md). Use `--gotek-launcher` for the one-entry graphical launch test with the bootable fixture.

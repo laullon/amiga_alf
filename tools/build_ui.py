@@ -98,7 +98,7 @@ def disk_image(boot, payload):
     return bytes(image)
 
 
-def build(toolchain, smoke=False, gotek_test=False, gotek_swap=False, gotek_boot=False):
+def build(toolchain, smoke=False, gotek_test=False, gotek_swap=False, gotek_boot=False, gotek_launcher=False):
     out = ROOT / 'build'
     out.mkdir(exist_ok=True)
     compiler = toolchain / 'bin/m68k-amigaos-gcc'
@@ -106,20 +106,26 @@ def build(toolchain, smoke=False, gotek_test=False, gotek_swap=False, gotek_boot
     common = [str(compiler), '-m68000', '-mcrt=nix13']
     if smoke:
         common.append('-DALF_UI_SMOKE')
-    if gotek_test or gotek_swap or gotek_boot:
+    if gotek_test or gotek_swap or gotek_boot or gotek_launcher:
         name, target = 'gotek-test', 'ALF-GOTEK-TEST'
-        sources = ['amiga/probe/main.c', 'amiga/probe/direct_read.c',
-                   'amiga/src/alf_mfm.c', 'amiga/src/alf_da.c']
+        sources = ['amiga/probe/direct_read.c', 'amiga/src/alf_mfm.c', 'amiga/src/alf_da.c']
         common.append('-DALF_GOTEK_TEST')
-        if gotek_boot:
-            name, target = 'gotek-boot', 'ALF-GOTEK-BOOT'
+        if gotek_launcher:
+            name, target = 'gotek-launcher', 'ALF-GOTEK-LAUNCHER'
+            sources.extend(['amiga/ui/model.c', 'amiga/ui/main.c', 'amiga/ui/compact_font.c'])
+            common.append('-DALF_GOTEK_LAUNCHER')
+        else:
+            sources.append('amiga/probe/main.c')
+        if gotek_boot or gotek_launcher:
+            if gotek_boot:
+                name, target = 'gotek-boot', 'ALF-GOTEK-BOOT'
+                common.append('-DALF_GOTEK_BOOT')
             sources.append('amiga/probe/reboot.S')
-            common.append('-DALF_GOTEK_BOOT')
             target_name, marker, offset = BOOT_TARGET, BOOT_MARKER, BOOT_MARKER_OFFSET
         elif gotek_swap:
             name, target = 'gotek-swap', 'ALF-GOTEK-SWAP'
             target_name, marker, offset = SWAP_TARGET, SWAP_MARKER, 0
-        if gotek_swap or gotek_boot:
+        if gotek_swap or gotek_boot or gotek_launcher:
             common.extend(['-DALF_GOTEK_SWAP', f'-DALF_SWAP_TARGET="{target_name}"',
                            f'-DALF_SWAP_MARKER="{marker.decode()}"', f'-DALF_SWAP_OFFSET={offset}'])
     else:
@@ -174,8 +180,9 @@ if __name__ == '__main__':
     targets.add_argument('--gotek-test', action='store_true', help='build the read-only DF0 diagnostic disk')
     targets.add_argument('--gotek-swap', action='store_true', help='build the named-image swap test and target ADF')
     targets.add_argument('--gotek-boot', action='store_true', help='build the switch-and-reboot test and bootable target')
+    targets.add_argument('--gotek-launcher', action='store_true', help='build the graphical Gotek launcher test for ALFBOOT.ADF')
     args = parser.parse_args()
     try:
-        build(args.toolchain.resolve(), args.smoke, args.gotek_test, args.gotek_swap, args.gotek_boot)
+        build(args.toolchain.resolve(), args.smoke, args.gotek_test, args.gotek_swap, args.gotek_boot, args.gotek_launcher)
     except (OSError, ValueError, subprocess.CalledProcessError) as error:
         parser.exit(1, f'build-ui: {error}\n')

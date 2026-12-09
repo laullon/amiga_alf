@@ -96,6 +96,8 @@ def run(kickstart, out=None, probe='', boot_target=False):
 
     stages = ['ready', 'result'] if probe else [
         'menu', 'selected', 'launch', 'dismiss', 'favourite', 'empty', 'mouse', 'scroll']
+    if probe == 'gotek-launcher':
+        stages = ['menu', 'result', 'dismiss']
     if boot_target:
         stages = ['before-reboot', 'after-reboot']
     scanlines = {}
@@ -143,6 +145,11 @@ def run(kickstart, out=None, probe='', boot_target=False):
                 raise RuntimeError(f'unexpected diagnostic result {result}')
             if remount != 1:
                 raise RuntimeError(f'fresh boot-block reread failed ({remount})')
+            if probe == 'gotek-launcher':
+                for plane in range(3):
+                    if (out / f'menu-p{plane}.bin').read_bytes() != (out / f'dismiss-p{plane}.bin').read_bytes():
+                        raise RuntimeError('dismissing the launch error did not restore the graphics')
+                print('Launcher stayed in the UI and restored the menu after dismissal', flush=True)
             (out / 'result.json').write_text(json.dumps({'probe_result': result, 'remount_passed': True}) + '\n')
             print(f'Gotek diagnostic reported no reply ({result}) and reread the same boot block', flush=True)
             return
@@ -170,6 +177,7 @@ if __name__ == '__main__':
     targets.add_argument('--gotek-test', dest='probe', action='store_const', const='gotek-test', help='exercise the diagnostic on an ordinary emulated floppy')
     targets.add_argument('--gotek-swap', dest='probe', action='store_const', const='gotek-swap', help='verify that swap is skipped without DA')
     targets.add_argument('--gotek-boot', dest='probe', action='store_const', const='gotek-boot', help='verify no reboot is attempted without a mount')
+    targets.add_argument('--gotek-launcher', dest='probe', action='store_const', const='gotek-launcher', help='exercise launch and error dismissal from the graphical menu')
     targets.add_argument('--boot-target', action='store_true', help='verify a software reset boots the target ADF again')
     args = parser.parse_args()
     try:

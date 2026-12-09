@@ -115,3 +115,9 @@ Built a separate swap diagnostic targeting the synthetic uppercase short filenam
 The user reported `PASS: ALFTGT.ADF mounted` on the real Amiga after the named-image switch. Matching target bytes establish mount readiness. The user's report did not include the separate acknowledgement line.
 
 Built `ALF-GOTEK-BOOT.adf` and `ALFBOOT.ADF` for the next physical check. The test only resets after it reads the matching target marker. After reboot, booting the target itself displays the pass screen. Tested actual software reset to the mounted target with both local Kickstarts in FS-UAE, inspected the word-aligned RESET/JMP machine instructions, and checked that a plain ADF without a DA reply skips the reset. All 18 host tests passed. First physical switch-and-reboot result remains pending.
+
+## 2026-12-09 — Real boot pass and graphical launch
+
+The user reported `PASS: Booted ALFBOOT.ADF` on the real Amiga. The standalone flow selected a second disk, verified its mount and rebooted into its program using stock FlashFloppy 3.44.
+
+Added `ALF-GOTEK-LAUNCHER.adf` with the native compact menu and a single **Boot test ADF** entry. Enter, Play or joystick fire opens the same real launch path. Failure leaves the UI available. Success uses the same reset delay as the standalone test after verifying the target sector. The launcher continues to use the physically tested `ALFBOOT.ADF` as the fixture. The immediate next physical check is the same boot pass initiated from this graphical menu. Game catalog integration remains independent of the tested transport.

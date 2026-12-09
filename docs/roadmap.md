@@ -18,7 +18,10 @@
 - [x] Build a named-image switch test with independent target-disk verification.
 - [x] Verify a different image is selected and readable on the physical Gotek.
 - [x] Build and emulate the bootable target and software reset.
-- [ ] Verify switch followed by software reset reaches the selected ADF on hardware.
+- [x] Verify switch followed by software reset reaches the selected ADF on hardware.
+- [x] Connect the verified launch transport to the graphical menu with a known boot target.
+- [ ] Verify the graphical menu launches that target on hardware.
+- [ ] Feed the graphical menu a real USB game catalog.
 - [ ] Validate image selection and recoverable config updates on disposable media.
 - [ ] Measure reset observability; decide whether automatic return is feasible.
 

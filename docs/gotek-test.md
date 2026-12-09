@@ -49,4 +49,12 @@ Build with `python3 tools/build_ui.py --gotek-boot`. Put `ALF-GOTEK-BOOT.adf` an
 
 Both disks contain the same boot program. The target's exact 512-byte marker is in the last sector of cylinder zero, outside the boot block and executable. After reset, the boot program reads that marker and displays the pass screen. The reset path is gated on an attempted switch and a matching target sector. It uses Exec's ColdReboot on V36 and later and the documented Supervisor/ROM reset sequence on Kickstart 1.3. [Amiga Hardware Reference Manual, reset sequence](https://www.ikod.se/wp-content/uploads/2020/08/Amiga_Hardware_Reference_Manual_3rd_Edition.pdf#page=238) · [Exec ColdReboot Autodoc](https://amigadev.elowar.com/read/ADCD_2.1/Includes_and_Autodocs_2._guide/node059D.html)
 
-In FS-UAE, the target reached its boot screen, called the real reset routine and reached the boot screen again on Kickstart 1.3 and 2.04. A separate boot-test smoke run on Kickstart 1.3 with a plain ADF skipped the switch and reset when it got no Direct Access reply. Physical switching followed immediately by the software reset remains to be verified.
+In FS-UAE, the target reached its boot screen, called the real reset routine and reached the boot screen again on Kickstart 1.3 and 2.04. A separate boot-test smoke run on Kickstart 1.3 with a plain ADF skipped the switch and reset when it got no Direct Access reply. On 2026-12-09 the user reported `PASS: Booted ALFBOOT.ADF` after the switch-and-reboot test on the real Amiga. This establishes that the selected target booted after the launcher-controlled reset.
+
+## Launch from the graphical menu
+
+Build with `python3 tools/build_ui.py --gotek-launcher`. Keep the bootable fixture `ALFBOOT.ADF` from the switch-and-reboot test at the USB root and add `ALF-GOTEK-LAUNCHER.adf`. Boot `ALF-GOTEK-LAUNCHER.adf` as DF0. On the compact graphical menu, select **Boot test ADF** and press Enter, press joystick fire or click Play. A successful launch reboots into `PASS: Booted ALFBOOT.ADF`.
+
+The graphical build targets that one known bootable fixture, with the same Direct Access, mount check and reset delay as the standalone diagnostic. It displays the launch attempt and keeps the menu available on failure. The separate `ALF-UI.adf` still uses the simulated catalog for layout and navigation tests. A USB-backed game catalog is the next prerequisite for launching games through this menu.
+
+With a plain emulated ADF, the menu on both Kickstart 1.3 and 2.04 received no DA reply, skipped reset and restored the original menu pixels when the error was dismissed. The physical graphical launch is pending.
