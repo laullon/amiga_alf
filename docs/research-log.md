@@ -75,4 +75,4 @@ AROS ROM execution has verified native rendering and scripted adapter/state tran
 
 ## 2026-12-09 — Read-only transport proof
 
-Checked the Commodore Amiga disk resource and floppy register contracts, selector seek direction and timing, and tagged v3.44 DA framing. The exact upstream links, verification results and physical test gates are recorded in the [Gotek hardware instructions](gotek-test.md). A pass on v3.28 or v3.44 on the STM32F105 remains a pending hardware observation.
+Checked the Commodore Amiga disk resource and floppy register contracts, selector seek direction and timing, and tagged v3.44 DA framing. The exact upstream links, verification results and physical test gates are recorded in the [Gotek hardware instructions](gotek-test.md). The user subsequently reported a pass on the STM32F105 with FlashFloppy 3.28, current slot 7 and 8 data sectors. Hardware operation on v3.44 remains untested.

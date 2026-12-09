@@ -11,7 +11,7 @@
 - [x] Trace DA mount boundary and HXCSDFE slot/config writes in pinned source.
 - [x] Add portable C payload core and bounded read-only HxC v2 inspection.
 - [x] Build a standalone read-only Direct Access status test for DF0.
-- [ ] Confirm the first valid Direct Access status on an STM32F105 Gotek.
+- [x] Confirm a valid Direct Access status on the STM32F105 Gotek with FlashFloppy 3.28.
 - [ ] Validate actual DA exit/remount readiness and recoverable config updates on disposable media.
 - [ ] Measure reset observability; decide whether automatic return is feasible.
 

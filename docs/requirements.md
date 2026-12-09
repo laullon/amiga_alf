@@ -12,7 +12,7 @@ R7. Do not flash hardware or change external repositories within this phase.
 
 ## Tentative constraints
 
-Kickstart 1.3; 1 MB RAM, split unknown; A500/68000/OCS; software-only; ADF; no HDD; FlashFloppy; user-reported STM32F105 MCU, with installed firmware unconfirmed. Original discussion proposed 512 KB and Rust, but neither is a confirmed requirement. PAL 320×256 is a provisional design target; NTSC remains open.
+Kickstart 1.3; 1 MB RAM, split unknown; A500/68000/OCS; software-only; ADF; no HDD; FlashFloppy, with the read-only diagnostic tested on a user-identified STM32F105 reporting 3.28. Original discussion proposed 512 KB and Rust, but neither is a confirmed requirement. PAL 320×256 is a provisional design target; NTSC remains open.
 
 ## Acceptance gates
 

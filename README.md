@@ -1,10 +1,10 @@
 # A.L.F. — Amiga Launcher for FlashFloppy
 
-A native, bootable Amiga game browser backed by a Gotek USB library. Project started 2026-12-08. **Native UI prototype available:** boots from its own ADF without Workbench. A sample library supports navigation and simulated selection. A separate read-only Gotek diagnostic is ready for its first hardware test. Game launch and automatic reset return are still under development.
+A native, bootable Amiga game browser backed by a Gotek USB library. Project started 2026-12-08. **Native UI prototype available:** boots from its own ADF without Workbench. A sample library supports navigation and simulated selection. The read-only Gotek diagnostic passed on an STM32F105 Gotek running FlashFloppy 3.28. Game launch and automatic reset return are still under development.
 
 The intended experience is power on → menu → select game → reboot into game → use Gotek controls for multidisk swapping → return to menu after restart. Automatic return on warm reset is an unresolved feasibility gate.
 
-Tentative target: Amiga 500, Kickstart 1.3, 1 MB RAM (layout unknown), OCS/68000, no HDD, ADF library, FlashFloppy, software only; Gotek MCU is STM32F105 and installed FlashFloppy version is unconfirmed. These are assumptions, not confirmed hardware facts.
+The provisional launcher target is an Amiga 500 with Kickstart 1.3, 1 MB RAM, OCS/68000, no HDD and a software-only setup with an ADF library. The Gotek test used a user-identified STM32F105 with FlashFloppy 3.28.
 
 ## Run the proof of concept
 

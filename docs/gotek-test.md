@@ -8,6 +8,10 @@
 
 The test is for a Gotek booting as DF0. A mechanical floppy drive cannot provide this virtual track. The boot ADF and any game files on the stick remain read-only during the test. The diagnostic sends no firmware update, USB write, slot change or game-launch command. A pass establishes a readable Direct Access status sector, with separate physical tests still needed for mount, swaps and reset behavior.
 
+## Physical result
+
+On 2026-12-09 the user reported a successful run on their Amiga with a Gotek using an STM32F105. The diagnostic displayed FlashFloppy **3.28**, current slot **7** and **8 data sectors**. The sector count is the size of the Direct Access data window, independent of the number of game disks. The next physical gate is checking whether an image can be selected and mounted.
+
 ## Build and verification
 
 ```sh
@@ -17,9 +21,9 @@ python3 tools/build_ui.py --gotek-test --smoke
 python3 tools/smoke_ui.py --gotek-test
 ```
 
-The bootable hardware disk is `build/ALF-GOTEK-TEST.adf`. The `-smoke.adf` build starts the test automatically and calls the UAE debugger, so use that build only in FS-UAE. Kickstart 1.3 and 2.04 both reached the expected read timeout with an ordinary emulated ADF and recovered to the results screen after returning to track zero. A synthetic valid sector and corrupted variants exercise the parser on the host. A physical pass is pending.
+The bootable hardware disk is `build/ALF-GOTEK-TEST.adf`. The `-smoke.adf` build starts the test automatically and calls the UAE debugger, so use that build only in FS-UAE. Kickstart 1.3 and 2.04 both reached the expected read timeout with an ordinary emulated ADF and recovered to the results screen after returning to track zero. A synthetic valid sector and corrupted variants exercise the parser on the host.
 
-The user identified the Gotek MCU as STM32F105. The installed firmware version is still unconfirmed. The diagnostic displays the version string returned by the drive, which FlashFloppy's `da-report-version` setting can override. The USB configuration inspected for the first test has `max-cyl = 255` and an empty version override. The USB copy was made alongside the existing files.
+The diagnostic displays the version string returned by the drive, which FlashFloppy's `da-report-version` setting can override. The USB configuration inspected before the test had `max-cyl = 255` and an empty version override.
 
 ## Implementation and evidence
 
@@ -28,4 +32,4 @@ The boot loader passes the original trackdisk request. The test verifies its uni
 - Checked the Amiga CIA floppy signals and the Paula DMA setup against the Commodore hardware reference. [Amiga Hardware Reference Manual, chapter 8](https://www.theflatnet.de/pub/cbm/amiga/AmigaDevDocs/hard_8.html)
 - Checked controller ownership and cleanup against the Commodore resource interface. [disk.resource Autodocs](https://bastya.net/AmigaDevDocs/disk.html)
 - Checked native seek direction, side selection and MFM sync against the pinned reference selector. [Selector source at f7d5406](https://github.com/keirf/flashfloppy-hxc-file-selector/blob/f7d540627eba90dba1e02778dbfdc372c70fe614/amiga/amiga.c)
-- Checked the status sector and v3.44's framing and version override against FlashFloppy's source. v3.28 is a possible field-test target and has not been qualified. [Pinned FlashFloppy source at 469781f](https://github.com/keirf/FlashFloppy/blob/469781f68982f5d96c259f23b8869cd0776816cd/src/image/da.c) · [FlashFloppy v3.44 DA source](https://github.com/keirf/flashfloppy/blob/v3.44/src/image/da.c)
+- Checked the status sector and v3.44's framing and version override against FlashFloppy's source. The physical pass was on v3.28. [Pinned FlashFloppy source at 469781f](https://github.com/keirf/FlashFloppy/blob/469781f68982f5d96c259f23b8869cd0776816cd/src/image/da.c) · [FlashFloppy v3.44 DA source](https://github.com/keirf/flashfloppy/blob/v3.44/src/image/da.c)
