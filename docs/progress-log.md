@@ -177,3 +177,5 @@ The user requested a timer and connected the USB stick. Timed the two seeks and 
 All 22 host tests passed. Checked slow and fast timer displays on Kickstart 1.3 and the fast build on Kickstart 2.04. Verified both ADF copies against the same 50-game catalog in `ALFSPEED` and ejected the stick. The physical timings are pending.
 
 On the real Gotek, the user reported 5.10 seconds to track 255, 6.26 seconds in Direct Access, and 5.10 seconds back to track zero. That is 10.20 seconds of seeking in a 16.46-second phase sum, consistent with the original frame-paced build. The displayed total and fast-build timings are pending.
+
+The fast-seek hardware run measured 1.12 seconds to track 255, 6.22 seconds in Direct Access, 1.12 seconds back to track zero, and 9.78 seconds total. The seeks fell from 10.20 to 2.24 seconds combined, saving 7.96 seconds. Direct Access differed by 0.04 seconds between the two runs.

@@ -135,3 +135,12 @@ FS-UAE measured 10.04 seconds for the ordinary Kickstart 1.3 probe and 4.75 seco
 The timed comparison uses two boot images in `ALFSPEED`. Boot `ALFTIMED.ADF` for the one-frame step interval and `ALFFAST.ADF` for the roughly 4 ms interval. Both read the same root `ALFSPEED.TXT`. Record **TO 255**, **DA READ**, **TO 0**, and **TOTAL** from the top of each 50-game menu. Total includes motor and disk setup, waits between phases, and the final boot-disk reread. The timer counts Amiga VBlanks using Exec's reported frequency, so the display has frame-level resolution.
 
 The three sampled emulator runs showed the four values and reached the last catalog entry. Kickstart 1.3 showed 5.10 seconds to seek inward with the baseline and 1.10 seconds with the faster build. The emulator tests use a plain floppy image, so they time the no-reply path. Real Gotek Catalog I/O and seek times come from the physical test.
+
+The physical Gotek comparison produced the following readings for the same 50-game catalog.
+
+| Build | To 255 | DA read | To 0 | Total |
+| --- | ---: | ---: | ---: | ---: |
+| ALFTIMED | 5.10 s | 6.26 s | 5.10 s | Unreported |
+| ALFFAST | 1.12 s | 6.22 s | 1.12 s | 9.78 s |
+
+The two seeks saved 7.96 seconds together. The Direct Access readings were within 0.04 seconds in this comparison.
