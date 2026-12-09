@@ -3,7 +3,7 @@
 ## User requirements
 
 R1. Boot a native menu on an Amiga without an HDD.
-R2. Browse games, categories, favourites and artwork with keyboard, joystick and mouse.
+R2. Browse games, categories and favourites with keyboard, joystick and mouse.
 R3. Select a game and reboot into its first disk.
 R4. Restrict physical Gotek disk selection to the selected multidisk session where feasible.
 R5. Return to menu after soft or hard restart. Distinguish launcher-triggered reboot from later player reboot.
@@ -12,7 +12,7 @@ R7. Do not flash hardware or change external repositories within this phase.
 
 ## Tentative constraints
 
-Kickstart 1.3; 1 MB RAM, split unknown; A500/68000/OCS; software-only; ADF; no HDD; FlashFloppy; Gotek MCU unknown. Original discussion proposed 512 KB and Rust, but neither is a confirmed requirement. PAL 320×256 is a provisional design target; NTSC remains open.
+Kickstart 1.3; 1 MB RAM, split unknown; A500/68000/OCS; software-only; ADF; no HDD; FlashFloppy; user-reported STM32F105 MCU, with installed firmware unconfirmed. Original discussion proposed 512 KB and Rust, but neither is a confirmed requirement. PAL 320×256 is a provisional design target; NTSC remains open.
 
 ## Acceptance gates
 

@@ -21,7 +21,7 @@ EMULATOR = '/Applications/FS-UAE.app/Contents/MacOS/fs-uae'
 def verify_frame_changes(out):
     def changed_pixels(before, after):
         plane_pairs = [((out / f'{before}-p{i}.bin').read_bytes(),
-                        (out / f'{after}-p{i}.bin').read_bytes()) for i in range(4)]
+                        (out / f'{after}-p{i}.bin').read_bytes()) for i in range(3)]
         for offset in range(10240):
             changed = 0
             for left, right in plane_pairs:
@@ -31,9 +31,9 @@ def verify_frame_changes(out):
                     yield ((offset % 40) * 8 + bit, offset // 40)
 
     cases = [
-        ('menu', 'selected', [(8, 86, 173, 106), (8, 108, 173, 128), (184, 73, 312, 218)]),
+        ('menu', 'selected', [(8, 86, 304, 106), (8, 108, 304, 128)]),
         ('selected', 'dismiss', []),
-        ('dismiss', 'favourite', [(8, 108, 173, 128)]),
+        ('dismiss', 'favourite', [(8, 108, 304, 128)]),
     ]
     for before, after, bounds in cases:
         changed_regions = set()
@@ -49,15 +49,17 @@ def verify_frame_changes(out):
     print('Verified selection, dialog restoration and favourite frame differences', flush=True)
 
 
-def run(kickstart, out=None):
-    mode = kickstart.stem
+def run(kickstart, out=None, gotek_test=False):
+    mode = ('gotek-' if gotek_test else '') + kickstart.stem
     out = (out or ROOT / 'build' / f'screenshots-{mode}').resolve()
     if any(char.isspace() for char in str(out)):
         raise ValueError('the emulator debugger requires an output path without spaces')
     out.mkdir(parents=True, exist_ok=True)
-    image = ROOT / 'build/ALF-UI-smoke.adf'
+    image_name = 'ALF-GOTEK-TEST-smoke.adf' if gotek_test else 'ALF-UI-smoke.adf'
+    image = ROOT / 'build' / image_name
     if not image.is_file():
-        raise ValueError('run python3 tools/build_ui.py --smoke first')
+        option = ' --gotek-test' if gotek_test else ''
+        raise ValueError(f'run python3 tools/build_ui.py --smoke{option} first')
     if not kickstart.is_file():
         raise ValueError('Kickstart file does not exist')
     rom = str(kickstart.resolve())
@@ -92,7 +94,8 @@ def run(kickstart, out=None):
         process.stdin.write((command + '\n').encode())
         process.stdin.flush()
 
-    stages = ['menu', 'selected', 'launch', 'dismiss', 'favourite', 'empty', 'mouse', 'scroll']
+    stages = ['ready', 'result'] if gotek_test else [
+        'menu', 'selected', 'launch', 'dismiss', 'favourite', 'empty', 'mouse', 'scroll']
     scanlines = {}
     try:
         for stage in stages:
@@ -108,9 +111,9 @@ def run(kickstart, out=None):
             metadata = bitmap.read_bytes()
             stride, rows = struct.unpack_from('>2H', metadata)
             depth = metadata[5]
-            if (stride, rows, depth) != (40, 256, 4):
+            if (stride, rows, depth) != (40, 256, 3):
                 raise ValueError(f'unexpected live bitmap: {stride}/{rows}/{depth}')
-            planes = struct.unpack_from('>4I', metadata, 8)
+            planes = struct.unpack_from('>3I', metadata, 8)
             for i, address in enumerate(planes):
                 target = out / f'{stage}-p{i}.bin'
                 send(f'S {target} {address:x} {stride*rows:x}')
@@ -121,6 +124,15 @@ def run(kickstart, out=None):
         process.wait(timeout=15)
         if process.returncode:
             raise RuntimeError(f'emulator exit {process.returncode}')
+        if gotek_test:
+            # FS-UAE has an ordinary floppy image. Both raw-read timeout and
+            # a completed read without a DA status are expected negative cases.
+            result = scanlines['result']
+            if result not in (6, 7):
+                raise RuntimeError(f'unexpected diagnostic result {result}')
+            (out / 'result.json').write_text(json.dumps({'probe_result': result}) + '\n')
+            print(f'Gotek diagnostic completed the expected no-reply path ({result})', flush=True)
+            return
         verify_frame_changes(out)
         measurements = {stage: round(count * 0.064, 3) for stage, count in scanlines.items()}
         (out / 'timing.json').write_text(json.dumps({'scanlines': scanlines, 'pal_ms': measurements}, indent=2) + '\n')
@@ -141,8 +153,9 @@ if __name__ == '__main__':
     parser.add_argument('--kickstart', type=Path, default=ROOT / '.local/roms/kick34005.A500',
                         help='path to the local Kickstart ROM')
     parser.add_argument('--output', type=Path, help='directory for captures and timing')
+    parser.add_argument('--gotek-test', action='store_true', help='exercise the diagnostic on an ordinary emulated floppy')
     args = parser.parse_args()
     try:
-        run(args.kickstart, args.output)
+        run(args.kickstart, args.output, args.gotek_test)
     except (OSError, ValueError, RuntimeError, TimeoutError) as error:
         raise SystemExit(f'ui-smoke: {error}')

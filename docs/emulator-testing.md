@@ -4,7 +4,7 @@ Decision date: 2026-12-08. FS-UAE 3.2.35 is installed at `/Applications/FS-UAE.a
 
 ## What the emulator can establish
 
-Run the actual native Amiga UI from a self-booting ADF, without Workbench or an emulated HDD. Test layout, fonts, artwork, scrolling, keyboard/joystick/mouse navigation, favourites interaction and memory use with representative catalogs. Start with A500/68000/OCS and the tentative 1 MB baseline. The supplied profile uses 512 KB chip plus 512 KB slow RAM, a conservative provisional split rather than a claim about the user's machine. Later compare 512 KB and 1 MB chip-memory variants, PAL/NTSC and representative input mappings.
+Run the actual native Amiga UI from a self-booting ADF, without Workbench or an emulated HDD. Test layout, fonts, scrolling, keyboard/joystick/mouse navigation, favourites interaction and memory use with representative catalogs. Start with A500/68000/OCS and the tentative 1 MB baseline. The supplied profile uses 512 KB chip plus 512 KB slow RAM, a conservative provisional split rather than a claim about the user's machine. Later compare 512 KB and 1 MB chip-memory variants, PAL/NTSC and representative input mappings.
 
 These are emulated-machine tests; real display appearance, timing and controls still need hardware verification.
 

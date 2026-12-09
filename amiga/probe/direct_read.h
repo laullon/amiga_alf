@@ -1,0 +1,15 @@
+#ifndef ALF_DIRECT_READ_H
+#define ALF_DIRECT_READ_H
+
+#include "alf_da.h"
+
+struct IOStdReq;
+
+enum probe_result {
+    PROBE_OK, PROBE_BOOT_DRIVE, PROBE_RESOURCE, PROBE_MEMORY, PROBE_MOTOR,
+    PROBE_START_TRACK, PROBE_TIMEOUT, PROBE_NO_STATUS, PROBE_RETURN_TRACK
+};
+
+enum probe_result alf_probe_df0(struct IOStdReq *boot_io, struct alf_da_status *status);
+
+#endif

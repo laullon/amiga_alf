@@ -19,6 +19,16 @@ class NativeTests(unittest.TestCase):
                            check=True, capture_output=True, text=True)
             subprocess.run([str(binary)], check=True)
 
+    def test_direct_access_mfm_status(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            binary = Path(temporary) / 'test_mfm'
+            subprocess.run(['cc', '-std=c99', '-Wall', '-Wextra', '-Werror',
+                            '-pedantic', '-I', 'amiga/include', 'amiga/src/alf_da.c',
+                            'amiga/src/alf_mfm.c', 'amiga/tests/test_mfm.c', '-o', str(binary)],
+                           cwd=ROOT, check=True, capture_output=True, text=True)
+            subprocess.run([str(binary)], check=True)
+
+
 @unittest.skipUnless(shutil.which('cc'), 'host C compiler unavailable')
 class UiModelTests(unittest.TestCase):
     def test_ui_state_and_navigation(self):

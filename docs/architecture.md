@@ -4,7 +4,7 @@ Desktop manager → catalog/assets on FAT USB → Gotek/FlashFloppy → floppy i
 
 Start with stock Direct Access and the existing HxC selector as a reference. It already bridges USB sectors to a host FAT implementation. A custom firmware RPC layer is an option only after measuring the stock route; the earlier GET_GAME_COUNT/BOOT_GAME proposal is not an implemented FlashFloppy API.
 
-The Amiga side owns graphics/input and a bounded catalog reader. Desktop tooling prepares metadata and planar artwork. FlashFloppy owns disk emulation and image selection. Phase zero JSON is not a final runtime format. Paginated/bounded memory access and measured artwork latency are required before committing a binary format.
+The Amiga side owns graphics/input and a bounded catalog reader. Desktop tooling prepares metadata. FlashFloppy owns disk emulation and image selection. Phase zero JSON is not a final runtime format. Paginated and bounded memory access is required before committing a binary format.
 
 HxC slots are a candidate for multidisk sessions; regenerating slot assignments requires correct FAT/cluster semantics and safe config writes. Do not assume a pathname list can replace HXCSDFE.CFG. Stock name-selection support also exists, but path behavior and success acknowledgement need further validation.
 
@@ -12,4 +12,4 @@ Proposed states: MENU → PREPARING → BOOT_ARMED → PLAYING. Preparation fail
 
 A software-only return policy may prove impossible for arbitrary games. Manual slot-zero return is the documented stock fallback, not fulfillment of automatic return. Do not advertise R5 as solved.
 
-A 320×256 five-bitplane framebuffer needs 51,200 bytes; two need 102,400 before alignment and other allocations. RAM layout, code, FAT buffers and disk DMA memory must be budgeted on target. Boot priority is an Amiga/Kickstart concern, distinct from Gotek startup image selection; exact KS1.3 behavior remains unverified.
+The current 320×256 three-bitplane framebuffer needs 30,720 bytes. The standalone Gotek diagnostic uses a 16 KiB raw DMA buffer. RAM layout, code, FAT buffers and disk DMA memory must be budgeted on target. Boot priority is an Amiga/Kickstart concern, distinct from Gotek startup image selection; exact KS1.3 behavior remains unverified.

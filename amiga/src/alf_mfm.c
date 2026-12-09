@@ -1,0 +1,67 @@
+#include "alf_mfm.h"
+
+static uint8_t mfm_byte(uint16_t word)
+{
+    /* IBM MFM interleaves clock and data, starting with a clock bit. */
+    word &= 0x5555u;
+    word = (word | (word >> 1)) & 0x3333u;
+    word = (word | (word >> 2)) & 0x0f0fu;
+    return (uint8_t)(word | (word >> 4));
+}
+
+static uint16_t crc_byte(uint16_t crc, uint8_t byte)
+{
+    unsigned int bit;
+    crc ^= (uint16_t)byte << 8;
+    for (bit = 0; bit < 8; bit++)
+        crc = (uint16_t)((crc << 1) ^ ((crc & 0x8000u) ? 0x1021u : 0));
+    return crc;
+}
+
+static uint16_t field_crc(const uint16_t *field, size_t count)
+{
+    uint16_t crc = 0xffffu;
+    int sync;
+    for (sync = 0; sync < 3; sync++)
+        crc = crc_byte(crc, 0xa1u);
+    while (count--)
+        crc = crc_byte(crc, mfm_byte(*field++));
+    return crc;
+}
+
+int alf_mfm_status(const uint16_t *words, size_t count, struct alf_da_status *out)
+{
+    size_t i = 0, after_id = 0;
+    uint8_t payload[ALF_DA_SECTOR_SIZE];
+
+    if (!words || !out)
+        return -1;
+    while (count - i >= 4) {
+        uint8_t mark;
+        if (words[i] != 0x4489u || words[i+1] != 0x4489u || words[i+2] != 0x4489u) {
+            i++;
+            continue;
+        }
+        i += 3;
+        mark = mfm_byte(words[i]);
+        if (mark == 0xfeu) {
+            after_id = 0;
+            if (count - i >= 7 && mfm_byte(words[i+1]) == 255u
+                && mfm_byte(words[i+2]) == 0 && mfm_byte(words[i+3]) == 0
+                && mfm_byte(words[i+4]) == 2 && field_crc(words + i, 7) == 0)
+                after_id = i + 7;
+        } else if (mark == 0xfbu && after_id && i >= after_id && i - after_id <= 64
+                   && count - i >= 1 + ALF_DA_SECTOR_SIZE + 2) {
+            if (field_crc(words + i, 1 + ALF_DA_SECTOR_SIZE + 2) == 0) {
+                size_t j;
+                for (j = 0; j < ALF_DA_SECTOR_SIZE; j++)
+                    payload[j] = mfm_byte(words[i+1+j]);
+                if (alf_da_decode(payload, sizeof(payload), out) == 0)
+                    return 0;
+            }
+            after_id = 0;
+        }
+        i++;
+    }
+    return -1;
+}

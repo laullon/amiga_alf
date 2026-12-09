@@ -10,3 +10,5 @@ Add a dated ADR for meaningful changes; supersede rather than silently erase old
 - [0004: Native emulator UI with a simulated library](0004-emulator-ui.md)
 
 - [0005: Native UI boot and rendering](0005-native-ui-boot.md)
+
+- [0006: Full-width library and separate Gotek diagnostic](0006-list-and-read-only-probe.md)

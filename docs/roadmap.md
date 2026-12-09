@@ -10,6 +10,8 @@
 - [ ] Verify Amiga boot priority/KS1.3 against authoritative documentation.
 - [x] Trace DA mount boundary and HXCSDFE slot/config writes in pinned source.
 - [x] Add portable C payload core and bounded read-only HxC v2 inspection.
+- [x] Build a standalone read-only Direct Access status test for DF0.
+- [ ] Confirm the first valid Direct Access status on an STM32F105 Gotek.
 - [ ] Validate actual DA exit/remount readiness and recoverable config updates on disposable media.
 - [ ] Measure reset observability; decide whether automatic return is feasible.
 
@@ -23,7 +25,7 @@ Explicit multidisk mapping, physical controls, save disks, safe config updates, 
 
 ## Phase 3 — presentation and library manager
 
-Joystick/mouse, search/categories, bounded artwork caching, favourites/recent games, reviewed metadata sources and licenses. Measure RAM and response times on baseline hardware.
+Joystick/mouse, search/categories, favourites/recent games, reviewed metadata sources and licenses. Measure RAM and response times on baseline hardware.
 
 ## Phase 4 — release qualification
 
@@ -37,6 +39,6 @@ Known MCU matrix, reproducible builds, recovery instructions, game compatibility
 - [x] Verify UI boot and scripted interactions with original Kickstart 1.3 and 2.04 and 1 MB in FS-UAE.
 - [x] Measure and reduce native menu redraw time on the PAL A500 emulator profile.
 - [ ] Verify physical host input delivery.
-- [x] Add mouse/joystick handling, original preview art and empty favourites.
+- [x] Add mouse/joystick handling, empty favourites and a full-width list.
 - [ ] Test physical controller delivery, large/error catalogs and graphical performance.
 - [ ] Repeat on target hardware; keep Gotek integration evidence separate.

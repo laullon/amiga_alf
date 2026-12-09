@@ -12,8 +12,6 @@
 #include <proto/graphics.h>
 #include <proto/intuition.h>
 #include "model.h"
-#include "preview_format.h"
-#include "preview_data.inc"
 
 struct ExecBase *SysBase;
 struct GfxBase *GfxBase;
@@ -21,26 +19,23 @@ struct IntuitionBase *IntuitionBase;
 static struct Screen *screen;
 static struct Window *window;
 static struct RastPort *rp;
-static struct BitMap preview_bitmap;
-static UBYTE *preview_pixels;
-static int cached_previews;
 static struct BitMap row_bitmap;
 static UBYTE *row_tiles;
 static struct alf_ui displayed;
 static unsigned int displayed_favourites;
 struct TextFont *alf_open_compact_font(void);
 static struct alf_ui ui;
+enum pen { INK, PANEL, RULE, MUTED, MINT, HIGHLIGHT, WHITE, GOLD };
 enum {
-    TAB_Y = 47, TAB_HEIGHT = 18, LIST_X = 8, LIST_Y = 86,
-    LIST_WIDTH = 165, ROW_STEP = 22, ROW_HEIGHT = 20,
+    DEPTH = 3, TAB_Y = 47, TAB_HEIGHT = 18, LIST_X = 8, LIST_Y = 86,
+    LIST_WIDTH = 296, ROW_STEP = 22, ROW_HEIGHT = 20,
     ROW_PLANE_BYTES = ((LIST_WIDTH + 15) / 16 * 2) * ROW_HEIGHT,
     ROW_BYTES = ROW_PLANE_BYTES * DEPTH,
-    CARD_X = 184, CARD_Y = 73, CARD_WIDTH = 128, CARD_HEIGHT = 145,
-    PLAY_X = 190, PLAY_Y = 195, PLAY_WIDTH = 116, PLAY_HEIGHT = 18,
-    ART_X = 188, ART_Y = 77
+    SCROLL_X = 309, GENRE_X = 146, YEAR_X = 222, DISKS_X = 267,
+    PLAY_X = 244, PLAY_Y = 230, PLAY_WIDTH = 68, PLAY_HEIGHT = 20
 };
 static const int tab_edges[5] = {8, 62, 137, 212, 312};
-static const UWORD palette[16] = {
+static const UWORD palette[1 << DEPTH] = {
 #include "palette.inc"
 };
 static struct TextAttr font = {(STRPTR)"topaz.font", 8, 0, FPF_ROMFONT};
@@ -101,8 +96,11 @@ static void paint_row(unsigned char id, int selected, int x, int y)
 {
     box(x, y, LIST_WIDTH, ROW_HEIGHT, selected ? MINT : PANEL);
     if (selected) box(x, y, 2, ROW_HEIGHT, HIGHLIGHT);
-    label(x + 9, y + 9, selected ? INK : WHITE, alf_games[id].title);
-    label(x + 9, y + 17, selected ? INK : MUTED, alf_games[id].genre);
+    int detail = selected ? INK : MUTED;
+    label(x + 9, y + 13, selected ? INK : WHITE, alf_games[id].title);
+    label(x + GENRE_X - LIST_X, y + 13, detail, alf_games[id].genre);
+    label(x + YEAR_X - LIST_X, y + 13, detail, alf_games[id].year);
+    number(x + DISKS_X - LIST_X, y + 13, detail, alf_games[id].disks);
 }
 static void init_rows(void)
 {
@@ -139,19 +137,22 @@ static void draw_row(int row)
     } else {
         paint_row(id, selected, LIST_X, y);
     }
-    if (alf_games[id].favourite) label(161, y + 9, selected ? INK : GOLD, "*");
+    if (alf_games[id].favourite) label(290, y + 13, selected ? INK : GOLD, "*");
 }
 static void draw_list(int restore)
 {
     int row;
     if (restore || !ui.count || !displayed.count) {
-        box(LIST_X, 69, 172, 150, INK);
+        box(LIST_X, 69, 304, 150, INK);
         label(LIST_X, 78, MUTED, "GAMES");
+        label(GENRE_X, 78, MUTED, "GENRE");
+        label(YEAR_X, 78, MUTED, "YEAR");
+        label(DISKS_X, 78, MUTED, "DISKS");
     } else if (ui.count != displayed.count) {
-        box(155, 69, 18, 12, INK);
+        box(45, 69, 18, 12, INK);
     }
     if (restore || !ui.count || ui.count != displayed.count)
-        number(155, 78, MUTED, ui.count);
+        number(45, 78, MUTED, ui.count);
     for (row = 0; row < ALF_VISIBLE_ROWS && row + ui.first < ui.count; row++)
         draw_row(row);
     if (!restore && ui.count && displayed.count && row < ALF_VISIBLE_ROWS)
@@ -160,100 +161,21 @@ static void draw_list(int restore)
         int height = ROW_STEP * ALF_VISIBLE_ROWS - 2;
         int thumb = height * ALF_VISIBLE_ROWS / ui.count;
         int offset = (height - thumb) * ui.first / (ui.count - ALF_VISIBLE_ROWS);
-        box(177, LIST_Y, 2, height, RULE);
-        box(177, LIST_Y + offset, 2, thumb, MINT);
+        box(SCROLL_X, LIST_Y, 2, height, RULE);
+        box(SCROLL_X, LIST_Y + offset, 2, thumb, MINT);
     } else if (displayed.count > ALF_VISIBLE_ROWS) {
-        box(177, LIST_Y, 2, ROW_STEP * ALF_VISIBLE_ROWS - 2, INK);
+        box(SCROLL_X, LIST_Y, 2, ROW_STEP * ALF_VISIBLE_ROWS - 2, INK);
     }
     if (!ui.count) {
         label(16, 110, WHITE, "NO FAVOURITES");
         label(16, 129, MUTED, "ADD WITH F IN ALL");
     }
 }
-static void unpack_art(unsigned char game, UBYTE *out)
+static void draw_play(void)
 {
-    const UBYTE *data = alf_art_data + alf_art_offsets[game];
-    const UBYTE *end = alf_art_data + alf_art_offsets[game + 1];
-    while (data < end) {
-        unsigned int packet = *data++;
-        unsigned int count = (packet & 127) + 1;
-        if (packet & 128) {
-            UBYTE value = *data++;
-            while (count--) *out++ = value;
-        } else {
-            while (count--) *out++ = *data++;
-        }
-    }
-}
-static void paint_preview_details(unsigned char game, int x, int y)
-{
-    box(x, y + ART_HEIGHT, ART_WIDTH, TILE_HEIGHT - ART_HEIGHT, PANEL);
-    label(x + 3, y + 80, MUTED, "ILLUSTRATION");
-    label(x + 3, y + 98, WHITE, alf_games[game].year);
-    number(x + 62, y + 98, GOLD, alf_games[game].disks);
-    label(x + 75, y + 98, MUTED, alf_games[game].disks == 1 ? "DISK" : "DISKS");
-}
-static void init_preview(void)
-{
-    struct RastPort tile_port;
-    struct RastPort *screen_port = rp;
-    unsigned int game;
-    preview_pixels = AllocMem(ALF_GAME_COUNT * TILE_BYTES, MEMF_CHIP);
-    if (preview_pixels) cached_previews = 1;
-    else preview_pixels = AllocMem(TILE_BYTES, MEMF_CHIP);
-    if (!preview_pixels) return;
-    InitBitMap(&preview_bitmap, DEPTH, ART_WIDTH, TILE_HEIGHT);
-    if (!cached_previews) return;
-
-    InitRastPort(&tile_port);
-    tile_port.BitMap = &preview_bitmap;
-    SetFont(&tile_port, screen_port->Font);
-    SetDrMd(&tile_port, JAM1);
-    rp = &tile_port;
-    for (game = 0; game < ALF_GAME_COUNT; game++) {
-        UBYTE *pixels = preview_pixels + game * TILE_BYTES;
-        WaitBlit();
-        unpack_art(game, pixels);
-        set_planes(&preview_bitmap, pixels, TILE_PLANE_BYTES);
-        paint_preview_details(game, 0, 0);
-    }
-    WaitBlit();
-    rp = screen_port;
-}
-static void draw_art(unsigned char game)
-{
-    UBYTE *pixels;
-    if (!preview_pixels) {
-        box(ART_X, ART_Y, ART_WIDTH, ART_HEIGHT, INK);
-        label(ART_X + 8, ART_Y + 38, MUTED, "NO PREVIEW");
-        paint_preview_details(game, ART_X, ART_Y);
-        return;
-    }
-    /* Wait before changing plane pointers or reusing the decode buffer. */
-    WaitBlit();
-    pixels = preview_pixels;
-    if (cached_previews) pixels += game * TILE_BYTES;
-    else unpack_art(game, pixels);
-    set_planes(&preview_bitmap, pixels, TILE_PLANE_BYTES);
-    BltBitMapRastPort(&preview_bitmap, 0, 0, rp, ART_X, ART_Y, ART_WIDTH,
-                     cached_previews ? TILE_HEIGHT : ART_HEIGHT, 0xc0);
-    if (!cached_previews) paint_preview_details(game, ART_X, ART_Y);
-}
-static void draw_preview(unsigned char game, int restore)
-{
-    if (restore || game == ALF_NO_GAME)
-        box(CARD_X, CARD_Y, CARD_WIDTH, CARD_HEIGHT, PANEL);
-    if (game == ALF_NO_GAME) {
-        label(200, 124, MUTED, "NO GAME");
-        label(200, 140, MUTED, "SELECTED");
-        return;
-    }
-    draw_art(game);
-    if (restore) {
-        box(PLAY_X, PLAY_Y, PLAY_WIDTH, PLAY_HEIGHT, MINT);
-        label(PLAY_X + (PLAY_WIDTH - TextLength(rp, (CONST_STRPTR)"PLAY DEMO >", 11)) / 2,
-              207, INK, "PLAY DEMO >");
-    }
+    int available = ui.count != 0;
+    box(PLAY_X, PLAY_Y, PLAY_WIDTH, PLAY_HEIGHT, available ? MINT : PANEL);
+    label(PLAY_X + 19, PLAY_Y + 13, available ? INK : MUTED, "PLAY >");
 }
 static void draw_tab(int index)
 {
@@ -282,11 +204,10 @@ static void draw_static(void)
     box(8, 39, 304, 1, RULE);
     for (i = 0; i < 4; i++) draw_tab(i);
     draw_list(1);
-    draw_preview(alf_ui_game(&ui), 1);
     box(8, 224, 304, 1, RULE);
-    label(8, 237, WHITE, "ARROWS MOVE / FILTER   ENTER PLAY");
-    label(8, 249, GOLD, "F FAVOURITE");
-    label(200, 249, MUTED, "SAMPLE LIBRARY");
+    label(8, 236, WHITE, "ARROWS MOVE / FILTER");
+    label(8, 249, GOLD, "F FAVOURITE   ENTER PLAY");
+    draw_play();
 }
 static unsigned int favourites(void)
 {
@@ -312,17 +233,12 @@ static void redraw(void)
     unsigned char game = alf_ui_game(&ui);
     unsigned int current_favourites = favourites();
     unsigned int changed_favourites = current_favourites ^ displayed_favourites;
-    unsigned char previous_game = alf_ui_game(&displayed);
     int uncovered = displayed.modal && !ui.modal;
     int row;
 
     if (ui.filter != displayed.filter) {
         draw_tab(displayed.filter);
         draw_tab(ui.filter);
-    }
-    if (uncovered) {
-        /* Restore the gap between the two panels as well as their contents. */
-        box(180, 88, CARD_X - 180, 104, INK);
     }
     if (uncovered || list_changed()) {
         draw_list(uncovered);
@@ -334,8 +250,7 @@ static void redraw(void)
                 draw_row(row);
         }
     }
-    if (uncovered || game != previous_game)
-        draw_preview(game, uncovered || previous_game == ALF_NO_GAME);
+    if ((!ui.count) != (!displayed.count)) draw_play();
     if (ui.modal && game != ALF_NO_GAME) draw_dialog(game);
     CopyMem(&ui, &displayed, sizeof(displayed));
     displayed_favourites = current_favourites;
@@ -440,7 +355,7 @@ void ui_main(void)
     compact = alf_open_compact_font();
     if (compact) SetFont(rp, compact);
     SetDrMd(rp, JAM1);
-    LoadRGB4(&screen->ViewPort, palette, 16);
+    LoadRGB4(&screen->ViewPort, palette, 1 << DEPTH);
     alf_ui_init(&ui);
     CopyMem(&ui, &displayed, sizeof(displayed));
     displayed_favourites = favourites();
@@ -448,7 +363,6 @@ void ui_main(void)
     WaitTOF();
     start = scanlines();
 #endif
-    init_preview();
     init_rows();
     draw_static();
 #ifdef ALF_UI_SMOKE

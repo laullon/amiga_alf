@@ -1,4 +1,4 @@
-"""Decode four actual 320x256 Amiga bitplanes dumped by the UAE debugger."""
+"""Decode three actual 320x256 Amiga bitplanes dumped by the UAE debugger."""
 import argparse
 from pathlib import Path
 import struct
@@ -10,9 +10,9 @@ PALETTE = [int(value, 16) for value in PALETTE_PATH.read_text().strip().split(',
 
 
 def decode(prefix, output):
-    planes = [Path(f'{prefix}-p{i}.bin').read_bytes() for i in range(4)]
+    planes = [Path(f'{prefix}-p{i}.bin').read_bytes() for i in range(3)]
     if any(len(plane) != 10240 for plane in planes):
-        raise ValueError('expected four 10240-byte bitplanes (40 bytes x 256 rows)')
+        raise ValueError('expected three 10240-byte bitplanes (40 bytes x 256 rows)')
     rows = bytearray()
     for y in range(256):
         rows.append(0)

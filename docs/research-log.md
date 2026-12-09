@@ -72,3 +72,7 @@ The first bootable UI now exists; see [build/test evidence](ui-prototype.md) and
 Read-only FS-UAE source reference: version v3.2.35, commit `4ae7ddaec50b567ed80d71ffbff067cb58e945a3`. Reviewed `src/uaelib.cpp` (stack-argument diagnostic command 15), `src/expansion.cpp`/`src/cfgfile.cpp` (explicit full UAE diagnostic boot ROM), `src/debug.cpp` (memory-save console command), and `src/od-fs/stubs.cpp` (unavailable startup-debug/screenshot paths). No emulator source changes. The test-specific guest hook and host console runner obtain framebuffer evidence without OS capture/input privileges. Normal UI output excludes the hook.
 
 AROS ROM execution has verified native rendering and scripted adapter/state transitions, not Kickstart 1.3 compatibility or actual 1 MB minimum RAM. The extra AROS memory mappings and synthetic sample library are explicitly recorded. No Gotek transport, firmware flash or automatic-reset detector was introduced.
+
+## 2026-12-09 — Read-only transport proof
+
+Checked the Commodore Amiga disk resource and floppy register contracts, selector seek direction and timing, and tagged v3.44 DA framing. The exact upstream links, verification results and physical test gates are recorded in the [Gotek hardware instructions](gotek-test.md). A pass on v3.28 or v3.44 on the STM32F105 remains a pending hardware observation.

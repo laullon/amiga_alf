@@ -46,24 +46,3 @@ class BootImageTests(unittest.TestCase):
         struct.pack_into('>I', bad, 48, 4)
         with self.assertRaises(ValueError):
             build_ui.validate_hunks(bad)
-
-
-class PreviewPacketTests(unittest.TestCase):
-    def test_literal_and_repeat_boundaries(self):
-        data = bytes(range(128)) + b'\xf1' * 129 + b'\xf2' * 3 + bytes(range(129))
-        encoded = build_ui.pack_preview(data)
-        position = 0
-        decoded = bytearray()
-        while position < len(encoded):
-            header = encoded[position]
-            position += 1
-            length = (header & 127) + 1
-            if header & 128:
-                decoded.extend(bytes([encoded[position]]) * length)
-                position += 1
-            else:
-                self.assertLessEqual(position + length, len(encoded))
-                decoded.extend(encoded[position:position + length])
-                position += length
-        self.assertEqual(decoded, data)
-        self.assertLess(len(encoded), len(data))
