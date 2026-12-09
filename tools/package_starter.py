@@ -73,8 +73,6 @@ def package(upstream, output):
     copy('NOTICES/GCC-RUNTIME-EXCEPTION.txt', inputs / 'GCC-RUNTIME-EXCEPTION.txt')
     copy('NOTICES/SolidGold.readme', inputs / 'SolidGold.readme')
     copy('SOURCES/SolidGold_Source.lha', inputs / 'SolidGold_Source.lha')
-    copy('NOTICES/TrapRunner-source-announcement.html', inputs / 'TrapRunner-source-announcement.html')
-    copy('NOTICES/TrapRunner-download-page.html', inputs / 'TrapRunner-download-page.html')
     copy('NOTICES/GAME-PROVENANCE.md', ROOT / 'docs/starter-games.md')
     copy('NOTICES/FIRMWARE-PATCH-UNLICENSE.txt', ROOT / 'firmware/COPYING')
 

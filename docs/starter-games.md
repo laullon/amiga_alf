@@ -22,7 +22,7 @@ Night OWL Design / Retroguru. Frank Wille (code), Gerrit Wille (concept, graphic
 - Public-domain source/data release announcement: https://www.amiga-news.de/en/news/AN-2019-04-00046-EN.html
 - SHA-256: `9fb4f4e78e44377ea340583f97feb986d87de751e015acf94b7edbd0e96aec91`
 
-The April 2019 release announcement records Frank Wille's release of the source, level data and graphics into the public domain. Copies of the announcement and official download page are included as provenance. The source link in that announcement currently returns HTTP 404; the game ADF remains available from Retroguru. This permission evidence is a release report rather than a newly obtained author permission letter.
+The April 2019 release announcement records Frank Wille's release of the source, level data and graphics into the public domain. The source links and release facts are recorded here as provenance; the external web pages are not redistributed. The source link in that announcement currently returns HTTP 404; the game ADF remains available from Retroguru. This permission evidence is a release report rather than a newly obtained author permission letter.
 
 ## Excluded candidate
 
