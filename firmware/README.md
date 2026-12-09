@@ -15,4 +15,11 @@ make -C out/stm32f105/prod/shugart -f "$PWD/Rules.mk" ROOT="$PWD" \
   PYTHON=python3 FW_VER=3.44-alf1 mcu=stm32f105 target=shugart level=prod target.bin
 ```
 
-The raw binary is a compile check. Firmware installation and physical tests are pending.
+Package the STM32F105 application with the tagged FlashFloppy updater tool and its `crcmod` Python dependency:
+
+```sh
+python3 scripts/mk_update.py old FF_Gotek-3.44-alf1.upd out/stm32f105/prod/shugart/target.bin
+python3 scripts/mk_update.py verify FF_Gotek-3.44-alf1.upd
+```
+
+The `FF_Gotek-*.upd` format supports the older STM32F105 bootloaders. The verified local package is `build/boot-return/firmware/FF_Gotek-3.44-alf1.upd`. Use the usual FlashFloppy USB update procedure with this as the only update file in the USB root. On the Gotek, confirm the firmware identifies itself as `3.44-alf1`, then follow the [warm-return test](../docs/boot-and-return.md#warm-return-shortcut-prototype). The physical install and test are pending. [FlashFloppy firmware update guide](https://github.com/keirf/flashfloppy/wiki/Firmware-Update)

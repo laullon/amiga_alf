@@ -211,3 +211,9 @@ The user reported that the startup setup worked and that **STARTING GAME** still
 Added a Play action to the catalog timing run. The emulated launch probe fell from 10.61 to 5.32 seconds on Kickstart 1.3 and took 5.05 seconds on Kickstart 2.04 with the fast build. All three emulator runs verified the original boot block after the expected no-reply condition and restored the list after dismissing the error. All 22 host tests passed. A successful fast game mount still needs the real Gotek.
 
 Staged the updated boot image at `build/fast-launch/ALFSPEED/ALF.ADF` (SHA-256 `f006783232adc912192e8cf879c92a972df1509565134d036d7329a5baa161ec`). The stock startup settings already point to that USB path. The stick was absent, so the file copy and hardware check are pending.
+
+## 2026-12-09 — Pack the Load Startup firmware for USB update
+
+Rebuilt the STM32F105 application with GNU Arm Embedded Toolchain 10.3.1 from the tagged v3.44 commit and the recorded menu patch. Compared the clean build with the earlier prototype and found differences only in FlashFloppy's embedded build timestamp. Checked that the binary contains `3.44-alf1` and **Load Startup**.
+
+Used the tagged FlashFloppy packer to generate the legacy STM32F105 USB update, `FF_Gotek-3.44-alf1.upd` (86,396 bytes, SHA-256 `85108b6354e8d650bd02310cba7ffcf38817291b906da471f12092044736aa83`). The legacy format covers the Gotek even if it has an older bootloader. The upstream verifier passed, and independently checking the payload bytes and CRC-16 gave the same result. The upstream verifier rejected a deliberately corrupted copy. The package is local and awaiting a physical test. [Build and update procedure](../firmware/README.md)
