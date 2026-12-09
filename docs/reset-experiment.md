@@ -1,10 +1,12 @@
 # Reset observability experiment plan
 
-Date: 2026-12-08. Status: proposed; no captures or detector implemented.
+Date: 2026-12-08. Status: automatic detection is proposed; no physical signal captures or detector implemented.
 
 The user verified an intentional software reset into a selected ADF on real hardware. Detecting player-initiated resets remains a separate experiment. See [the reboot instructions](gotek-test.md#reboot-into-the-selected-adf).
 
 Purpose: determine whether a software-only Gotek can distinguish player reset from ordinary game floppy activity while allowing the launcher's own reboot to boot a game. Slot-zero startup only covers firmware/media initialization; do not treat it as an Amiga reset detector.
+
+The [boot and return guide](boot-and-return.md) covers stock power-on setup and an experimental explicit warm-return shortcut.
 
 ## Test matrix
 

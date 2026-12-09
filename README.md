@@ -2,7 +2,7 @@
 
 A native, bootable Amiga game browser backed by a Gotek USB library. Project started 2026-12-08. **Native UI prototype available:** boots from its own ADF without Workbench. A sample library supports navigation and simulated selection. The read-only Gotek diagnostic passed on an STM32F105 Gotek running FlashFloppy 3.28 and 3.44. The standalone test selected and booted a second ADF on the real Amiga. A graphical build tests that same launch path with a known bootable disk.
 
-The intended experience is power on → menu → select game → reboot into game → use Gotek controls for multidisk swapping → return to menu after restart. Automatic return on warm reset is an unresolved feasibility gate.
+The intended experience is power on → menu → select game → reboot into game → use Gotek controls for multidisk swapping → return to menu after restart. The [boot and return guide](docs/boot-and-return.md) covers stock power-on setup and the warm-return shortcut prototype. Automatic keyboard-only return remains under investigation.
 
 The provisional launcher target is an Amiga 500 with Kickstart 1.3, 1 MB RAM, OCS/68000, no HDD and a software-only setup with an ADF library. The Gotek tests used a user-identified STM32F105 with FlashFloppy 3.28 and 3.44.
 

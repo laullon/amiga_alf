@@ -12,3 +12,5 @@ Add a dated ADR for meaningful changes; supersede rather than silently erase old
 - [0005: Native UI boot and rendering](0005-native-ui-boot.md)
 
 - [0006: Full-width library and separate Gotek diagnostic](0006-list-and-read-only-probe.md)
+
+- [0007: Static startup and explicit warm return](0007-startup-and-warm-return.md)

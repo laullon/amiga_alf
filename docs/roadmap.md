@@ -31,6 +31,10 @@
 - [ ] Verify runtime catalog loading over Direct Access on the physical Gotek.
 - [ ] Discover and index game files without a prebuilt catalog.
 - [ ] Validate image selection and recoverable config updates on disposable media.
+- [x] Prepare stock FlashFloppy static startup configuration for A.L.F.
+- [ ] Verify a complete power cycle opens A.L.F. after a game or disk 2 was mounted.
+- [x] Build an explicit Load Startup shortcut for the STM32F105.
+- [ ] Verify the warm-return shortcut and normal multidisk swaps on hardware.
 - [ ] Measure reset observability; decide whether automatic return is feasible.
 
 ## Phase 1 — native vertical slice

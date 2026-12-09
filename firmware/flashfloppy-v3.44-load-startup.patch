@@ -1,0 +1,27 @@
+diff --git a/src/main.c b/src/main.c
+index 2c0b819..9ba8036 100644
+--- a/src/main.c
++++ b/src/main.c
+@@ -2453,2 +2453,3 @@ enum {
+     EJM_exit_reinsert,
++    EJM_load_startup,
+     EJM_nr
+@@ -2464,2 +2465,6 @@ static int construct_eject_menu(uint8_t *menu)
+             continue;
++        if ((i == EJM_load_startup)
++            && (cfg.hxc_mode || ff_cfg.image_on_startup != IMGS_static
++                || ff_cfg.ejected_on_startup))
++            continue;
+         menu[j++] = i;
+@@ -2478,2 +2483,3 @@ static uint8_t noinline eject_menu(uint8_t b)
+         [EJM_exit_reinsert] = "Exit & Re-Insert",
++        [EJM_load_startup] = "Load Startup",
+     };
+@@ -2588,2 +2594,7 @@ static uint8_t noinline eject_menu(uint8_t b)
+                 goto out;
++            case EJM_load_startup:
++                /* Image I/O has stopped and the select button is released.
++                 * Reuse normal startup to mount the configured INIT_A.CFG. */
++                assert_volume_connected();
++                system_reset();
+             case EJM_header:
