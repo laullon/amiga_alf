@@ -1,0 +1,194 @@
+# A.L.F. first-tester tutorial
+
+This guide sets up a small game library on a test USB, boots the native A.L.F. launcher, and explains the optional Load Startup firmware. Start with two games, including a multidisk title, before preparing a larger collection.
+
+**Experimental software — use at your own risk.** Back up the entire USB and its configuration. Use copies of your game disks and keep a known working FlashFloppy firmware package. Interrupted writes can damage saves or images; an incorrect firmware update can require Gotek recovery. Read the [project risk notice and current limitations](../README.md) before proceeding.
+
+## 1. What you need
+
+- An Amiga with a Gotek configured as DF0. The current target is an A500/68000, PAL, 1 MB RAM, no HDD.
+- FlashFloppy 3.44 and an OLED/LCD with working navigation controls. The hardware used during development has an STM32F105 MCU.
+- A test USB with a FAT32 filesystem and 512-byte sectors. The reader supports a FAT32 volume directly or in an MBR partition. exFAT, NTFS and GPT-only layouts are outside this guide. Formatting erases data; prepare spare media and back up first.
+- Standard 880 KiB ADFs, exactly 901,120 bytes each. Disk one must have a valid Amiga boot-block checksum. Other disks may be data disks. IPF, HFE and WHDLoad packages are not inputs to this catalog tool.
+- Python 3.10+ and a checkout of this repository on your computer. The catalog generator needs no third-party Python packages.
+- An Amiga compiler to build the launcher. The supplied compiler installer supports Apple Silicon macOS; other hosts need a compatible toolchain supplied separately.
+
+Real Kickstart ROM files are needed only for local emulator testing. Nothing in this installation requires copying a ROM to the USB or publishing one.
+
+## 2. Arrange copies of your game disks
+
+Create this layout on the USB. The filenames below are examples; substitute the ADFs you own.
+
+```text
+USB root/
+├── ALFCAT.TXT                 generated in step 3
+├── ALF/
+│   ├── ALF.ADF                launcher copied in step 4
+│   ├── GAMEONE/
+│   │   └── GAMEONE.ADF
+│   └── GAMETWO/
+│       ├── DISK1.ADF
+│       └── DISK2.ADF
+└── FF/                        existing config directory, if you use one
+    ├── FF.CFG
+    └── INIT_A.CFG
+```
+
+Use uppercase names with at most eight letters, digits or underscores before the extension. Game folder names have no extension. Keep the launcher beside the game folders, not inside one of them: FlashFloppy resolves launch names in its current directory.
+
+Each game folder must contain exactly its declared disk images. Leave extra selectable images and subfolders out. Disk one must sort first alphabetically; list all disks in filename order. Rename copies if necessary so the boot disk comes first. Dotfiles such as macOS `._DISK1.ADF` are ignored by native FlashFloppy navigation.
+
+Do not put the JSON manifest or a launcher ADF inside a game folder. The JSON manifest stays on your computer. Other unrelated collections can remain elsewhere on the USB.
+
+## 3. Create and generate the game list
+
+In the project directory on your computer, create a local `build` directory:
+
+```sh
+mkdir -p build
+```
+
+Save the following as `build/my-games.json`. Replace `/path/to/USB/ALF` with the actual location of the `ALF` directory you just prepared. On macOS that might be `/Volumes/AMIGA_GOTEK/ALF`; on Linux it might be `/media/yourname/AMIGA_GOTEK/ALF`. Use your mounted drive's path.
+
+```json
+{
+  "directory": "/path/to/USB/ALF",
+  "games": [
+    {
+      "title": "My single disk game",
+      "folder": "GAMEONE",
+      "image": "GAMEONE.ADF"
+    },
+    {
+      "title": "My two disk game",
+      "folder": "GAMETWO",
+      "disks": ["DISK1.ADF", "DISK2.ADF"]
+    }
+  ]
+}
+```
+
+Titles allow up to 23 printable ASCII characters. Do not use the `|` character. Use `image` for one disk or `disks` for an ordered set, never both. This preview accepts up to 64 games; the generated catalog must fit 5,120 bytes. Keeping the manifest under ignored `build/` prevents private paths and library details from being committed accidentally.
+
+Run from the project directory:
+
+```sh
+python3 tools/write_catalog.py build/my-games.json build/ALFCAT.TXT
+```
+
+The generator reads the real ADF files, validates the directory layout, and calculates disk fingerprints. Success produces `build/ALFCAT.TXT` with `ALF2` on its first line. Copy that generated file to the **USB root**, outside `ALF/`.
+
+The JSON is your editable source list; the text file is what the Amiga reads. Add games or change disks by editing the JSON, rerunning the generator and replacing the text file. Titles and record order can be edited in the generated text, but keep its field separators and verification values intact. Regenerate after replacing an ADF. Older `ALF1` text files need regeneration; changing the header alone is insufficient.
+
+If validation fails, fix the reported image, name or folder before continuing. In particular, two disks with identical or insufficiently distinguishable content cannot form a safe boot selection with this preview's fingerprint scheme.
+
+## 4. Build and copy the runtime ADF
+
+On Apple Silicon macOS, install the pinned project-local compiler once:
+
+```sh
+sh tools/bootstrap_toolchain.sh
+```
+
+On another host, provide a compatible Amiga toolchain and pass `--toolchain /path/to/toolchain` to the build command. Cross-platform compiler installation has not been automated or qualified here.
+
+Build the launcher:
+
+```sh
+python3 tools/build_ui.py --usb-catalog --fast-seek
+```
+
+This produces `build/ALFFAST.adf`, which reads root `ALFCAT.TXT`. Copy it to the USB as **`ALF/ALF.ADF`**. Renaming the ADF file does not change the catalog name compiled into it. Keep the build's reported SHA-256 if you want to compare the copied file.
+
+A build without `--fast-seek` produces `ALFRUN.adf` with slower seeks. Both builds use `ALFCAT.TXT` by default. Previous development images built with `--catalog-name ALFSPEED.TXT` require that exact text filename instead. Match the catalog filename to the ADF you built.
+
+A plain `python3 tools/build_ui.py` builds the simulated UI demo. Use the `--usb-catalog` runtime build for real games. Builds with `--smoke` are emulator test artifacts and must not be used for normal hardware testing.
+
+## 5. Configure power-on startup
+
+Back up your existing `FF.CFG`, `INIT_A.CFG` and `IMAGE_A.CFG`, if present. If the USB already has an `FF/` directory, put the configuration files there. Otherwise use the USB root. Keep the active files together and avoid conflicting copies in both places.
+
+Merge these settings into the active `FF.CFG`. Edit existing keys rather than appending duplicates, and preserve the interface, display and control settings for your machine:
+
+```ini
+nav-mode = native
+image-on-startup = static
+ejected-on-startup = no
+folder-sort = always
+sort-priority = folders
+autoselect-file-secs = 2
+autoselect-folder-secs = 2
+```
+
+Native directory entry and two-second auto-insert are part of this test setup. The catalog checks names but cannot inspect these firmware settings. Different sorting or disabled auto-insert can prevent disk one from mounting.
+
+Create `INIT_A.CFG` in the same config directory with this single line and a final newline:
+
+```text
+ALF/ALF.ADF
+```
+
+The path starts at the USB root with no leading slash. The [older development example](../examples/flashfloppy/INIT_A.CFG) uses `ALFSPEED/ALF.ADF`; use the `ALF/ALF.ADF` path from this guide for this layout.
+
+Safely eject the USB from your computer. Insert it into the Gotek and power on the Amiga. The Gotek should select `ALF.ADF`; A.L.F. then reads `ALFCAT.TXT` and displays your games. Initial catalog loading involves seeks to virtual cylinder 255 and back. The measured development 50-game fast-seek run took about 9.78 seconds overall; your timings may differ.
+
+## 6. Optional: install the Load Startup firmware
+
+You can test game launch with stock FlashFloppy 3.44 first. The custom firmware adds a convenient return action to the eject menu. It does not make Ctrl–Amiga–Amiga automatically remount A.L.F.
+
+The experimental application is built from FlashFloppy v3.44 plus the project's patch, targets **STM32F105 / Shugart**, and identifies itself as **`3.44-alf1`**. Do not use this package on AT32 or other MCU models. A display showing a FlashFloppy version does not identify the MCU; confirm your board first.
+
+No firmware binary is committed or published as a release download here. Follow the [firmware build instructions](../firmware/README.md) to create and verify `FF_Gotek-3.44-alf1.upd`, or use a package explicitly supplied for this project and your board with its matching checksum. A `.bin` is not the USB update package. This guide updates the application firmware, not the bootloader.
+
+Before updating, save a stock STM32F105-compatible FlashFloppy update outside the USB root so you can restore it later. The official procedure and error descriptions are in the [FlashFloppy firmware update guide](https://github.com/keirf/flashfloppy/wiki/Firmware-Update).
+
+1. Move old `.upd` files out of the USB root, then copy `FF_Gotek-3.44-alf1.upd` into the root as the only update package.
+2. Safely eject the USB and insert it into the Gotek with the Amiga powered off.
+3. Enter the FlashFloppy updater by powering on while holding both direction buttons; supported Select/rotary controls can be used as described in the official guide.
+4. When the updater appears, release the buttons and let the update finish with stable power. Do not remove the USB or turn off power during programming.
+5. Confirm the application reports `3.44-alf1`. A.L.F.'s read-only diagnostic can also read the reported firmware string.
+6. After a successful update, move the update package out of the USB root when the stick is next connected to your computer.
+
+An unchanged version means the update has not been confirmed. Stop and use the upstream error guide rather than trying packages for a different MCU. E01 can mean no compatible update was found; E02 indicates multiple update files. Repeated flash errors need upstream recovery instructions.
+
+## 7. Launch, change disks and return
+
+Use Up/Down to select a game and Enter or Space to launch it. Mouse selection and PLAY are also supported. Start with the keyboard for the first test; physical joystick coverage is limited.
+
+A.L.F. sends the selection, leaves Direct Access, verifies the mounted game's fingerprints and reboots. Wait for the game to reach its own startup screen. A failed verification should leave an error dialog rather than rebooting into an unknown disk.
+
+For a multidisk game, use the Gotek controls to select disk two when the game requests it. With the per-game folder layout, its disk images stay together. The native selector also provides a parent-directory entry. Let writes finish before swapping disks or returning to the launcher.
+
+To return using stock firmware, navigate to `ALF/ALF.ADF` on the Gotek, wait for it to mount, then press **Ctrl–Amiga–Amiga**.
+
+With the custom firmware, open the Gotek eject menu, choose **Load Startup**, wait for `ALF.ADF` to mount, then press **Ctrl–Amiga–Amiga**. The command restarts the Gotek; the keyboard shortcut restarts the Amiga. A complete power cycle also reloads the configured static startup image when the Gotek is powered by the Amiga.
+
+## 8. Troubleshooting and rollback
+
+| What you see | What to check |
+| --- | --- |
+| No A.L.F. on power-on | Select `ALF.ADF` manually first. Check DF0 setup, the active config directory and the exact `INIT_A.CFG` path. |
+| Catalog missing | Put `ALFCAT.TXT` at the USB root and confirm the ADF was built for that filename. |
+| Rebuild catalog message | Regenerate an ALF2 file with the current tool and real ADF files. |
+| Invalid catalog | Check ASCII titles, field separators and file size; regenerate from JSON. |
+| Root search limit reached | The bounded FAT32 root scan ended early. Try a spare test USB with fewer root entries; the file may exist beyond the scan limit. |
+| FlashFloppy did not reply | Confirm compatible firmware and Gotek DF0 setup. An ordinary emulator ADF does not supply Direct Access. |
+| Mounted disk does not match | Check disk order, folder contents, alphabetical sorting and auto-insert settings. Regenerate after changing ADFs. |
+| Restore A.L.F. | Use Load Startup or manually mount `ALF/ALF.ADF`. Dismissing the dialog alone does not restore the drive's directory. |
+| Load Startup missing | Confirm `3.44-alf1`, native mode, static startup and `ejected-on-startup = no`. |
+| Firmware update fails | Check the MCU, compatible `.upd` file and upstream updater error guide. |
+
+To undo the setup, restore your original configuration and startup files from backup. Explicitly restore changed FF.CFG settings: deleting the new lines alone may leave settings stored in firmware. Mount your previous working ADF manually. To remove the experimental menu command, install the correct stock application firmware using the same official updater procedure. If USB updating no longer works, follow upstream recovery instructions for your exact board.
+
+## 9. First test report
+
+Record your Amiga model, Kickstart version, memory, PAL/NTSC, Gotek MCU, firmware version, A.L.F. revision and catalog size. Then report these checks separately:
+
+- Power-on reaches the menu after a game was previously selected.
+- A single-disk game launches and reaches its startup screen.
+- A multidisk game launches, accepts disk two and continues.
+- Stock manual return or Load Startup followed by Ctrl–Amiga–Amiga returns to A.L.F.
+- A complete power cycle from disk two returns to the menu.
+- A failed launch shows an error and does not reboot into the wrong disk.
+
+Include the exact displayed error and what was mounted when a check fails. Do not attach ROMs, game images or private library paths. The current review changes need this hardware retest before being described as a qualified first release.

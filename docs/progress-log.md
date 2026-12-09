@@ -11,14 +11,15 @@
 7. Ran `python3 -m unittest discover -s tests -v`: **5 tests passed**. Covers known command bytes/endian layout, payload length, out-of-range rejection, deterministic scanning, symlink exclusion, size warnings, preservation of file contents and missing-root failure. These are host tests, not DA hardware tests.
 8. Native build remains unattempted: Amiga cross-compiler missing, selector image packer is Linux-specific; firmware target remains unknown. Automatic warm-reset return and KS1.3 boot priority remain research gates. No flashing or external writes performed.
 
-Next: native build/toolchain feasibility, authoritative boot-priority evidence, slot/mount completion trace, and reset-observability experiment plan. Phase zero is underway, not complete.
 9. Initialized local Git repository on `main` after workspace metadata permissions required an approved retry. Files are uncommitted for review. Both upstream clones remain clean. Final test rerun: all 5 passed; Python compilation passed. CLI smoke checks: empty inventory works; invalid slot returns exit code 2 with a clear error. No native build or hardware test claimed.
+
+Next: native build/toolchain feasibility, authoritative boot-priority evidence, slot/mount completion trace, and reset-observability experiment plan. Phase zero is underway, not complete.
 
 ## 2026-12-08 — Relocation and GitHub publication
 
 User requested moving the project to `/Users/laullon/dev/amiga_alf` and pushing it to GitHub. Selected `laullon/amiga_alf`, private by default because visibility was unspecified. Move the entire workspace, including ignored upstream reference clones; those clones remain excluded from GitHub. Initial project files will be committed and pushed on `main`. Publication result is recorded after verification.
 
-Relocation succeeded. All five tests passed again at the new location. Created private repository https://github.com/laullon/amiga_alf and pushed initial commit `cc94188` to `main`; origin tracking configured. Upstream reference clones were not included.
+Relocation succeeded. All five tests passed again at the new location. Created private repository [laullon/amiga_alf](https://github.com/laullon/amiga_alf) and pushed initial commit `cc94188` to `main`; origin tracking configured. Upstream reference clones were not included.
 
 ## 2026-12-08 — Phase-zero continuation
 
@@ -212,6 +213,16 @@ Added a Play action to the catalog timing run. The emulated launch probe fell fr
 
 Staged the updated boot image at `build/fast-launch/ALFSPEED/ALF.ADF` (SHA-256 `f006783232adc912192e8cf879c92a972df1509565134d036d7329a5baa161ec`). The stock startup settings already point to that USB path. The stick was absent, so the file copy and hardware check are pending.
 
+## 2026-12-09 — Address code review findings
+
+Game launch verification now checks the first cylinder and a second CRC-32 from a sector selected to distinguish the boot disk from other declared boot disks and disks in its game folder. The catalog generator rejects indistinguishable disks and game folders containing unlisted FlashFloppy-selectable images or subfolders. It writes the extended `ALF2` catalog; the runtime accepts old `ALF1` syntax for parsing but asks the user to rebuild any catalog that lacks the new disk-specific sample.
+
+Built A.L.F. ADFs now carry a fixed identity marker in unused boot-sector padding. The launcher checks it during its normal boot-block read and after a failed switch, without adding a seek before Direct Access. If another disk remains mounted, Play is blocked and the dialog directs the user to **Load Startup** or to mount A.L.F. The catalog reader now reports an exhausted root scan separately from a missing file. The bootblock validates the full payload read, retries three times, stops the motor and frees the buffer before returning an error to Kickstart.
+
+Added regression coverage for ALF2 parsing and generation, an entry beyond the 128-sector FAT32 root-scan limit, selectable files and subfolders, macOS resource files, disk identity markers, and disks that share cylinder zero. All 25 host tests passed. The fast launcher built as `build/ALFFAST.adf` (SHA-256 `4cbb81cf633563966cbc1f525504650b9c913201dd93f67e9ddfe7966bf559a9`). FS-UAE catalog navigation and failed-launch recovery smoke checks passed on Kickstart 1.3 and 2.04. The boot-target smoke passed twice on Kickstart 1.3. On Kickstart 2.04, the emulator reached the boot smoke breakpoint, but its memory-dump command failed before the second checkpoint could be captured.
+
+The USB is not mounted at `/Volumes/AMIGA_GOTEK`, so the ALF2 catalog has not been generated from the real game files and no updated ADF was copied to the stick. The current hardware setup needs the new launcher ADF and an ALF2 catalog before the five fixes can be checked on the Gotek. Persistent read-failure recovery in the assembly bootblock also remains a hardware fault-injection check; the emulator verified successful boot only.
+
 ## 2026-12-09 — Pack the Load Startup firmware for USB update
 
 Rebuilt the STM32F105 application with GNU Arm Embedded Toolchain 10.3.1 from the tagged v3.44 commit and the recorded menu patch. Compared the clean build with the earlier prototype and found differences only in FlashFloppy's embedded build timestamp. Checked that the binary contains `3.44-alf1` and **Load Startup**.
@@ -221,3 +232,15 @@ Used the tagged FlashFloppy packer to generate the legacy STM32F105 USB update, 
 ## 2026-12-09 — Stage Load Startup and the faster launcher on the test USB
 
 On `AMIGA_GOTEK`, moved the two stock v3.44 update packages and their macOS metadata into `FFBACKUP/STOCK344`. Verified the archived files and saved another local copy of them and the previous ADF. Copied the verified `FF_Gotek-3.44-alf1.upd` into the USB root and replaced `ALFSPEED/ALF.ADF` with the faster game-launch build. Compared both deployed files byte for byte and verified the config and catalog contents. Removed the macOS metadata file generated for the new update so the USB root held one `.upd` file. Safely ejected the stick. The Gotek firmware installation, fast game launch, and explicit warm return are pending physical tests.
+
+## 2026-12-09 — Markdown cleanup and code documentation
+
+Checked all 23 tracked Markdown files for balanced code fences, control characters, local link targets and whitespace. Converted the requirements into a real Markdown list, consolidated the decision index, repaired the interrupted progress list and replaced a bare repository URL with a named link. Normalized trailing whitespace and final newlines. Updated the root README for the existing firmware patch and ALF2 catalog requirement.
+
+Added a source walkthrough in `amiga/README.md` and comments at the hardware handoff, launch verification, disk identity, FAT bounds, catalog API, UI model/redraw, MFM decoding and boot retry boundaries. Added host-tool docstrings explaining ADF packaging, selectable directory entries and disk fingerprint selection. These edits explain the current behavior without changing executable logic. Checked local Markdown links and fences and ran `git diff --check`; no rebuild or hardware retest was needed for documentation changes.
+
+## 2026-12-09 — Prepare first-tester documentation
+
+Rewrote the root README around the experimental preview, a prominent use-at-your-own-risk notice, supported target, current behavior and release limitations. Added `docs/first-test-guide.md` covering a complete USB layout, local JSON manifest, ALF2 generation, runtime ADF build/copy, static startup configuration, optional STM32F105 Load Startup firmware, everyday use, troubleshooting, rollback and test reports. Expanded firmware build prerequisites and packer environment instructions. Verified the upstream USB application update procedure against the FlashFloppy firmware update wiki.
+
+The guide uses `ALF/ALF.ADF` and root `ALFCAT.TXT` consistently and explains the older ALFSPEED development layout. It distinguishes stock firmware from the optional custom menu, and simulated/smoke builds from runtime images. No release, firmware flash or USB changes were made. Public packaging, A.L.F.'s license decision and the latest review fixes' full hardware retest remain release gates.

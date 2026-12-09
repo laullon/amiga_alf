@@ -57,9 +57,9 @@ static void test_command(void)
 static void test_adf_cylinder(void)
 {
     static uint8_t data[ALF_ADF_CYLINDER_BYTES];
-    assert(alf_adf_cylinder_crc(data) == UINT32_C(0xe32b3905));
+    assert(alf_adf_crc(data, sizeof(data)) == UINT32_C(0xe32b3905));
     data[ALF_ADF_CYLINDER_BYTES - 1] = 0xff;
-    assert(alf_adf_cylinder_crc(data) == UINT32_C(0xce29d688));
+    assert(alf_adf_crc(data, sizeof(data)) == UINT32_C(0xce29d688));
 }
 
 int main(void)

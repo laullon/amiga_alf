@@ -5,6 +5,7 @@ import json
 import os
 from pathlib import Path
 import re
+import stat
 import struct
 import subprocess
 import zlib
@@ -16,8 +17,20 @@ SWAP_MARKER = b'A.L.F. Gotek swap target v1'
 BOOT_TARGET = 'ALFBOOT.ADF'
 BOOT_MARKER = b'A.L.F. Gotek boot target v1'
 BOOT_MARKER_OFFSET = 21 * 512
+LAUNCHER_IDENTITY = b'A.L.F. LAUNCHER IMAGE V1'
+LAUNCHER_IDENTITY_OFFSET = 512 - len(LAUNCHER_IDENTITY)
 USB_CATALOG_GAMES = 64
-USB_CATALOG_BYTES = 4096
+USB_CATALOG_BYTES = 5120
+ADF_SECTOR_BYTES = 512
+ADF_CYLINDER_SECTORS = 22
+ADF_CYLINDER_BYTES = ADF_SECTOR_BYTES * ADF_CYLINDER_SECTORS
+ADF_SECTORS = 1760
+
+# FlashFloppy v3.44 src/image/image.c, TARGET_shugart.
+FLASHFLOPPY_IMAGES = frozenset(
+    'adf atr d1m d2m d4m d81 dsk hdm hfe img ima out sf7 st adl adm mbd mgt fdi '
+    'trd opd ssd dsd sdu jvc vdk v9t9 xdf'.split()
+)
 
 
 def validate_hunks(data):
@@ -87,8 +100,13 @@ def checksum(data):
 
 
 def disk_image(boot, payload):
+    """Pack the native loader and HUNK payload into a raw bootable DD ADF.
+
+    Sector zero holds the header, code and launcher identity marker. Payload
+    starts at sector one; the Amiga boot checksum covers both first sectors.
+    """
     validate_hunks(payload)
-    if len(boot) > 492 or len(boot) % 4:
+    if len(boot) > LAUNCHER_IDENTITY_OFFSET - 20 or len(boot) % 4:
         raise ValueError('boot code must fit sector zero after the header')
     padded = payload + bytes((-len(payload)) % 512)
     if len(padded) + 512 > 901120:
@@ -96,13 +114,76 @@ def disk_image(boot, payload):
     header = struct.pack('>4s4I', b'DOS\0', 0, 880, 0x60060000, len(padded))
     image = bytearray((header + boot).ljust(512, b'\0') + padded)
     image.extend(bytes(901120 - len(image)))
+    image[LAUNCHER_IDENTITY_OFFSET:512] = LAUNCHER_IDENTITY
     struct.pack_into('>I', image, 4, checksum(image[:1024]) ^ 0xffffffff)
     if checksum(image[:1024]) != 0xffffffff:
         raise ValueError('internal boot checksum failure')
     return bytes(image)
 
 
+def selectable_entries(directory):
+    """Model v3.44 native navigation for the Amiga/OLED test setup.
+
+    Extra selectable files or folders can take slot one on directory entry.
+    Dotfiles and hidden entries are skipped as they are by FlashFloppy.
+    """
+    entries = set()
+    for path in directory.iterdir():
+        if path.name.startswith('.'):
+            continue
+        info = path.stat()
+        if (getattr(info, 'st_flags', 0) & getattr(stat, 'UF_HIDDEN', 0)
+                or getattr(info, 'st_file_attributes', 0) & getattr(stat, 'FILE_ATTRIBUTE_HIDDEN', 0)):
+            continue
+        if stat.S_ISDIR(info.st_mode):
+            if path.name != '__MACOSX':
+                entries.add(path.name)
+        elif stat.S_ISREG(info.st_mode):
+            extension = path.suffix[1:].lower()
+            if extension in FLASHFLOPPY_IMAGES and (extension != 'adf' or info.st_size % ADF_CYLINDER_BYTES == 0):
+                entries.add(path.name)
+    return entries
+
+
+def disk_sample(path, alternatives):
+    """Choose one sector outside cylinder zero for a second disk fingerprint.
+
+    Retain only sectors whose CRC differs from every supplied alternative.
+    Reject sets needing multiple samples rather than emit an ambiguous check.
+    Without alternatives, choose the first sector containing data.
+    """
+    with path.open('rb') as disk:
+        image = disk.read()
+    sectors = range(ADF_CYLINDER_SECTORS, ADF_SECTORS)
+    if not alternatives:
+        sector = next((i for i in sectors
+                       if any(image[i * ADF_SECTOR_BYTES:(i + 1) * ADF_SECTOR_BYTES])), None)
+        if sector is None:
+            raise ValueError(f'ADF has no verifiable data after cylinder zero: {path.name}')
+        offset = sector * ADF_SECTOR_BYTES
+        return sector, zlib.crc32(image[offset:offset + ADF_SECTOR_BYTES])
+
+    samples = {
+        sector: zlib.crc32(image[sector * ADF_SECTOR_BYTES:(sector + 1) * ADF_SECTOR_BYTES])
+        for sector in sectors
+    }
+    for alternative in alternatives:
+        other = alternative.read_bytes()
+        samples = {
+            sector: crc for sector, crc in samples.items()
+            if crc != zlib.crc32(other[sector * ADF_SECTOR_BYTES:(sector + 1) * ADF_SECTOR_BYTES])
+        }
+        if not samples:
+            raise ValueError(f'boot disk is indistinguishable from another selectable disk: {path.name}')
+    return next(iter(samples.items()))
+
+
 def read_game_catalog(path, maximum):
+    """Validate the manifest and on-disk layout before emitting launch records.
+
+    Only disk one must boot. All declared disks participate in verification;
+    game folders must contain exactly the selectable disks in the manifest.
+    """
     catalog = json.loads(path.read_text())
     if not isinstance(catalog, dict) or not isinstance(catalog.get('games'), list):
         raise ValueError('game catalog must contain a games list')
@@ -114,7 +195,7 @@ def read_game_catalog(path, maximum):
         raise ValueError('game directory must be a path')
     directory = path.parent / directory
 
-    records, selections, checksums = [], set(), set()
+    records, selections, checksums = [], set(), {}
     for entry in games:
         if not isinstance(entry, dict):
             raise ValueError('game entry must contain title and image')
@@ -136,37 +217,56 @@ def read_game_catalog(path, maximum):
                 raise ValueError('game image must have an uppercase 8.3 ADF name')
             if filename in disk_names or filename in ('ALFGAMES.ADF', 'ALFBOOT.ADF'):
                 raise ValueError(f'duplicate or reserved image name: {filename}')
-            if (disk_directory / filename).stat().st_size != 901120:
+            image = disk_directory / filename
+            if image.stat().st_size != ADF_SECTORS * ADF_SECTOR_BYTES:
                 raise ValueError(f'game image is not an 880 KiB ADF: {filename}')
             disk_names.add(filename)
+            if image not in checksums:
+                with image.open('rb') as disk:
+                    cylinder = disk.read(ADF_CYLINDER_BYTES)
+                if len(cylinder) != ADF_CYLINDER_BYTES:
+                    raise ValueError(f'game image is truncated: {filename}')
+                crc = zlib.crc32(cylinder)
+                checksums[image] = crc
 
         name = images[0]
         selection = folder or name
         if selection in selections:
             raise ValueError(f'duplicate launch target: {selection}')
-        if folder and name != min(images):
-            raise ValueError(f'first disk must sort first in the game folder: {folder}')
+        if folder:
+            if images != sorted(images):
+                raise ValueError(f'disks must be in filename order in the game folder: {folder}')
+            visible = selectable_entries(disk_directory)
+            if visible != disk_names:
+                differences = ', '.join(sorted(visible ^ disk_names))
+                raise ValueError(f'selectable entries differ from the disk list in {folder}: {differences}')
         image = disk_directory / name
         with image.open('rb') as disk:
-            cylinder = disk.read(22 * 512)
-        if len(cylinder) != 22 * 512 or checksum(cylinder[:1024]) != 0xffffffff:
+            boot = disk.read(1024)
+        if len(boot) != 1024 or checksum(boot) != 0xffffffff:
             raise ValueError(f'game image has an invalid boot block: {name}')
-        crc = zlib.crc32(cylinder)
-        if crc in checksums:
-            raise ValueError(f'duplicate cylinder-zero checksum: {name}')
-        checksums.add(crc)
         selections.add(selection)
-        records.append((title, folder, name, len(images), crc))
-    return records
+        records.append((title, folder, name, len(images), image, [disk_directory / item for item in images]))
+
+    result = []
+    boot_disks = [record[4] for record in records]
+    for title, folder, name, count, image, game_disks in records:
+        crc = checksums[image]
+        alternatives = [other for other in boot_disks if other != image and checksums[other] == crc]
+        alternatives.extend(other for other in game_disks if other != image and other not in alternatives)
+        sector, sample_crc = disk_sample(image, alternatives)
+        result.append((title, folder, name, count, crc, sector, sample_crc))
+    return result
 
 
 def prepare_game_catalog(path, output):
     records = read_game_catalog(path, maximum=8)
     titles, targets = [], []
-    for title, folder, name, count, crc in records:
+    for title, folder, name, count, crc, sector, sample_crc in records:
         titles.append(f'    {{{json.dumps(title)}, "", "", {count}, 0, 0}},')
         folder_value = json.dumps(folder) if folder else '0'
-        targets.append(f'    {{"{name}", UINT32_C(0x{crc:08x}), {folder_value}}},')
+        targets.append(f'    {{"{name}", UINT32_C(0x{crc:08x}), {folder_value}, '
+                       f'{sector}, UINT32_C(0x{sample_crc:08x})}},')
 
     output.write_text(
         '/* Generated from a local game catalog. */\n'
@@ -238,7 +338,7 @@ def build(toolchain, smoke=False, gotek_test=False, gotek_swap=False, gotek_boot
         if catalog_fixture:
             content = catalog_fixture.read_text(encoding='ascii')
             if len(content) > USB_CATALOG_BYTES or not 8 <= len(content.splitlines()) - 1 <= USB_CATALOG_GAMES:
-                raise ValueError('speed fixture must contain 8 to 64 titles within 4096 bytes')
+                raise ValueError(f'speed fixture must contain 8 to 64 titles within {USB_CATALOG_BYTES} bytes')
             (out / 'alf_catalog_smoke.inc').write_text(f'static const char fixture[] = {json.dumps(content)};\n')
             common.extend(['-DALF_CATALOG_SPEED_TEST', '-iquote', str(out)])
     if smoke:

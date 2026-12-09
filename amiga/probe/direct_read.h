@@ -9,10 +9,12 @@
 
 struct IOStdReq;
 
+/* Keep transport, command acknowledgement and media verification separate.
+ * A successful DA reply alone does not establish that the game is mounted. */
 enum probe_result {
     PROBE_OK, PROBE_BOOT_DRIVE, PROBE_RESOURCE, PROBE_MEMORY, PROBE_MOTOR,
     PROBE_START_TRACK, PROBE_TIMEOUT, PROBE_NO_STATUS, PROBE_RETURN_TRACK,
-    PROBE_BOOT_READ
+    PROBE_BOOT_READ, PROBE_RESTORE_LAUNCHER
 };
 
 enum remount_result {
@@ -23,10 +25,15 @@ enum swap_result {
     SWAP_NOT_SENT, SWAP_DMA_TIMEOUT, SWAP_NO_ACK, SWAP_REJECTED, SWAP_ACK
 };
 
+/* Names resolve in the current FlashFloppy directory. A non-NULL folder
+ * requests directory entry/auto-insert; name identifies the expected boot ADF.
+ * The two CRCs verify the mounted disk after leaving Direct Access. */
 struct alf_launch_target {
     const char *name;
     uint32_t cylinder_crc;
     const char *folder;
+    uint16_t sample_sector;
+    uint32_t sample_crc;
 };
 
 /* A NULL target keeps the fixture or read-only behavior of the build. */

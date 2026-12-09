@@ -1,3 +1,7 @@
+/* Portable IBM MFM fields used by FlashFloppy Direct Access. This is not
+ * the Amiga odd/even sector format used for ordinary ADF track reads.
+ * Paula captures aligned words; this decoder extracts data bits and checks
+ * field CRCs before handing a sector to the payload codec. */
 #include "alf_mfm.h"
 
 static uint8_t mfm_byte(uint16_t word)

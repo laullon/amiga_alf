@@ -10,6 +10,8 @@
 #define ALF_VISIBLE_ROWS 6
 #define ALF_NO_GAME 255
 struct alf_game { const char *title, *genre, *year; unsigned char disks, category, favourite; };
+/* ids maps filtered list positions to game IDs. selected and first are
+ * positions in that list, not game IDs; first is the visible viewport start. */
 struct alf_ui { unsigned char ids[ALF_GAME_COUNT], count, selected, first, filter, modal; };
 enum alf_action { ALF_UP, ALF_DOWN, ALF_PREV_FILTER, ALF_NEXT_FILTER, ALF_FAVOURITE, ALF_PLAY, ALF_BACK };
 extern struct alf_game alf_games[ALF_GAME_COUNT];

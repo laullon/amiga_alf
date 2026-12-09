@@ -25,6 +25,8 @@ static int valid_cluster(const struct volume *volume, uint32_t cluster)
     return cluster >= 2 && cluster <= volume->last;
 }
 
+/* Validate layout arithmetic before converting volume-relative clusters to
+ * absolute USB LBAs. Accept the active FAT selected by the BPB flags. */
 static int read_bpb(const uint8_t *block, uint32_t start, uint32_t limit, struct volume *volume)
 {
     uint32_t reserved = le16(block + 14);
@@ -96,6 +98,8 @@ static int next_cluster(alf_sector_reader reader, void *context, const struct vo
     return 1;
 }
 
+/* Follow fragmented file clusters, copying only the directory entry size.
+ * The caller bounds that size to the fixed catalog buffer capacity. */
 static enum alf_catalog_read_result read_file(alf_sector_reader reader, void *context,
                                                const struct volume *volume, uint8_t *block,
                                                uint32_t cluster, char *text, size_t length)
@@ -124,6 +128,8 @@ enum alf_catalog_read_result alf_catalog_read(alf_sector_reader reader, void *co
     struct volume volume;
     uint8_t block[SECTOR];
     uint32_t cluster;
+    /* Bound directory work even for cyclic/corrupt chains. Exhausting this
+     * budget is distinct from seeing the directory end marker. */
     unsigned int sectors_left = 128;
     enum alf_catalog_read_result rc = open_volume(reader, context, block, &volume);
     *length = 0;
@@ -136,7 +142,7 @@ enum alf_catalog_read_result alf_catalog_read(alf_sector_reader reader, void *co
         for (sector = 0; sector < volume.cluster_sectors; sector++) {
             unsigned int offset;
             if (!sectors_left--)
-                return ALF_CATALOG_MISSING;
+                return ALF_CATALOG_SCAN_LIMIT;
             if (reader(context, first_sector(&volume, cluster) + sector, block))
                 return ALF_CATALOG_IO;
             for (offset = 0; offset < SECTOR; offset += 32) {

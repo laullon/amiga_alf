@@ -1,15 +1,38 @@
+/* Bounded ALF1/ALF2 text parser, independent of Amiga OS and FAT transport.
+ * Copy fields into caller-owned records; never retain pointers into input. */
 #include "alf_catalog.h"
+#include "alf_adf.h"
 
 static int short_name(char ch)
 {
     return (ch >= 'A' && ch <= 'Z') || (ch >= '0' && ch <= '9') || ch == '_';
 }
 
-static int read_line(const char *line, size_t size, struct alf_catalog_game *game)
+static int read_crc(const char *text, uint32_t *out)
+{
+    size_t i;
+    uint32_t crc = 0;
+    for (i = 0; i < 8; i++) {
+        char ch = text[i];
+        unsigned int digit;
+        if (ch >= '0' && ch <= '9')
+            digit = ch - '0';
+        else if (ch >= 'a' && ch <= 'f')
+            digit = ch - 'a' + 10;
+        else if (ch >= 'A' && ch <= 'F')
+            digit = ch - 'A' + 10;
+        else
+            return 0;
+        crc = (crc << 4) | digit;
+    }
+    *out = crc;
+    return 1;
+}
+
+static int read_line(const char *line, size_t size, struct alf_catalog_game *game, int sampled)
 {
     size_t i = 0, n = 0;
-    unsigned int disks = 0;
-    uint32_t crc = 0;
+    unsigned int disks = 0, sector = 0;
 
     while (i < size && line[i] != '|') {
         unsigned char ch = line[i++];
@@ -51,31 +74,39 @@ static int read_line(const char *line, size_t size, struct alf_catalog_game *gam
         if (disks > 99)
             return 0;
     }
-    if (!disks || size - i != 9 || line[i++] != '|')
+    if (!disks || size - i < 9 || line[i++] != '|' || !read_crc(line + i, &game->crc))
         return 0;
-    while (i < size) {
-        char ch = line[i++];
-        unsigned int digit;
-        if (ch >= '0' && ch <= '9')
-            digit = ch - '0';
-        else if (ch >= 'a' && ch <= 'f')
-            digit = ch - 'a' + 10;
-        else if (ch >= 'A' && ch <= 'F')
-            digit = ch - 'A' + 10;
-        else
+    i += 8;
+    game->sample_sector = 0;
+    game->sample_crc = 0;
+    if (sampled) {
+        if (i == size || line[i++] != '|')
             return 0;
-        crc = (crc << 4) | digit;
+        while (i < size && line[i] >= '0' && line[i] <= '9') {
+            sector = sector * 10 + (line[i++] - '0');
+            if (sector >= ALF_ADF_SECTORS)
+                return 0;
+        }
+        if (sector < ALF_ADF_CYLINDER_SECTORS || size - i != 9 || line[i++] != '|'
+            || !read_crc(line + i, &game->sample_crc))
+            return 0;
+        i += 8;
+        game->sample_sector = sector;
     }
+    if (i != size)
+        return 0;
     game->disks = disks;
-    game->crc = crc;
     return 1;
 }
 
 int alf_catalog_parse(const char *text, size_t length, struct alf_catalog_game *games, size_t capacity)
 {
     size_t i = 4, count = 0;
-    if (length < 5 || text[0] != 'A' || text[1] != 'L' || text[2] != 'F' || text[3] != '1')
+    int sampled;
+    if (length < 5 || text[0] != 'A' || text[1] != 'L' || text[2] != 'F'
+        || (text[3] != '1' && text[3] != '2'))
         return -1;
+    sampled = text[3] == '2';
     if (text[i] == '\r')
         i++;
     if (i == length || text[i++] != '\n')
@@ -89,7 +120,7 @@ int alf_catalog_parse(const char *text, size_t length, struct alf_catalog_game *
         if (end > start && text[end-1] == '\r')
             end--;
         if (end > start) {
-            if (count == capacity || !read_line(text + start, end - start, &games[count]))
+            if (count == capacity || !read_line(text + start, end - start, &games[count], sampled))
                 return -1;
             count++;
         }

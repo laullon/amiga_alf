@@ -7,6 +7,11 @@ struct disk {
     uint8_t mbr[512], bpb[512], fat[512], root[512], tail[512], first[512], second[512];
 };
 
+struct scan_disk {
+    uint8_t mbr[512], bpb[512], fat[1024];
+    unsigned int catalog_sector;
+};
+
 static void put16(uint8_t *p, uint16_t value)
 {
     p[0] = (uint8_t)value;
@@ -35,6 +40,63 @@ static int read_sector(void *context, uint32_t lba, uint8_t *out)
     }
     memcpy(out, block, 512);
     return 0;
+}
+
+static int read_scan_sector(void *context, uint32_t lba, uint8_t *out)
+{
+    struct scan_disk *disk = context;
+    unsigned int index;
+    static const char contents[] = "ALF1\nGame|GAME|DISK1.ADF|1|12345678\n";
+    if (lba == 0)
+        memcpy(out, disk->mbr, 512);
+    else if (lba == PARTITION)
+        memcpy(out, disk->bpb, 512);
+    else if (lba >= FAT && lba < FAT + 2)
+        memcpy(out, disk->fat + (lba - FAT) * 512, 512);
+    else if (lba == DATA + 129) {
+        memset(out, 0, 512);
+        memcpy(out, contents, sizeof(contents) - 1);
+    } else if (lba >= DATA && lba < DATA + 129) {
+        index = (unsigned int)(lba - DATA);
+        memset(out, 0xe5, 512);
+        if (index == disk->catalog_sector) {
+            memset(out, 0, 32);
+            memcpy(out, "ALFCAT  TXT", 11);
+            out[11] = 0x20;
+            put16(out + 26, 131);
+            put32(out + 28, sizeof(contents) - 1);
+        }
+    } else {
+        return -1;
+    }
+    return 0;
+}
+
+static void set_fat_entry(struct scan_disk *disk, unsigned int cluster, uint32_t value)
+{
+    put32(disk->fat + cluster * 4, value);
+}
+
+static void init_scan_disk(struct scan_disk *disk, unsigned int catalog_sector)
+{
+    unsigned int cluster;
+    memset(disk, 0, sizeof(*disk));
+    disk->catalog_sector = catalog_sector;
+    put16(disk->mbr + 510, 0xaa55);
+    disk->mbr[450] = 0x0c;
+    put32(disk->mbr + 454, PARTITION);
+    put32(disk->mbr + 458, 69000);
+    put16(disk->bpb + 11, 512);
+    disk->bpb[13] = 1;
+    put16(disk->bpb + 14, 32);
+    disk->bpb[16] = 2;
+    put32(disk->bpb + 32, 69000);
+    put32(disk->bpb + 36, 550);
+    put32(disk->bpb + 44, 2);
+    put16(disk->bpb + 510, 0xaa55);
+    for (cluster = 2; cluster < 130; cluster++)
+        set_fat_entry(disk, cluster, cluster + 1);
+    set_fat_entry(disk, 130, 0x0fffffffu);
 }
 
 int main(void)
@@ -78,6 +140,14 @@ int main(void)
     assert(strcmp(games[0].folder, "AWORLD") == 0 && games[0].crc == 0x4c3fbb82u);
     assert(strcmp(games[1].image, "RTYPE.ADF") == 0 && !games[1].folder[0]);
     assert(alf_catalog_parse(file, length, games, 1) == -1);
+    {
+        static const char sampled[] = "ALF2\nGame|GAME|DISK1.ADF|2|12345678|22|abcdef01\n";
+        assert(alf_catalog_parse(sampled, sizeof(sampled) - 1, games, 2) == 1);
+        assert(games[0].sample_sector == 22 && games[0].sample_crc == 0xabcdef01u);
+        assert(alf_catalog_parse("ALF2\nGame|GAME|DISK1.ADF|2|12345678|1760|abcdef01\n",
+                                 sizeof("ALF2\nGame|GAME|DISK1.ADF|2|12345678|1760|abcdef01\n") - 1,
+                                 games, 2) == -1);
+    }
     file[0] = 'B';
     assert(alf_catalog_parse(file, length, games, 2) == -1);
     assert(alf_catalog_read(read_sector, &disk, "ALFCAT  TXT", file, 512, &length) == ALF_CATALOG_SIZE);
@@ -89,5 +159,14 @@ int main(void)
     assert(length == size);
     disk.tail[0] = 0;
     assert(alf_catalog_read(read_sector, &disk, "ALFCAT  TXT", file, sizeof(file), &length) == ALF_CATALOG_MISSING);
+    {
+        struct scan_disk large_root;
+        init_scan_disk(&large_root, 127);
+        assert(alf_catalog_read(read_scan_sector, &large_root, "ALFCAT  TXT", file,
+                                sizeof(file), &length) == ALF_CATALOG_READ);
+        init_scan_disk(&large_root, 128);
+        assert(alf_catalog_read(read_scan_sector, &large_root, "ALFCAT  TXT", file,
+                                sizeof(file), &length) == ALF_CATALOG_SCAN_LIMIT);
+    }
     return 0;
 }

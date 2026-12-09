@@ -2,13 +2,13 @@
 
 ## User requirements
 
-R1. Boot a native menu on an Amiga without an HDD.
-R2. Browse games, categories and favourites with keyboard, joystick and mouse.
-R3. Select a game and reboot into its first disk.
-R4. Restrict physical Gotek disk selection to the selected multidisk session where feasible.
-R5. Return to menu after soft or hard restart. Distinguish launcher-triggered reboot from later player reboot.
-R6. Preserve the existing USB collection; document steps, decisions, tests and unresolved assumptions. Ask only when blocked.
-R7. Do not flash hardware or change external repositories within this phase.
+- **R1.** Boot a native menu on an Amiga without an HDD.
+- **R2.** Browse games, categories and favourites with keyboard, joystick and mouse.
+- **R3.** Select a game and reboot into its first disk.
+- **R4.** Restrict physical Gotek disk selection to the selected multidisk session where feasible.
+- **R5.** Return to menu after soft or hard restart. Distinguish launcher-triggered reboot from later player reboot.
+- **R6.** Preserve the existing USB collection; document steps, decisions, tests and unresolved assumptions. Ask only when blocked.
+- **R7.** Do not flash hardware or change external repositories within this phase.
 
 ## Tentative constraints
 

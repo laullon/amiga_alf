@@ -5,11 +5,16 @@ from build_ui import USB_CATALOG_GAMES, read_game_catalog
 
 
 def catalog_text(path):
-    lines = ['ALF1']
-    for title, folder, name, disks, crc in read_game_catalog(path, maximum=USB_CATALOG_GAMES):
+    """Serialize verified records as ALF2, including both disk fingerprints.
+
+    Paths are resolved by the host builder; the Amiga receives short names
+    relative to the launcher folder, not desktop filesystem paths.
+    """
+    lines = ['ALF2']
+    for title, folder, name, disks, crc, sector, sample_crc in read_game_catalog(path, maximum=USB_CATALOG_GAMES):
         if '|' in title:
             raise ValueError('game titles cannot contain the | separator')
-        lines.append(f'{title}|{folder or ""}|{name}|{disks}|{crc:08x}')
+        lines.append(f'{title}|{folder or ""}|{name}|{disks}|{crc:08x}|{sector}|{sample_crc:08x}')
     return '\n'.join(lines) + '\n'
 
 

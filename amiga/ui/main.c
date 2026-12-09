@@ -29,6 +29,7 @@ extern const struct alf_launch_target alf_game_targets[ALF_GAME_COUNT];
 #endif
 static struct IOStdReq *launcher_disk;
 static const char *launch_error;
+static int launch_needs_restore;
 #ifdef ALF_UI_SMOKE
 static ULONG launch_result;
 #endif
@@ -131,6 +132,8 @@ static void paint_row(unsigned char id, int selected, int x, int y)
     number(x + DISKS_X - LIST_X, y + 13, detail, alf_games[id].disks);
 #endif
 }
+/* Cache both selection colours for small catalogs in blitter-visible Chip
+ * RAM. Larger catalogs paint rows directly to keep memory use bounded. */
 static void init_rows(void)
 {
     struct RastPort tile_port;
@@ -233,7 +236,12 @@ static void draw_dialog(unsigned char game)
     box(34, 88, 252, 104, MINT);
     box(36, 90, 248, 100, PANEL);
 #ifdef ALF_GOTEK_LAUNCHER
-    if (launch_error) {
+    if (launch_needs_restore) {
+        label(48, 110, GOLD, "RESTORE A.L.F.");
+        label(48, 137, WHITE, "CHOOSE LOAD STARTUP ON GOTEK");
+        label(48, 156, MUTED, "OR MOUNT THE ALF DISK");
+        label(48, 179, HIGHLIGHT, "ENTER / ESC TO RETURN");
+    } else if (launch_error) {
         label(48, 110, GOLD, "COULD NOT LAUNCH");
         label(48, 137, WHITE, launch_error);
         label(48, 179, HIGHLIGHT, "ENTER / ESC TO RETURN");
@@ -266,10 +274,13 @@ static void launch_from_menu(unsigned char game)
     target = &alf_game_targets[game];
 #endif
     launch_error = 0;
+    launch_needs_restore = 0;
     draw_dialog(game);
     WaitBlit();
     probe = alf_probe_df0(launcher_disk, &status, &remount, &swap, target);
-    if (swap != SWAP_NOT_SENT && remount == REMOUNT_OK) {
+    /* ACK means the command was queued. Only the independent media check
+     * makes it safe to reboot into the selected game. */
+    if (probe == PROBE_OK && swap == SWAP_ACK && remount == REMOUNT_OK) {
         box(48, 154, 224, 18, PANEL);
         label(48, 162, MINT, "DISK READY. RESTARTING AMIGA.");
         WaitBlit();
@@ -278,11 +289,12 @@ static void launch_from_menu(unsigned char game)
 #ifdef ALF_UI_SMOKE
     launch_result = (ULONG)swap << 16 | (ULONG)remount << 8 | (ULONG)probe;
 #endif
+    launch_needs_restore = probe == PROBE_RESTORE_LAUNCHER;
     if (probe == PROBE_TIMEOUT || probe == PROBE_NO_STATUS)
         launch_error = "FLASHFLOPPY DID NOT REPLY";
     else if (probe != PROBE_OK)
         launch_error = "COULD NOT PROBE DF0";
-    else if (swap == SWAP_NOT_SENT || swap == SWAP_REJECTED)
+    else if (swap != SWAP_ACK)
         launch_error = "COULD NOT SELECT DISK";
     else if (remount == REMOUNT_WRONG_DISK)
         launch_error = "MOUNTED DISK DOES NOT MATCH";
@@ -395,6 +407,9 @@ static int list_changed(void)
     }
     return 0;
 }
+/* Compare with the last displayed model. A selection move repaints only
+ * the old/new rows; scrolling or closing a dialog restores the list.
+ * Snapshot after drawing so the next input can calculate its own changes. */
 static void redraw(void)
 {
     unsigned char game = alf_ui_game(&ui);
@@ -566,6 +581,7 @@ static void load_usb_catalog(struct IOStdReq *boot_io)
     case ALF_CATALOG_NOT_READ: catalog_error = "FLASHFLOPPY DID NOT REPLY"; return;
     case ALF_CATALOG_MISSING: catalog_error = ALF_CATALOG_NAME " MISSING FROM USB ROOT"; return;
     case ALF_CATALOG_SIZE: catalog_error = ALF_CATALOG_NAME " IS EMPTY OR TOO LARGE"; return;
+    case ALF_CATALOG_SCAN_LIMIT: catalog_error = "USB ROOT SEARCH LIMIT REACHED"; return;
     case ALF_CATALOG_FAT: catalog_error = "FAT32 USB VOLUME COULD NOT BE READ"; return;
     default: catalog_error = "USB READ FAILED"; return;
     }
@@ -575,12 +591,20 @@ static void load_usb_catalog(struct IOStdReq *boot_io)
         return;
     }
     for (i = 0; i < count; i++) {
+        if (!catalog_games[i].sample_sector) {
+            catalog_error = "REBUILD " ALF_CATALOG_NAME " WITH NEW TOOL";
+            return;
+        }
+    }
+    for (i = 0; i < count; i++) {
         struct alf_catalog_game *entry = &catalog_games[i];
         alf_games[i].title = entry->title;
         alf_games[i].disks = entry->disks;
         alf_game_targets[i].name = entry->image;
         alf_game_targets[i].folder = entry->folder[0] ? entry->folder : 0;
         alf_game_targets[i].cylinder_crc = entry->crc;
+        alf_game_targets[i].sample_sector = entry->sample_sector;
+        alf_game_targets[i].sample_crc = entry->sample_crc;
     }
     alf_game_count = count;
 }

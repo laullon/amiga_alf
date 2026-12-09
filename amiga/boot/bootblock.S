@@ -23,10 +23,13 @@
 
 /* IORequest.io_Command values */
 #define CMD_READ   2
+#define TD_MOTOR   9
+#define LOAD_ATTEMPTS 3
 
 /* struct IORequest offsets */
 #define io_Command 0x1c
 #define io_Error   0x1f
+#define io_Actual  0x20
 #define io_Length  0x24
 #define io_Data    0x28
 #define io_Offset  0x2c
@@ -64,17 +67,39 @@ start:
         moveq   #-1,d0
         rts
 
-        /* Load data, retry on failure */
-.load:  move.l  4(sp),a1
-.retry: move.l  (sp),io_Data(a1)
+        /* Bound retries so Kickstart can recover from a persistent error.
+         * Stack: payload allocation at 0(sp), inherited trackdisk request
+         * at 4(sp). Exec preserves d2, our remaining-attempt counter.
+         * A short read is a failure even if io_Error is zero. */
+.load:  moveq   #LOAD_ATTEMPTS-1,d2
+.retry: move.l  4(sp),a1
+        move.l  (sp),io_Data(a1)
         move.l  load_len(pc),io_Length(a1)
         move.l  #512,io_Offset(a1)
         move.w  #CMD_READ,io_Command(a1)
         jsr     Exec_DoIO(a6)
         move.l  4(sp),a1
         tst.b   io_Error(a1)
-        jne     .retry
+        jne     .read_failed
+        move.l  load_len(pc),d0
+        cmp.l   io_Actual(a1),d0
+        jeq     .loaded
+.read_failed:
+        /* Exhaustion returns to the ROM boot caller, with the temporary
+         * payload allocation freed and the drive motor stopped. */
+        dbf     d2,.retry
+        clr.l   io_Data(a1)
+        clr.l   io_Length(a1)
+        move.w  #TD_MOTOR,io_Command(a1)
+        jsr     Exec_DoIO(a6)
+        move.l  (sp)+,a1
+        move.l  load_len(pc),d0
+        jsr     Exec_FreeMem(a6)
+        addq.l  #4,sp
+        moveq   #-1,d0
+        rts
 
+.loaded:
         move.l  (sp),a3         /* a3 = payload data */
 
 LoadSeg: /* LoadSeg(a3) */

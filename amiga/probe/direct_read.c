@@ -158,6 +158,8 @@ struct da_window {
     int cached;
 };
 
+/* SET_LBA maps eight USB sectors into DA sectors 1..8; sector 0 remains
+ * the command/status channel. Cached captures are valid only for this base. */
 static int read_usb_sector(void *context, uint32_t lba, uint8_t *sector)
 {
     struct da_window *window = context;
@@ -190,6 +192,9 @@ static int read_usb_sector(void *context, uint32_t lba, uint8_t *sector)
 }
 #endif
 
+/* Own the controller via disk.resource before calling. Trackdisk is idle
+ * while CIAB steps to virtual cylinder 255 and Paula captures raw MFM.
+ * Always seek back and release motor/DMA before returning to OS disk I/O. */
 static enum probe_result read_status(uint16_t *words, struct alf_da_status *status,
                                      enum swap_result *swap, const struct alf_launch_target *target,
                                      struct catalog_request *catalog)
@@ -313,17 +318,37 @@ static int stop_motor(struct IOStdReq *io)
     return !DoIO((struct IORequest *)io);
 }
 
+static int same_boot_block(const uint8_t *actual, const uint8_t *expected)
+{
+    unsigned int i;
+    for (i = 0; i < BOOT_BLOCK_BYTES; i++) {
+        if (actual[i] != expected[i])
+            return 0;
+    }
+    return 1;
+}
+
+#ifdef ALF_GOTEK_LAUNCHER
+/* tools/build_ui.py reserves this marker at the end of boot sector zero.
+ * Inspect the normal boot read, avoiding an extra seek during every launch. */
+static int launcher_identity_matches(const uint8_t *boot_block)
+{
+    static const uint8_t identity[] = "A.L.F. LAUNCHER IMAGE V1";
+    unsigned int i;
+    for (i = 0; i < sizeof(identity) - 1; i++) {
+        if (boot_block[512u - (sizeof(identity) - 1u) + i] != identity[i])
+            return 0;
+    }
+    return 1;
+}
+#endif
+
 static enum remount_result verify_boot_block(struct IOStdReq *io, uint8_t *actual,
                                                const uint8_t *expected)
 {
-    unsigned int i;
     if (!read_disk(io, actual, 0, BOOT_BLOCK_BYTES))
         return REMOUNT_READ_ERROR;
-    for (i = 0; i < BOOT_BLOCK_BYTES; i++) {
-        if (actual[i] != expected[i])
-            return REMOUNT_WRONG_DISK;
-    }
-    return REMOUNT_OK;
+    return same_boot_block(actual, expected) ? REMOUNT_OK : REMOUNT_WRONG_DISK;
 }
 
 #ifdef ALF_GOTEK_SWAP
@@ -341,12 +366,23 @@ static enum remount_result read_target_sector(struct IOStdReq *io, uint8_t *buff
 }
 
 #ifdef ALF_GOTEK_GAMES
-static enum remount_result read_game_cylinder(struct IOStdReq *io, uint8_t *buffer,
+/* Some game disks share cylinder zero. The catalog supplies an additional
+ * sector chosen to distinguish disk one from the other declared disks. */
+static enum remount_result verify_game_disk(struct IOStdReq *io, uint8_t *buffer,
                                               const struct alf_launch_target *target)
 {
     if (!read_disk(io, buffer, 0, ALF_ADF_CYLINDER_BYTES))
         return REMOUNT_READ_ERROR;
-    return alf_adf_cylinder_crc(buffer) == target->cylinder_crc ? REMOUNT_OK : REMOUNT_WRONG_DISK;
+    if (alf_adf_crc(buffer, ALF_ADF_CYLINDER_BYTES) != target->cylinder_crc)
+        return REMOUNT_WRONG_DISK;
+    if (target->sample_sector) {
+        ULONG offset = (ULONG)target->sample_sector * ALF_ADF_SECTOR_BYTES;
+        if (!read_disk(io, buffer, offset, ALF_ADF_SECTOR_BYTES))
+            return REMOUNT_READ_ERROR;
+        if (alf_adf_crc(buffer, ALF_ADF_SECTOR_BYTES) != target->sample_crc)
+            return REMOUNT_WRONG_DISK;
+    }
+    return REMOUNT_OK;
 }
 #endif
 
@@ -361,7 +397,7 @@ static enum remount_result verify_target(struct IOStdReq *io, uint8_t *buffer,
         frames(settle_frames);
 #ifdef ALF_GOTEK_GAMES
         if (target)
-            read = read_game_cylinder(io, buffer, target);
+            read = verify_game_disk(io, buffer, target);
         else
 #endif
             read = read_target_sector(io, buffer);
@@ -389,6 +425,10 @@ int alf_boot_target_mounted(struct IOStdReq *boot_io)
 #endif
 #endif
 
+/* Hand off between OS trackdisk and raw controller ownership. A queued name
+ * selection takes effect on DA exit, so verify readable media afterwards.
+ * Failed switches can leave us inside a game folder: require A.L.F. to be
+ * remounted before allowing another relative name-selection command. */
 static enum probe_result probe_with_port(struct IOStdReq *boot_io, struct MsgPort *port,
                                           struct alf_da_status *status, enum remount_result *remount,
                                          enum swap_result *swap, const struct alf_launch_target *target,
@@ -396,6 +436,9 @@ static enum probe_result probe_with_port(struct IOStdReq *boot_io, struct MsgPor
 {
     static struct IOStdReq df0;
     static struct DiscResourceUnit owner;
+#ifdef ALF_GOTEK_LAUNCHER
+    static int launcher_boot_known;
+#endif
     uint16_t *words;
     uint8_t *boot_block;
     int booted_df0;
@@ -421,9 +464,21 @@ static enum probe_result probe_with_port(struct IOStdReq *boot_io, struct MsgPor
     boot_block = (uint8_t *)(words + CAPTURE_WORDS);
     if (!read_disk(boot_io, boot_block, 0, BOOT_BLOCK_BYTES)) {
         stop_motor(boot_io);
+#ifdef ALF_GOTEK_LAUNCHER
+        result = launcher_boot_known ? PROBE_RESTORE_LAUNCHER : PROBE_BOOT_READ;
+#else
         result = PROBE_BOOT_READ;
+#endif
         goto release_buffer;
     }
+#ifdef ALF_GOTEK_LAUNCHER
+    if (!launcher_identity_matches(boot_block)) {
+        stop_motor(boot_io);
+        result = launcher_boot_known ? PROBE_RESTORE_LAUNCHER : PROBE_BOOT_READ;
+        goto release_buffer;
+    }
+    launcher_boot_known = 1;
+#endif
     if (!stop_motor(boot_io)) {
         result = PROBE_MOTOR;
         goto release_buffer;
@@ -444,13 +499,24 @@ static enum probe_result probe_with_port(struct IOStdReq *boot_io, struct MsgPor
     GiveUnit();
     if (result == PROBE_OK || result == PROBE_TIMEOUT || result == PROBE_NO_STATUS) {
 #ifdef ALF_GOTEK_SWAP
-        if (*swap != SWAP_NOT_SENT)
+        if (*swap != SWAP_NOT_SENT) {
             *remount = verify_target(boot_io, (uint8_t *)words, target);
-        else
+#ifdef ALF_GOTEK_LAUNCHER
+            if (*swap != SWAP_ACK || *remount != REMOUNT_OK) {
+                if (!read_disk(boot_io, (uint8_t *)words, 0, BOOT_BLOCK_BYTES)
+                    || !launcher_identity_matches((uint8_t *)words))
+                    result = PROBE_RESTORE_LAUNCHER;
+            }
+#endif
+        } else
 #endif
             *remount = verify_boot_block(boot_io, (uint8_t *)words, boot_block);
         stop_motor(boot_io);
     }
+#ifdef ALF_GOTEK_LAUNCHER
+    if (result == PROBE_RETURN_TRACK && *swap != SWAP_NOT_SENT)
+        result = PROBE_RESTORE_LAUNCHER;
+#endif
 release_buffer:
     boot_io->io_Data = 0;
     FreeMem(words, BUFFER_BYTES);
