@@ -43,3 +43,7 @@ Package the STM32F105 application with the tagged FlashFloppy updater tool. Use 
 ```
 
 The `FF_Gotek-*.upd` format supports the older STM32F105 bootloaders. The verified local package is `build/boot-return/firmware/FF_Gotek-3.44-alf1.upd`. Use the usual FlashFloppy USB update procedure with this as the only update file in the USB root. On the Gotek, confirm the firmware identifies itself as `3.44-alf1`, then follow the [warm-return test](../docs/boot-and-return.md#warm-return-shortcut-prototype). The author reported that the earlier installed prototype worked. The latest launcher review changes still need a full hardware retest; this is not broad firmware qualification. [FlashFloppy firmware update guide](https://github.com/keirf/flashfloppy/wiki/Firmware-Update)
+
+## Patch license
+
+The original A.L.F. Load Startup patch contributions are dual-licensed: GPLv3 or, at your option, the [Unlicense](COPYING). The permissive option permits integration with FlashFloppy's existing component-specific terms, including its STM32 USB code. Preserve upstream COPYING in any binary package. This does not relicense upstream code.

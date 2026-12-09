@@ -2,7 +2,7 @@
 
 Browse a USB game collection on your Amiga, select a game, and reboot directly into it. A.L.F. boots from its own ADF without Workbench or a hard drive. It uses FlashFloppy Direct Access to read a catalog and select game disks on a Gotek.
 
-**Status: experimental preview for early testers.** Real game launches and per-game disk folders have worked on the author's test setup. The latest review fixes still need a complete hardware retest. This repository does not yet provide a packaged public release or a general compatibility guarantee.
+**Status: experimental preview for early testers.** Real game launches and per-game disk folders have worked on the author's test setup. The latest review fixes still need a complete hardware retest. A ready-to-copy starter ZIP can be prepared for early testing; this is not a qualified public release or a general compatibility guarantee. See the [starter pack instructions](docs/starter-pack.md).
 
 ## Use at your own risk
 
@@ -55,6 +55,6 @@ The suite covers portable codecs, FAT/catalog handling, UI state and image packa
 
 ## Licensing and included content
 
-A.L.F.'s original code and documentation are licensed under **GNU GPLv3 only** (`GPL-3.0-only`). You may use, modify and redistribute them, including commercially. When distributing covered binaries or modified versions, provide the corresponding source under GPLv3 and preserve the notices. See [LICENSE](LICENSE) and [licensing and provenance](docs/licensing.md). Upstream components retain their separate terms, including the Unlicense bootloader and FlashFloppy's component-specific exceptions.
+A.L.F.'s original code and documentation are licensed under **GNU GPLv3 only** (`GPL-3.0-only`). You may use, modify and redistribute them, including commercially. When distributing covered binaries or modified versions, provide the corresponding source under GPLv3 and preserve the notices. See [LICENSE](LICENSE) and [licensing and provenance](docs/licensing.md). The Load Startup firmware patch also offers the Unlicense for compatibility with upstream firmware. Upstream components retain their separate terms, including the Unlicense bootloader and FlashFloppy's component-specific exceptions.
 
 No Kickstart ROMs, games, artwork, compiler archives or firmware binaries are committed here. Use game images you are entitled to use. Keep ROMs and private game collections local. A.L.F. is an independent project and is not an official FlashFloppy release.
