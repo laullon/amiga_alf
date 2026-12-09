@@ -124,7 +124,7 @@ Build a runtime launcher that reads a different root filename with `python3 tool
 
 On the physical test the user saw the Gotek count to cylinder 255, read the catalog in Direct Access, then count back to zero. This is the expected transition into and out of the stock DD MFM Direct Access track. The original implementation waits a full video frame per STEP pulse. At 50 Hz, 255 steps take about 5.1 seconds in each direction. The test seeks back to track zero so the Amiga's trackdisk device resumes from the physical position it was using. [HxC Direct Access track reference](https://www.hxc2001.com/download/floppy_drive_emulator/SDCard_HxC_Floppy_Emulator_Direct_Access_mode.pdf)
 
-`ALFFAST.ADF` is a comparison build for the same `ALFSPEED.TXT` catalog. During catalog startup it counts at least 64 completed scanlines between steps, roughly 4.1 ms. This keeps a margin over the reference selector's 3 ms cadence and targets roughly one second each way. Launching a game uses the established remount timing. [Amiga floppy timing reference](https://www.ikod.se/wp-content/uploads/2020/08/Amiga_Hardware_Reference_Manual_3rd_Edition.pdf#page=257) · [Reference selector seek code](https://github.com/keirf/flashfloppy-hxc-file-selector/blob/f7d540627eba90dba1e02778dbfdc372c70fe614/amiga/amiga.c)
+`ALFFAST.ADF` is a comparison build for the same `ALFSPEED.TXT` catalog. It counts at least 64 completed scanlines between steps, roughly 4.1 ms. This keeps a margin over the reference selector's 3 ms cadence and targets roughly one second each way. The original fast build used this cadence for catalog reads. The current build also uses it for game selection and keeps the existing wait for the selected image to mount. [Amiga floppy timing reference](https://www.ikod.se/wp-content/uploads/2020/08/Amiga_Hardware_Reference_Manual_3rd_Edition.pdf#page=257) · [Reference selector seek code](https://github.com/keirf/flashfloppy-hxc-file-selector/blob/f7d540627eba90dba1e02778dbfdc372c70fe614/amiga/amiga.c)
 
 Build with `python3 tools/build_ui.py --usb-catalog --catalog-name ALFSPEED.TXT --fast-seek`. Place `ALFFAST.ADF` next to `ALFRUN.ADF` in the `ALFSPEED` folder. Compare the time from **READING ALFSPEED.TXT FROM USB** to **GAMES 50** and verify that the Gotek reaches cylinder 255, returns to zero, and shows the full list.
 
@@ -144,3 +144,11 @@ The physical Gotek comparison produced the following readings for the same 50-ga
 | ALFFAST | 1.12 s | 6.22 s | 1.12 s | 9.78 s |
 
 The two seeks saved 7.96 seconds together. The Direct Access readings were within 0.04 seconds in this comparison.
+
+### Verify faster game launch
+
+The current fast build applies the scanline-paced STEP interval in both directions when selecting a game. It still waits for the selected folder to mount, rereads cylinder zero, compares its CRC with the catalog entry, and reboots once the boot disk is verified.
+
+With `--catalog-speed`, the FS-UAE test now times an actual Play action after navigating the catalog. On a plain emulated ADF, it checks that the launcher requires a Direct Access response before attempting a switch, rereads the same boot block and restores the list when the error is dismissed. The game-launch probe took 10.61 seconds on the frame-paced Kickstart 1.3 build and 5.32 seconds on the fast build. The fast Kickstart 2.04 run took 5.05 seconds. These timings include the emulator timeout and omit a successful Gotek mount and reboot.
+
+For the physical test, use the new build at the existing startup path `ALFSPEED/ALF.ADF`. Launch Hybris and observe the two seeks during **STARTING GAME**. The previously measured fast catalog seek was about 1.12 seconds each way on the same Gotek. Confirm the game still boots, then repeat with Another World and verify disk 2 is available through the normal selector.

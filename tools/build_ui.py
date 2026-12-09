@@ -295,7 +295,7 @@ if __name__ == '__main__':
     targets.add_argument('--usb-catalog', action='store_true', help='build the launcher that reads ALFCAT.TXT from USB')
     parser.add_argument('--catalog-name', default='ALFCAT.TXT', help='root text filename for the USB launcher')
     parser.add_argument('--catalog-fixture', type=Path, help='external text fixture for the emulator speed test')
-    parser.add_argument('--fast-seek', action='store_true', help='use a short Gotek step interval during USB catalog startup')
+    parser.add_argument('--fast-seek', action='store_true', help='use a short Gotek step interval for catalog reads and game launches')
     args = parser.parse_args()
     try:
         build(args.toolchain.resolve(), args.smoke, args.gotek_test, args.gotek_swap, args.gotek_boot,

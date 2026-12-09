@@ -203,3 +203,11 @@ The local ARM GCC 15.2 build stopped on an existing warning in the upstream USB 
 On `AMIGA_GOTEK`, found the active config at the root and confirmed that all 50 catalog entries had their first ADF in `ALFSPEED`. Backed up the original `FF.CFG` and `IMAGE_A.CFG` locally. Set `nav-mode = native`, `image-on-startup = static` and `ejected-on-startup = no` in the existing `FF.CFG`, preserving its other lines and CRLF endings.
 
 Installed root `INIT_A.CFG` pointing to `ALFSPEED/ALF.ADF` and copied the previously verified render-fix ADF under that name. Verified all three deployed files byte for byte, confirmed `IMAGE_A.CFG` still held the previous game selection before the first boot, and ejected the stick. The power-on test now starts with a real prior game selection, `ALFSPEED/HYBRIS/HYBRIS.ADF`. The Gotek is still on its stock firmware. Physical cold-start and warm-return results are pending.
+
+## 2026-12-09 — Use fast seeks when starting a game
+
+The user reported that the startup setup worked and that **STARTING GAME** still showed the long seeks. Confirmed the fast build used the scanline-paced STEP interval for catalog reads and a video frame per STEP for game launches. Both paths now use the same interval in the fast build. The selected-image mount wait, cylinder-zero CRC check and reboot sequence retain their existing timing.
+
+Added a Play action to the catalog timing run. The emulated launch probe fell from 10.61 to 5.32 seconds on Kickstart 1.3 and took 5.05 seconds on Kickstart 2.04 with the fast build. All three emulator runs verified the original boot block after the expected no-reply condition and restored the list after dismissing the error. All 22 host tests passed. A successful fast game mount still needs the real Gotek.
+
+Staged the updated boot image at `build/fast-launch/ALFSPEED/ALF.ADF` (SHA-256 `f006783232adc912192e8cf879c92a972df1509565134d036d7329a5baa161ec`). The stock startup settings already point to that USB path. The stick was absent, so the file copy and hardware check are pending.

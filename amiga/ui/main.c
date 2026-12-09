@@ -666,6 +666,14 @@ void ui_main(void)
         start = scanlines();
         rawkey(0x4d); redraw();
         capture_frame(start);
+        WaitTOF();
+        start = scanlines();
+        rawkey(0x44); redraw();
+        capture_frame(start);
+        alf_smoke_break(rp->BitMap, launch_result);
+        start = scanlines();
+        rawkey(0x45); redraw();
+        capture_frame(start);
 #else
 #ifdef ALF_GOTEK_GAMES
         rawkey(0x4d); redraw();

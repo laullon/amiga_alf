@@ -113,7 +113,7 @@ def run(kickstart, out=None, probe='', boot_target=False, fast_seek=False):
     if probe in ('gotek-launcher', 'gotek-games', 'usb-catalog'):
         stages = ['menu', 'result', 'dismiss']
     if probe == 'catalog-speed':
-        stages = ['probe', 'menu', 'selected', 'scroll', 'middle', 'last']
+        stages = ['probe', 'menu', 'selected', 'scroll', 'middle', 'last', 'launch', 'result', 'dismiss']
     if boot_target:
         stages = ['before-reboot', 'after-reboot']
     scanlines = {}
@@ -152,25 +152,28 @@ def run(kickstart, out=None, probe='', boot_target=False, fast_seek=False):
             (out / 'result.json').write_text(json.dumps({'reboot_passed': True}) + '\n')
             print('Booted the same target ADF twice with an actual guest reboot', flush=True)
             return
-        if probe and probe != 'catalog-speed':
+        if probe:
             # FS-UAE has an ordinary floppy image. Both raw-read timeout and
             # a completed read without a DA status are expected negative cases.
-            result = scanlines['result'] & 255
-            remount = (scanlines['result'] >> 8) & 255
-            if scanlines['result'] >> 16:
+            outcome = scanlines.pop('result')
+            result = outcome & 255
+            remount = (outcome >> 8) & 255
+            if outcome >> 16:
                 raise RuntimeError('diagnostic tried to switch images without a DA reply')
             if result not in (6, 7):
                 raise RuntimeError(f'unexpected diagnostic result {result}')
             if remount != 1:
                 raise RuntimeError(f'fresh boot-block reread failed ({remount})')
-            if probe in ('gotek-launcher', 'gotek-games', 'usb-catalog'):
+            if 'dismiss' in stages:
+                before = 'last' if probe == 'catalog-speed' else 'menu'
                 for plane in range(3):
-                    if (out / f'menu-p{plane}.bin').read_bytes() != (out / f'dismiss-p{plane}.bin').read_bytes():
+                    if (out / f'{before}-p{plane}.bin').read_bytes() != (out / f'dismiss-p{plane}.bin').read_bytes():
                         raise RuntimeError('dismissing the launch error did not restore the graphics')
                 print('Launcher stayed in the UI and restored the menu after dismissal', flush=True)
             (out / 'result.json').write_text(json.dumps({'probe_result': result, 'remount_passed': True}) + '\n')
             print(f'Gotek diagnostic reported no reply ({result}) and reread the same boot block', flush=True)
-            return
+            if probe != 'catalog-speed':
+                return
         if probe == 'catalog-speed':
             if (out / 'alf-menu.png').read_bytes() == (out / 'alf-last.png').read_bytes():
                 raise RuntimeError('catalog did not scroll to the final entry')
@@ -180,6 +183,7 @@ def run(kickstart, out=None, probe='', boot_target=False, fast_seek=False):
         (out / 'timing.json').write_text(json.dumps({'scanlines': scanlines, 'pal_ms': measurements}, indent=2) + '\n')
         if probe == 'catalog-speed':
             print(f"Emulated catalog probe on an ordinary ADF: {measurements['probe'] / 1000:.2f} s", flush=True)
+            print(f"Emulated launch probe on an ordinary ADF: {measurements['launch'] / 1000:.2f} s", flush=True)
         print(f"Emulated PAL selection redraw: {measurements['selected']:.2f} ms", flush=True)
     finally:
         if process.poll() is None:
@@ -204,7 +208,7 @@ if __name__ == '__main__':
     targets.add_argument('--gotek-launcher', dest='probe', action='store_const', const='gotek-launcher', help='exercise launch and error dismissal from the graphical menu')
     targets.add_argument('--gotek-games', dest='probe', action='store_const', const='gotek-games', help='exercise the selected game launch and failure handling')
     targets.add_argument('--usb-catalog', dest='probe', action='store_const', const='usb-catalog', help='exercise runtime catalog parsing and launch in FS-UAE')
-    targets.add_argument('--catalog-speed', dest='probe', action='store_const', const='catalog-speed', help='time selection, scrolling, and the final row with the catalog fixture')
+    targets.add_argument('--catalog-speed', dest='probe', action='store_const', const='catalog-speed', help='time catalog loading, navigation, and the launch probe')
     targets.add_argument('--boot-target', action='store_true', help='verify a software reset boots the target ADF again')
     parser.add_argument('--fast-seek', action='store_true', help='use the fast-seek edition of the timing ADF')
     args = parser.parse_args()
