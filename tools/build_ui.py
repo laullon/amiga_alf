@@ -179,7 +179,7 @@ def prepare_game_catalog(path, output):
 
 def build(toolchain, smoke=False, gotek_test=False, gotek_swap=False, gotek_boot=False,
           gotek_launcher=False, game_catalog=None, usb_catalog=False,
-          catalog_name='ALFCAT.TXT', catalog_fixture=None):
+          catalog_name='ALFCAT.TXT', catalog_fixture=None, fast_seek=False):
     out = ROOT / 'build'
     out.mkdir(exist_ok=True)
     gotek_launcher = gotek_launcher or game_catalog is not None or usb_catalog
@@ -218,12 +218,17 @@ def build(toolchain, smoke=False, gotek_test=False, gotek_swap=False, gotek_boot
         count = prepare_game_catalog(game_catalog, out / 'alf_game_catalog.inc')
         common.extend(['-DALF_GOTEK_GAMES', f'-DALF_GAME_COUNT={count}', '-iquote', str(out)])
         sources.append('amiga/src/alf_adf.c')
+    if fast_seek and not usb_catalog:
+        raise ValueError('--fast-seek requires --usb-catalog')
     if not usb_catalog and catalog_name != 'ALFCAT.TXT':
         raise ValueError('--catalog-name requires --usb-catalog')
     if catalog_fixture and not (smoke and usb_catalog):
         raise ValueError('--catalog-fixture requires --usb-catalog and --smoke')
     if usb_catalog:
         name, target = 'usb-catalog', 'ALFRUN'
+        if fast_seek:
+            name, target = 'usb-fast-seek', 'ALFFAST'
+            common.append('-DALF_FAST_SEEK')
         if not re.fullmatch(r'[A-Z0-9_]{1,8}\.TXT', catalog_name):
             raise ValueError('catalog name must be an uppercase 8.3 TXT name')
         fat_name = catalog_name.split('.')[0].ljust(8) + 'TXT'
@@ -290,9 +295,10 @@ if __name__ == '__main__':
     targets.add_argument('--usb-catalog', action='store_true', help='build the launcher that reads ALFCAT.TXT from USB')
     parser.add_argument('--catalog-name', default='ALFCAT.TXT', help='root text filename for the USB launcher')
     parser.add_argument('--catalog-fixture', type=Path, help='external text fixture for the emulator speed test')
+    parser.add_argument('--fast-seek', action='store_true', help='use a short Gotek step interval during USB catalog startup')
     args = parser.parse_args()
     try:
         build(args.toolchain.resolve(), args.smoke, args.gotek_test, args.gotek_swap, args.gotek_boot,
-              args.gotek_launcher, args.game_catalog, args.usb_catalog, args.catalog_name, args.catalog_fixture)
+              args.gotek_launcher, args.game_catalog, args.usb_catalog, args.catalog_name, args.catalog_fixture, args.fast_seek)
     except (OSError, ValueError, subprocess.CalledProcessError) as error:
         parser.exit(1, f'build-ui: {error}\n')

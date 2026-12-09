@@ -19,6 +19,9 @@ static struct alf_launch_target alf_game_targets[ALF_GAME_COUNT];
 static struct alf_catalog_game catalog_games[ALF_GAME_COUNT];
 static char catalog_text[ALF_CATALOG_BYTES];
 static const char *catalog_error;
+#ifdef ALF_CATALOG_SPEED_TEST
+static ULONG catalog_probe_scanlines;
+#endif
 #elif defined(ALF_GOTEK_GAMES)
 extern const struct alf_launch_target alf_game_targets[ALF_GAME_COUNT];
 #endif
@@ -484,13 +487,23 @@ static void load_usb_catalog(struct IOStdReq *boot_io)
     const char *text = catalog_text;
     enum alf_catalog_read_result result;
     int count, i;
+#ifdef ALF_CATALOG_SPEED_TEST
+    ULONG probe_start;
+#endif
 
     box(0, 0, 320, 256, INK);
     logo();
     label(106, 22, WHITE, "AMIGA GAME LIBRARY");
     label(8, 77, MINT, "READING " ALF_CATALOG_NAME " FROM USB");
     WaitBlit();
+#ifdef ALF_CATALOG_SPEED_TEST
+    probe_start = scanlines();
+#endif
     result = alf_df0_read_catalog(boot_io, catalog_text, sizeof(catalog_text), &length);
+#ifdef ALF_CATALOG_SPEED_TEST
+    catalog_probe_scanlines = scanlines() - probe_start;
+    alf_smoke_break(rp->BitMap, catalog_probe_scanlines);
+#endif
 #ifdef ALF_UI_SMOKE
     if (result == ALF_CATALOG_NOT_READ) {
 #ifdef ALF_CATALOG_SPEED_TEST

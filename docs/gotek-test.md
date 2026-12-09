@@ -119,3 +119,13 @@ On the Amiga, time the interval from **READING ALFSPEED.TXT FROM USB** to the li
 The renderer draws the visible rows directly when the catalog grows beyond eight entries. This bounds chip-memory use. The normal speed-test ADF reads its catalog from USB and the emulator measures render time independently of Direct Access.
 
 Build a runtime launcher that reads a different root filename with `python3 tools/build_ui.py --usb-catalog --catalog-name ALFSPEED.TXT`. Generate or replace the text with `tools/write_catalog.py`. For emulator measurements, add `--smoke --catalog-fixture path/to/ALFSPEED.TXT` to the build and run `python3 tools/smoke_ui.py --catalog-speed`.
+
+### Faster startup seeks
+
+On the physical test the user saw the Gotek count to cylinder 255, read the catalog in Direct Access, then count back to zero. This is the expected transition into and out of the stock DD MFM Direct Access track. The original implementation waits a full video frame per STEP pulse. At 50 Hz, 255 steps take about 5.1 seconds in each direction. The test seeks back to track zero so the Amiga's trackdisk device resumes from the physical position it was using. [HxC Direct Access track reference](https://www.hxc2001.com/download/floppy_drive_emulator/SDCard_HxC_Floppy_Emulator_Direct_Access_mode.pdf)
+
+`ALFFAST.ADF` is a comparison build for the same `ALFSPEED.TXT` catalog. During catalog startup it counts at least 64 completed scanlines between steps, roughly 4.1 ms. This keeps a margin over the reference selector's 3 ms cadence and targets roughly one second each way. Launching a game uses the established remount timing. [Amiga floppy timing reference](https://www.ikod.se/wp-content/uploads/2020/08/Amiga_Hardware_Reference_Manual_3rd_Edition.pdf#page=257) · [Reference selector seek code](https://github.com/keirf/flashfloppy-hxc-file-selector/blob/f7d540627eba90dba1e02778dbfdc372c70fe614/amiga/amiga.c)
+
+Build with `python3 tools/build_ui.py --usb-catalog --catalog-name ALFSPEED.TXT --fast-seek`. Place `ALFFAST.ADF` next to `ALFRUN.ADF` in the `ALFSPEED` folder. Compare the time from **READING ALFSPEED.TXT FROM USB** to **GAMES 50** and verify that the Gotek reaches cylinder 255, returns to zero, and shows the full list.
+
+FS-UAE measured 10.04 seconds for the ordinary Kickstart 1.3 probe and 4.75 seconds for the faster one. Kickstart 2.04 completed the faster probe in 4.61 seconds. The emulator uses an ordinary ADF, so these timings include timeouts and exclude the real USB catalog read. The Kickstart 1.3 menu frames were identical between builds.

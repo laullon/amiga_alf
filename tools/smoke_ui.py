@@ -49,15 +49,19 @@ def verify_frame_changes(out):
     print('Verified selection, dialog restoration and favourite frame differences', flush=True)
 
 
-def run(kickstart, out=None, probe='', boot_target=False):
+def run(kickstart, out=None, probe='', boot_target=False, fast_seek=False):
+    if fast_seek and probe != 'catalog-speed':
+        raise ValueError('--fast-seek requires --catalog-speed')
     mode = ('boot-target-' if boot_target else probe + '-' if probe else '') + kickstart.stem
+    if fast_seek:
+        mode += '-fast'
     out = (out or ROOT / 'build' / f'screenshots-{mode}').resolve()
     if any(char.isspace() for char in str(out)):
         raise ValueError('the emulator debugger requires an output path without spaces')
     out.mkdir(parents=True, exist_ok=True)
     image_name = 'ALFBOOT-smoke.adf' if boot_target else f'ALF-{probe.upper() or "UI"}-smoke.adf'
     if probe in ('usb-catalog', 'catalog-speed'):
-        image_name = 'ALFRUN-smoke.adf'
+        image_name = 'ALFFAST-smoke.adf' if fast_seek else 'ALFRUN-smoke.adf'
     if probe == 'gotek-games':
         image_name = 'ALFGAMES-smoke.adf'
     image = ROOT / 'build' / image_name
@@ -65,6 +69,8 @@ def run(kickstart, out=None, probe='', boot_target=False):
         option = ' --gotek-boot' if boot_target else f' --{probe}' if probe else ''
         if probe == 'catalog-speed':
             option = ' --usb-catalog --catalog-fixture <catalog.txt>'
+            if fast_seek:
+                option += ' --fast-seek'
         if probe == 'gotek-games':
             option = ' --game-catalog <catalog.json>'
         raise ValueError(f'run python3 tools/build_ui.py --smoke{option} first')
@@ -107,7 +113,7 @@ def run(kickstart, out=None, probe='', boot_target=False):
     if probe in ('gotek-launcher', 'gotek-games', 'usb-catalog'):
         stages = ['menu', 'result', 'dismiss']
     if probe == 'catalog-speed':
-        stages = ['menu', 'selected', 'scroll', 'last']
+        stages = ['probe', 'menu', 'selected', 'scroll', 'last']
     if boot_target:
         stages = ['before-reboot', 'after-reboot']
     scanlines = {}
@@ -170,6 +176,8 @@ def run(kickstart, out=None, probe='', boot_target=False):
             verify_frame_changes(out)
         measurements = {stage: round(count * 0.064, 3) for stage, count in scanlines.items()}
         (out / 'timing.json').write_text(json.dumps({'scanlines': scanlines, 'pal_ms': measurements}, indent=2) + '\n')
+        if probe == 'catalog-speed':
+            print(f"Emulated catalog probe on an ordinary ADF: {measurements['probe'] / 1000:.2f} s", flush=True)
         print(f"Emulated PAL selection redraw: {measurements['selected']:.2f} ms", flush=True)
     finally:
         if process.poll() is None:
@@ -196,8 +204,9 @@ if __name__ == '__main__':
     targets.add_argument('--usb-catalog', dest='probe', action='store_const', const='usb-catalog', help='exercise runtime catalog parsing and launch in FS-UAE')
     targets.add_argument('--catalog-speed', dest='probe', action='store_const', const='catalog-speed', help='time selection, scrolling, and the final row with the catalog fixture')
     targets.add_argument('--boot-target', action='store_true', help='verify a software reset boots the target ADF again')
+    parser.add_argument('--fast-seek', action='store_true', help='use the fast-seek edition of the timing ADF')
     args = parser.parse_args()
     try:
-        run(args.kickstart, args.output, args.probe or '', args.boot_target)
+        run(args.kickstart, args.output, args.probe or '', args.boot_target, args.fast_seek)
     except (OSError, ValueError, RuntimeError, TimeoutError) as error:
         raise SystemExit(f'ui-smoke: {error}')

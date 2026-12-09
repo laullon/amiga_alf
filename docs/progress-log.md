@@ -163,3 +163,9 @@ Confirmed the user's USB layout is MBR/FAT32 with 512-byte blocks. All 22 host t
 The user reported that the external catalog looked OK and requested 50 games for a speed test. Increased the runtime limit to 64 entries and 4 KiB and added selectable root catalog names so the 50-game trial can coexist with the original. The hardware menu has no favourites bitmask above 32 entries. The 50-title catalog is 2,090 bytes. It contains validated ADFs copied into 50 game folders, including the two disks for Another World.
 
 All 22 host tests passed. Cycle-exact PAL FS-UAE reached the last title on both Kickstarts. Measured selection redraw at 28.6 ms / 25.4 ms and one-row viewport scroll at 69.9 ms / 64.1 ms on Kickstart 1.3 / 2.04. These figures exclude USB load time. Verified the copied games, `ALFSPEED.TXT`, and `ALFSPEED/ALFRUN.ADF`, then ejected the stick. The real-machine load and scroll timings are pending.
+
+## 2026-12-09 — Shorter seek interval for the catalog
+
+The user observed that the 50-game launcher spends time stepping to cylinder 255 and back, while Direct Access itself was quick enough. Confirmed the source waits one VBlank per pulse, about 5.1 seconds per PAL seek. Built a separate `ALFFAST.ADF` that counts scanlines for roughly 4.1 ms between catalog-startup steps. Retained the original ADF for comparison and kept the existing game launch timing.
+
+All 22 host tests passed. The cycle-exact PAL FS-UAE probe took 10.04 seconds with the baseline and 4.75 seconds with the fast build on Kickstart 1.3. The fast probe also ran on Kickstart 2.04 in 4.61 seconds. Captured menus from the two Kickstart 1.3 runs matched. Physical seek timing with `ALFFAST.ADF` remains to be checked.

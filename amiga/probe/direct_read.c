@@ -54,11 +54,29 @@ static int track_zero(void)
     return !(ciaa->ciapra & CIAF_DSKTRACK0);
 }
 
-static void step(void)
+static void step(int catalog_seek)
 {
     ciab->ciaprb &= ~CIAF_DSKSTEP;
     (void)ciab->ciaprb;  /* hold STEP low across CIA bus cycles */
     ciab->ciaprb |= CIAF_DSKSTEP;
+#ifdef ALF_FAST_SEEK
+    if (catalog_seek) {
+        /* Counting scanlines avoids borrowing a CIA timer. Discarding the
+         * partial first line leaves at least 64 complete PAL or NTSC lines. */
+        UWORD previous = custom->vhposr & 0xff00u;
+        unsigned int lines = 65;
+        while (lines) {
+            UWORD line = custom->vhposr & 0xff00u;
+            if (line != previous) {
+                previous = line;
+                lines--;
+            }
+        }
+        return;
+    }
+#else
+    (void)catalog_seek;
+#endif
     WaitTOF();
 }
 
@@ -202,7 +220,7 @@ static enum probe_result read_status(uint16_t *words, struct alf_da_status *stat
         ciab->ciaprb &= ~CIAF_DSKDIREC;
         WaitTOF();
         for (cylinder = 0; cylinder < DA_CYLINDER; cylinder++)
-            step();
+            step(catalog != 0);
         frames(2);
 
         result = PROBE_TIMEOUT;
@@ -233,7 +251,7 @@ static enum probe_result read_status(uint16_t *words, struct alf_da_status *stat
         ciab->ciaprb |= CIAF_DSKDIREC;
         frames(2);
         for (cylinder = 0; cylinder < DA_CYLINDER && !track_zero(); cylinder++)
-            step();
+            step(catalog != 0);
         if (!track_zero())
             result = PROBE_RETURN_TRACK;
         frames(2);
