@@ -515,6 +515,9 @@ static void capture_frame(ULONG start)
     elapsed = scanlines() - start;
     WaitTOF();
     WaitTOF();
+    /* Exec must deliver the VBlank signal to the launcher task. */
+    if (!vblank.mask || !(SetSignal(0, vblank.mask) & vblank.mask))
+        elapsed = ~0UL;
     alf_smoke_break(rp->BitMap, elapsed);
 }
 #endif
@@ -645,7 +648,18 @@ void ui_main(void)
         start = scanlines();
         rawkey(0x4d); redraw();
         capture_frame(start);
-        for (int step = ALF_VISIBLE_ROWS; step < alf_game_count - 2; step++) {
+        /* Scroll forward, then move the selection up within the viewport. */
+        const int middle = alf_game_count - 1 < 18 ? alf_game_count - 1 : 18;
+        for (int step = ALF_VISIBLE_ROWS; step < middle; step++) {
+            rawkey(0x4d); redraw();
+        }
+        WaitTOF();
+        start = scanlines();
+        for (int step = 0; step < 3; step++) {
+            rawkey(0x4c); redraw();
+        }
+        capture_frame(start);
+        for (int step = middle - 3; step < alf_game_count - 2; step++) {
             rawkey(0x4d); redraw();
         }
         WaitTOF();

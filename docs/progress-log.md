@@ -179,3 +179,13 @@ All 22 host tests passed. Checked slow and fast timer displays on Kickstart 1.3 
 On the real Gotek, the user reported 5.10 seconds to track 255, 6.26 seconds in Direct Access, and 5.10 seconds back to track zero. That is 10.20 seconds of seeking in a 16.46-second phase sum, consistent with the original frame-paced build. The displayed total and fast-build timings are pending.
 
 The fast-seek hardware run measured 1.12 seconds to track 255, 6.22 seconds in Direct Access, 1.12 seconds back to track zero, and 9.78 seconds total. The seeks fell from 10.20 to 2.24 seconds combined, saving 7.96 seconds. Direct Access differed by 0.04 seconds between the two runs.
+
+## 2026-12-09 — Fix the corrupted Gemini Wing row
+
+The Amiga photo showed a blank row and question marks where Gemini Wing belongs, plus text past the right edge of the list. The local copy of the deployed catalog contains the correct `Gemini Wing` and `GEMINI.ADF` fields. On the same viewport in Kickstart 1.3, the old launcher displayed Scramble Spirits in that row. A debugger memory capture found both parsed records intact, but the live menu index for row 14 had changed from 14 to 46. A write watchpoint traced the change to Exec's `Signal` writing the pending signal mask into launcher data.
+
+The VBlank handler left its interrupt data pointer in A1 when calling `Signal`. The Kickstart 1.3 NDK register definition (`ndk/lib/fd13/exec_lib.fd`, `Signal(task,signalSet)(a1,d0)`) specifies the task pointer in A1 and the signal mask in D0. The handler now puts the real task pointer in A1 after loading the mask. VBlank drives both the timer and joystick polling. The smoke test now checks that the launcher task actually receives the signal and captures the viewport from the photo. The new check failed on the old assembly, then passed with the fix.
+
+The 50-game smoke run showed `Gemini Wing` and `GEMINI.ADF` between Football Manager and Golden Axe on both local Kickstarts. Kickstart 1.3 also passed the standard selection, dialog and favourites smoke checks. All 22 host tests passed. The emulator used an embedded copy of the test catalog to exercise the renderer, so the real Gotek startup and the menu on the CRT still need a physical check.
+
+The fast-seek hardware build is staged locally as `ALFFIX.ADF` (SHA-256 `6ec5de6513af28e43139a35c0d5f2e4ea587a1ddec8ad1767ab224abee287851`). It expects the existing `ALFSPEED.TXT` in the USB root. Deploy it alongside the previous ADFs in `ALFSPEED`. Scroll down to Hybris and back up to Golden Axe to check Gemini Wing's row and the right edge of the list.

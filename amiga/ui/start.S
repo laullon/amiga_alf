@@ -16,10 +16,10 @@ _start:
         .globl _alf_vblank
 _alf_vblank:
         addq.l  #1,8(a1)
-        move.l  (a1),a0
         move.l  4(a1),d0
+        move.l  (a1),a1
         move.l  4.w,a6
-        jsr     -324(a6)                /* exec.library Signal */
+        jsr     -324(a6)                /* exec.library Signal(task in A1, mask in D0) */
         moveq   #0,d0                   /* continue the VERTB server chain */
         rts
 

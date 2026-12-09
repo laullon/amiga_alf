@@ -113,7 +113,7 @@ def run(kickstart, out=None, probe='', boot_target=False, fast_seek=False):
     if probe in ('gotek-launcher', 'gotek-games', 'usb-catalog'):
         stages = ['menu', 'result', 'dismiss']
     if probe == 'catalog-speed':
-        stages = ['probe', 'menu', 'selected', 'scroll', 'last']
+        stages = ['probe', 'menu', 'selected', 'scroll', 'middle', 'last']
     if boot_target:
         stages = ['before-reboot', 'after-reboot']
     scanlines = {}
@@ -125,6 +125,8 @@ def run(kickstart, out=None, probe='', boot_target=False, fast_seek=False):
             if not addresses or not elapsed:
                 raise RuntimeError('debugger did not report bitmap pointer and timing')
             scanlines[stage] = int(elapsed[-1], 16)
+            if scanlines[stage] == 0xffffffff:
+                raise RuntimeError(f'{stage}: VBlank signal did not reach the launcher task')
             bitmap = out / f'{stage}-bitmap.bin'
             send(f'S {bitmap} {addresses[-1]} 28')
             prompt()
