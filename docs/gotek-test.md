@@ -73,6 +73,14 @@ The three curated images are International Karate +, Lotus Turbo Challenge 2, an
 
 ## Two-disk Turrican II test
 
+The user later reported that this Turrican II trial failed. The failure stage is unknown. The mixed Another World test below uses a different, matched release pair.
+
 The dedicated `ALFMULTI` folder groups the launcher `ALFGAMES.ADF` with the two Turrican II images from the user's library. Start `ALFMULTI/ALFGAMES.ADF`, select **Turrican II**, and press Enter. A.L.F. verifies `TURR2_1.ADF` and restarts the Amiga into disk 1. When the game asks for disk 2, select `TURR2_2.ADF` on the Gotek while the game is still running. This stick is configured to insert the highlighted image after two seconds. Confirm that the game continues past its prompt. [FlashFloppy selector behavior](https://github.com/keirf/flashfloppy/wiki/Initial-Setup#eject-menu)
 
 A local catalog entry accepts an ordered `disks` array instead of `image`. A.L.F. lists the set as one game, shows its disk count and uses only the first disk as the verified boot target. Additional disks stay alongside the launcher for manual changes through the Gotek. Secondary disks are checked for ADF size and can be data disks with no valid boot block. The ordinary single-image catalog format is still supported. Automatic disk changes and automatic return to the menu remain separate work.
+
+## Mixed single-disk and multidisk test
+
+Boot `ALFMIX/ALFGAMES.ADF` to try International Karate +, Another World, Lotus Turbo Challenge 2, and R-Type from the same menu. For Another World, A.L.F. selects `AWORLD1.ADF` and restarts the Amiga. When the game asks for disk 2, select `AWORLD2.ADF` on the Gotek while the game is running. A completed swap lets the game load past the prompt. To try a single-disk title after that, reselect `ALFMIX/ALFGAMES.ADF` before restarting.
+
+The Another World copies in the user's `top` folder match the labeled disk 1 and disk 2 of the same release elsewhere on the stick. The three single-disk copies are the same inputs used for the previous real-game test. The mixed menu has one row for each title and shows the swap hint when Another World is selected. If Another World fails to start through the menu, booting `AWORLD1.ADF` directly provides a control for the game's own boot.

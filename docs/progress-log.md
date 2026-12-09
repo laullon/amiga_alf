@@ -135,3 +135,9 @@ Added the small local catalog input and cylinder-zero CRC-32 verification. Built
 The user reported that the real-game launcher worked and requested a multidisk test. Selected the two Turrican II images already paired in their `top` directory and copied them to `ALFMULTI` under short names in disk order. Built one launcher entry that verifies and starts disk 1. The test uses FlashFloppy's native controls for the in-game swap, matching the original interaction design.
 
 The catalog now accepts an explicit ordered set and only expects a boot block on the first disk. Added a 2-disk hint and the underscore glyph for the rendered filename. All 20 host tests passed. Both Kickstart smoke runs exercised the multidisk menu and recovered from the expected no-reply condition. Physical continuation after the disk-2 swap is the remaining check.
+
+## 2026-12-09 — Mixed catalog and alternate two-disk game
+
+The user reported that Turrican II failed without specifying the failure stage and requested a different multidisk game alongside single-disk titles. The two Another World files in `top` were matched byte for byte to the two disks of one labeled release in the USB library. Used the existing ordered-catalog builder for that pair and the three single-disk copies from `ALFTEST`. Kept both earlier folders available. The mixed catalog boots from `ALFMIX/ALFGAMES.ADF`.
+
+All 20 host tests passed. FS-UAE on Kickstart 1.3 and 2.04 displayed the mixed catalog and exercised the no-reply path after selecting Another World. The longer boot payload crosses cylinder zero, and both runs returned to the original menu after the DF0 probe. Verified all six deployed ADFs and ejected the stick. The real disk-2 swap remains to be tested.
