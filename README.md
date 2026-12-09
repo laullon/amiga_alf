@@ -55,6 +55,6 @@ The suite covers portable codecs, FAT/catalog handling, UI state and image packa
 
 ## Licensing and included content
 
-A.L.F.'s own license decision is still pending and must be resolved before a public binary release. The risk notice above does not grant a software license. Upstream components retain their own licenses and notices; see [licensing and provenance](docs/licensing.md).
+A.L.F.'s original code and documentation are licensed under **GNU GPLv3 only** (`GPL-3.0-only`). You may use, modify and redistribute them, including commercially. When distributing covered binaries or modified versions, provide the corresponding source under GPLv3 and preserve the notices. See [LICENSE](LICENSE) and [licensing and provenance](docs/licensing.md). Upstream components retain their separate terms, including the Unlicense bootloader and FlashFloppy's component-specific exceptions.
 
 No Kickstart ROMs, games, artwork, compiler archives or firmware binaries are committed here. Use game images you are entitled to use. Keep ROMs and private game collections local. A.L.F. is an independent project and is not an official FlashFloppy release.

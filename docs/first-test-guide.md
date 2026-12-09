@@ -191,4 +191,4 @@ Record your Amiga model, Kickstart version, memory, PAL/NTSC, Gotek MCU, firmwar
 - A complete power cycle from disk two returns to the menu.
 - A failed launch shows an error and does not reboot into the wrong disk.
 
-Include the exact displayed error and what was mounted when a check fails. Do not attach ROMs, game images or private library paths. The current review changes need this hardware retest before being described as a qualified first release.
+Include the exact displayed error and what was mounted when a check fails. Do not attach ROMs, game images or private library paths. The current review changes need this hardware retest before being described as a qualified first release. A.L.F. is licensed under [GPLv3 only](../LICENSE); see the [licensing notes](licensing.md) for source and third-party notice requirements when distributing builds.

@@ -244,3 +244,9 @@ Added a source walkthrough in `amiga/README.md` and comments at the hardware han
 Rewrote the root README around the experimental preview, a prominent use-at-your-own-risk notice, supported target, current behavior and release limitations. Added `docs/first-test-guide.md` covering a complete USB layout, local JSON manifest, ALF2 generation, runtime ADF build/copy, static startup configuration, optional STM32F105 Load Startup firmware, everyday use, troubleshooting, rollback and test reports. Expanded firmware build prerequisites and packer environment instructions. Verified the upstream USB application update procedure against the FlashFloppy firmware update wiki.
 
 The guide uses `ALF/ALF.ADF` and root `ALFCAT.TXT` consistently and explains the older ALFSPEED development layout. It distinguishes stock firmware from the optional custom menu, and simulated/smoke builds from runtime images. No release, firmware flash or USB changes were made. Public packaging, A.L.F.'s license decision and the latest review fixes' full hardware retest remain release gates.
+
+## 2026-12-09 — Adopt the project license
+
+Selected GPLv3 only (`GPL-3.0-only`) for A.L.F.'s original code, tools, firmware patch contributions and documentation, at the user's request to choose a license. Added the complete official GNU license text as `LICENSE`, updated the README and recorded copyright, distribution expectations and third-party boundaries in `docs/licensing.md`. The existing bootloader and its modifications retain their public-domain/Unlicense notice. FlashFloppy, compiler runtime and other upstream components retain their own applicable terms.
+
+The choice permits commercial use while requiring distributed covered derivatives and binaries to retain the GPL source obligations. This resolves the pending A.L.F. license decision; release packaging still needs corresponding source, dependency notices and hardware qualification. No executable behavior changed.
