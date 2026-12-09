@@ -197,3 +197,9 @@ Confirmed in the FlashFloppy 3.44 source that native static startup reads a root
 Verified that v3.44 has a native Eject Menu but no startup-image shortcut. Added an experimental **Load Startup** action in a source patch against commit `830edcda740a1582d3dc76e0ee774b71ad400053`. The action is explicit so normal game activity never triggers it. It uses the stock startup sequence after the game's image has been ejected. It can be followed by Ctrl–Amiga–Amiga to return to the launcher without browsing the game library. Automatic keyboard-only return remains open.
 
 The local ARM GCC 15.2 build stopped on an existing warning in the upstream USB host code. ARM GCC 10.3.1 built the STM32F105 Shugart application without suppressing warnings. A host check of the actual eject-menu construction passed all 24 native/HxC, startup-mode, eject and clipboard combinations. The raw firmware image is 86,392 bytes and stays in the ignored build directory. It has not been installed or copied to the USB. Hardware validation will start with the stock power-on path.
+
+## 2026-12-09 — Stock startup setup installed on the test USB
+
+On `AMIGA_GOTEK`, found the active config at the root and confirmed that all 50 catalog entries had their first ADF in `ALFSPEED`. Backed up the original `FF.CFG` and `IMAGE_A.CFG` locally. Set `nav-mode = native`, `image-on-startup = static` and `ejected-on-startup = no` in the existing `FF.CFG`, preserving its other lines and CRLF endings.
+
+Installed root `INIT_A.CFG` pointing to `ALFSPEED/ALF.ADF` and copied the previously verified render-fix ADF under that name. Verified all three deployed files byte for byte, confirmed `IMAGE_A.CFG` still held the previous game selection before the first boot, and ejected the stick. The power-on test now starts with a real prior game selection, `ALFSPEED/HYBRIS/HYBRIS.ADF`. The Gotek is still on its stock firmware. Physical cold-start and warm-return results are pending.
