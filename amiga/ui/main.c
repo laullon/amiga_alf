@@ -14,6 +14,9 @@
 #include "model.h"
 #ifdef ALF_GOTEK_LAUNCHER
 #include "../probe/direct_read.h"
+#ifdef ALF_GOTEK_GAMES
+extern const struct alf_launch_target alf_game_targets[ALF_GAME_COUNT];
+#endif
 static struct IOStdReq *launcher_disk;
 static const char *launch_error;
 #ifdef ALF_UI_SMOKE
@@ -108,9 +111,13 @@ static void paint_row(unsigned char id, int selected, int x, int y)
     if (selected) box(x, y, 2, ROW_HEIGHT, HIGHLIGHT);
     int detail = selected ? INK : MUTED;
     label(x + 9, y + 13, selected ? INK : WHITE, alf_games[id].title);
+#ifdef ALF_GOTEK_GAMES
+    label(x + 199, y + 13, detail, alf_game_targets[id].name);
+#else
     label(x + GENRE_X - LIST_X, y + 13, detail, alf_games[id].genre);
     label(x + YEAR_X - LIST_X, y + 13, detail, alf_games[id].year);
     number(x + DISKS_X - LIST_X, y + 13, detail, alf_games[id].disks);
+#endif
 }
 static void init_rows(void)
 {
@@ -155,9 +162,13 @@ static void draw_list(int restore)
     if (restore || !ui.count || !displayed.count) {
         box(LIST_X, 69, 304, 150, INK);
         label(LIST_X, 78, MUTED, "GAMES");
+#ifdef ALF_GOTEK_GAMES
+        label(LIST_X + 199, 78, MUTED, "DISK IMAGE");
+#else
         label(GENRE_X, 78, MUTED, "GENRE");
         label(YEAR_X, 78, MUTED, "YEAR");
         label(DISKS_X, 78, MUTED, "DISKS");
+#endif
     } else if (ui.count != displayed.count) {
         box(45, 69, 18, 12, INK);
     }
@@ -207,7 +218,11 @@ static void draw_dialog(unsigned char game)
         label(48, 137, WHITE, launch_error);
         label(48, 179, HIGHLIGHT, "ENTER / ESC TO RETURN");
     } else {
+#ifdef ALF_GOTEK_GAMES
+        label(48, 110, MINT, "STARTING GAME");
+#else
         label(48, 110, MINT, "STARTING " ALF_SWAP_TARGET);
+#endif
         label(48, 137, WHITE, alf_games[game].title);
         label(48, 162, MUTED, "READING GOTEK. PLEASE WAIT.");
     }
@@ -226,10 +241,14 @@ static void launch_from_menu(unsigned char game)
     enum remount_result remount;
     enum swap_result swap;
     enum probe_result probe;
+    const struct alf_launch_target *target = 0;
+#ifdef ALF_GOTEK_GAMES
+    target = &alf_game_targets[game];
+#endif
     launch_error = 0;
     draw_dialog(game);
     WaitBlit();
-    probe = alf_probe_df0(launcher_disk, &status, &remount, &swap);
+    probe = alf_probe_df0(launcher_disk, &status, &remount, &swap, target);
     if (swap != SWAP_NOT_SENT && remount == REMOUNT_OK) {
         box(48, 154, 224, 18, PANEL);
         label(48, 162, MINT, "DISK READY. RESTARTING AMIGA.");
@@ -244,11 +263,11 @@ static void launch_from_menu(unsigned char game)
     else if (probe != PROBE_OK)
         launch_error = "COULD NOT PROBE DF0";
     else if (swap == SWAP_NOT_SENT || swap == SWAP_REJECTED)
-        launch_error = "COULD NOT SELECT " ALF_SWAP_TARGET;
+        launch_error = "COULD NOT SELECT DISK";
     else if (remount == REMOUNT_WRONG_DISK)
         launch_error = "MOUNTED DISK DOES NOT MATCH";
     else
-        launch_error = "COULD NOT READ " ALF_SWAP_TARGET;
+        launch_error = "COULD NOT READ DISK";
     draw_dialog(game);
 }
 #endif
@@ -258,7 +277,11 @@ static void draw_static(void)
     box(0, 0, 320, 256, INK);
     logo();
 #ifdef ALF_GOTEK_LAUNCHER
+#ifdef ALF_GOTEK_GAMES
+    label(106, 22, WHITE, "AMIGA GAME LIBRARY");
+#else
     label(106, 22, WHITE, "GOTEK LAUNCH TEST");
+#endif
 #else
     label(106, 22, WHITE, "AMIGA GAME LIBRARY");
 #endif
@@ -269,7 +292,11 @@ static void draw_static(void)
     draw_list(1);
     box(8, 224, 304, 1, RULE);
 #ifdef ALF_GOTEK_LAUNCHER
+#ifdef ALF_GOTEK_GAMES
+    label(8, 236, WHITE, "ARROWS MOVE");
+#else
     label(8, 236, WHITE, "TARGET " ALF_SWAP_TARGET);
+#endif
     label(8, 249, GOLD, "ENTER / FIRE / CLICK PLAY");
 #else
     label(8, 236, WHITE, "ARROWS MOVE / FILTER");
@@ -453,6 +480,9 @@ void ui_main(void)
     /* Test-only scripted calls use the same input adapters and renderer.
      * Break after completed frames so the host can read actual chip planes. */
     {
+#ifdef ALF_GOTEK_GAMES
+        rawkey(0x4d); redraw();
+#endif
         capture_frame(start);
 #ifdef ALF_GOTEK_LAUNCHER
         rawkey(0x44); redraw();

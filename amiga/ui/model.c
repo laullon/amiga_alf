@@ -1,4 +1,8 @@
 #include "model.h"
+#ifdef ALF_GOTEK_GAMES
+#include "../probe/direct_read.h"
+#include "alf_game_catalog.inc"
+#else
 /* Sample metadata only; no game files or third-party artwork. */
 struct alf_game alf_games[ALF_GAME_COUNT] = {
 #ifdef ALF_GOTEK_LAUNCHER
@@ -14,6 +18,7 @@ struct alf_game alf_games[ALF_GAME_COUNT] = {
     {"Stunt Car Racer", "RACING", "1989", 1, 2, 0}
 #endif
 };
+#endif
 unsigned char alf_ui_game(const struct alf_ui *ui)
 {
     return ui->count ? ui->ids[ui->selected] : ALF_NO_GAME;

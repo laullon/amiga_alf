@@ -194,7 +194,7 @@ void ui_main(struct IOStdReq *boot_io)
     RectFill(port, 0, 58, 319, 255);
     line(8, 85, 6, "Reading status. Please wait...");
     WaitBlit();
-    result = alf_probe_df0(boot_io, &status, &remount, &swap);
+    result = alf_probe_df0(boot_io, &status, &remount, &swap, 0);
     SetAPen(port, 0);
     RectFill(port, 0, 58, 319, 255);
     result_screen(result, &status, remount, swap);

@@ -19,8 +19,15 @@ enum swap_result {
     SWAP_NOT_SENT, SWAP_DMA_TIMEOUT, SWAP_NO_ACK, SWAP_REJECTED, SWAP_ACK
 };
 
+struct alf_launch_target {
+    const char *name;
+    uint32_t cylinder_crc;
+};
+
+/* A NULL target keeps the fixture or read-only behavior of the build. */
 enum probe_result alf_probe_df0(struct IOStdReq *boot_io, struct alf_da_status *status,
-                                enum remount_result *remount, enum swap_result *swap);
+                                enum remount_result *remount, enum swap_result *swap,
+                                const struct alf_launch_target *target);
 
 #if defined(ALF_GOTEK_BOOT) || defined(ALF_GOTEK_LAUNCHER)
 void alf_reboot(void) __attribute__((noreturn));

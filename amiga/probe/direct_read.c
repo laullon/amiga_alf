@@ -13,6 +13,9 @@
 #include <resources/disk.h>
 
 #include "alf_mfm.h"
+#ifdef ALF_GOTEK_GAMES
+#include "alf_adf.h"
+#endif
 #include "direct_read.h"
 
 struct DiskResource *DiskBase;
@@ -87,13 +90,13 @@ static int capture(uint16_t *words)
 #ifdef ALF_GOTEK_SWAP
 /* Called once, with the controller owned and cylinder 255 confirmed by a
  * valid Direct Access status sector. This writes virtual sector zero only. */
-static enum swap_result select_target(uint16_t *words, uint8_t command_count)
+static enum swap_result select_target(uint16_t *words, uint8_t command_count, const char *name)
 {
     uint8_t payload[ALF_DA_SECTOR_SIZE];
     const UWORD length = 0xc000u | ALF_MFM_COMMAND_WORDS;
     unsigned int attempt;
 
-    if (alf_da_encode_name(payload, sizeof(payload), ALF_SWAP_TARGET)
+    if (alf_da_encode_name(payload, sizeof(payload), name)
         || alf_mfm_command(words, CAPTURE_WORDS, payload))
         return SWAP_NOT_SENT;
 
@@ -118,7 +121,7 @@ static enum swap_result select_target(uint16_t *words, uint8_t command_count)
 #endif
 
 static enum probe_result read_status(uint16_t *words, struct alf_da_status *status,
-                                     enum swap_result *swap)
+                                     enum swap_result *swap, const struct alf_launch_target *target)
 {
     unsigned int cylinder, attempt;
     UWORD original_disk_control = custom->adkconr & DISK_CONTROL;
@@ -128,6 +131,7 @@ static enum probe_result read_status(uint16_t *words, struct alf_da_status *stat
 
 #ifndef ALF_GOTEK_SWAP
     (void)swap;
+    (void)target;
 #endif
     custom->intena = DISK_IRQS;
     custom->dmacon = DMAF_SETCLR | DMAF_DISK;
@@ -149,7 +153,8 @@ static enum probe_result read_status(uint16_t *words, struct alf_da_status *stat
                 if (alf_mfm_status(words, CAPTURE_WORDS, status) == 0) {
                     result = PROBE_OK;
 #ifdef ALF_GOTEK_SWAP
-                    *swap = select_target(words, status->command_count);
+                    const char *name = target ? target->name : ALF_SWAP_TARGET;
+                    *swap = select_target(words, status->command_count, name);
 #endif
                     break;
                 }
@@ -224,14 +229,32 @@ static enum remount_result read_target_sector(struct IOStdReq *io, uint8_t *buff
     return REMOUNT_OK;
 }
 
-static enum remount_result verify_target(struct IOStdReq *io, uint8_t *buffer)
+#ifdef ALF_GOTEK_GAMES
+static enum remount_result read_game_cylinder(struct IOStdReq *io, uint8_t *buffer,
+                                              const struct alf_launch_target *target)
+{
+    if (!read_disk(io, buffer, 0, ALF_ADF_CYLINDER_BYTES))
+        return REMOUNT_READ_ERROR;
+    return alf_adf_cylinder_crc(buffer) == target->cylinder_crc ? REMOUNT_OK : REMOUNT_WRONG_DISK;
+}
+#endif
+
+static enum remount_result verify_target(struct IOStdReq *io, uint8_t *buffer,
+                                         const struct alf_launch_target *target)
 {
     enum remount_result result = REMOUNT_READ_ERROR;
     unsigned int attempt;
     for (attempt = 0; attempt < 3; attempt++) {
         enum remount_result read;
         frames(10);
-        read = read_target_sector(io, buffer);
+#ifdef ALF_GOTEK_GAMES
+        if (target)
+            read = read_game_cylinder(io, buffer, target);
+        else
+#else
+        (void)target;
+#endif
+            read = read_target_sector(io, buffer);
         if (read == REMOUNT_OK)
             return read;
         if (read == REMOUNT_WRONG_DISK)
@@ -258,7 +281,7 @@ int alf_boot_target_mounted(struct IOStdReq *boot_io)
 
 static enum probe_result probe_with_port(struct IOStdReq *boot_io, struct MsgPort *port,
                                           struct alf_da_status *status, enum remount_result *remount,
-                                         enum swap_result *swap)
+                                         enum swap_result *swap, const struct alf_launch_target *target)
 {
     static struct IOStdReq df0;
     static struct DiscResourceUnit owner;
@@ -306,12 +329,12 @@ static enum probe_result probe_with_port(struct IOStdReq *boot_io, struct MsgPor
         WaitPort(port);
         GetMsg(port);
     }
-    result = read_status(words, status, swap);
+    result = read_status(words, status, swap, target);
     GiveUnit();
     if (result == PROBE_OK || result == PROBE_TIMEOUT || result == PROBE_NO_STATUS) {
 #ifdef ALF_GOTEK_SWAP
         if (*swap != SWAP_NOT_SENT)
-            *remount = verify_target(boot_io, (uint8_t *)words);
+            *remount = verify_target(boot_io, (uint8_t *)words, target);
         else
 #endif
             *remount = verify_boot_block(boot_io, (uint8_t *)words, boot_block);
@@ -324,7 +347,8 @@ release_buffer:
 }
 
 enum probe_result alf_probe_df0(struct IOStdReq *boot_io, struct alf_da_status *status,
-                                enum remount_result *remount, enum swap_result *swap)
+                                enum remount_result *remount, enum swap_result *swap,
+                                const struct alf_launch_target *target)
 {
     struct MsgPort port;
     LONG bit = AllocSignal(-1);
@@ -341,7 +365,7 @@ enum probe_result alf_probe_df0(struct IOStdReq *boot_io, struct alf_da_status *
     port.mp_MsgList.lh_Tail = 0;
     port.mp_MsgList.lh_TailPred = (struct Node *)&port.mp_MsgList.lh_Head;
 
-    result = probe_with_port(boot_io, &port, status, remount, swap);
+    result = probe_with_port(boot_io, &port, status, remount, swap, target);
     FreeSignal(bit);
     return result;
 }

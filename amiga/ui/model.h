@@ -1,9 +1,11 @@
 #ifndef ALF_UI_MODEL_H
 #define ALF_UI_MODEL_H
+#ifndef ALF_GAME_COUNT
 #ifdef ALF_GOTEK_LAUNCHER
 #define ALF_GAME_COUNT 1
 #else
 #define ALF_GAME_COUNT 8
+#endif
 #endif
 #define ALF_VISIBLE_ROWS 6
 #define ALF_NO_GAME 255

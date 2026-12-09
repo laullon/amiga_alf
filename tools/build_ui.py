@@ -4,8 +4,10 @@ import hashlib
 import json
 import os
 from pathlib import Path
+import re
 import struct
 import subprocess
+import zlib
 
 ROOT = Path(__file__).resolve().parents[1]
 DEFAULT_TOOLCHAIN = ROOT / '.local/toolchain/m68k-amigaos-gcc-16.2'
@@ -98,9 +100,58 @@ def disk_image(boot, payload):
     return bytes(image)
 
 
-def build(toolchain, smoke=False, gotek_test=False, gotek_swap=False, gotek_boot=False, gotek_launcher=False):
+def prepare_game_catalog(path, output):
+    catalog = json.loads(path.read_text())
+    if not isinstance(catalog, dict) or not isinstance(catalog.get('games'), list):
+        raise ValueError('game catalog must contain a games list')
+    games = catalog['games']
+    if not 1 <= len(games) <= 8:
+        raise ValueError('test catalog must have 1 to 8 games')
+    directory = catalog.get('directory', '.')
+    if not isinstance(directory, str):
+        raise ValueError('game directory must be a path')
+    directory = path.parent / directory
+
+    titles, targets, names, checksums = [], [], set(), set()
+    for entry in games:
+        if not isinstance(entry, dict):
+            raise ValueError('game entry must contain title and image')
+        title, name = entry.get('title'), entry.get('image')
+        if not isinstance(title, str) or not re.fullmatch(r'[ -~]{1,23}', title) or not title.strip():
+            raise ValueError('game title must have 1 to 23 printable ASCII characters')
+        if not isinstance(name, str) or not re.fullmatch(r'[A-Z0-9_]{1,8}\.ADF', name):
+            raise ValueError('game image must have an uppercase 8.3 ADF name')
+        if name in names or name in ('ALFGAMES.ADF', 'ALFBOOT.ADF'):
+            raise ValueError(f'duplicate or reserved image name: {name}')
+        image = directory / name
+        if image.stat().st_size != 901120:
+            raise ValueError(f'game image is not an 880 KiB ADF: {name}')
+        with image.open('rb') as disk:
+            cylinder = disk.read(22 * 512)
+        if len(cylinder) != 22 * 512 or checksum(cylinder[:1024]) != 0xffffffff:
+            raise ValueError(f'game image has an invalid boot block: {name}')
+        crc = zlib.crc32(cylinder)
+        if crc in checksums:
+            raise ValueError(f'duplicate cylinder-zero checksum: {name}')
+        checksums.add(crc)
+        names.add(name)
+        titles.append(f'    {{{json.dumps(title)}, "", "", 1, 0, 0}},')
+        targets.append(f'    {{"{name}", UINT32_C(0x{crc:08x})}},')
+
+    output.write_text(
+        '/* Generated from a local game catalog. */\n'
+        'struct alf_game alf_games[ALF_GAME_COUNT] = {\n'
+        + '\n'.join(titles) + '\n};\n'
+        'const struct alf_launch_target alf_game_targets[ALF_GAME_COUNT] = {\n'
+        + '\n'.join(targets) + '\n};\n')
+    return len(games)
+
+
+def build(toolchain, smoke=False, gotek_test=False, gotek_swap=False, gotek_boot=False,
+          gotek_launcher=False, game_catalog=None):
     out = ROOT / 'build'
     out.mkdir(exist_ok=True)
+    gotek_launcher = gotek_launcher or game_catalog is not None
     compiler = toolchain / 'bin/m68k-amigaos-gcc'
     objcopy = toolchain / 'bin/m68k-amigaos-objcopy'
     common = [str(compiler), '-m68000', '-mcrt=nix13']
@@ -131,6 +182,11 @@ def build(toolchain, smoke=False, gotek_test=False, gotek_swap=False, gotek_boot
     else:
         name, target = 'ui', 'ALF-UI'
         sources = ['amiga/ui/model.c', 'amiga/ui/main.c', 'amiga/ui/compact_font.c']
+    if game_catalog:
+        name, target = 'gotek-games', 'ALFGAMES'
+        count = prepare_game_catalog(game_catalog, out / 'alf_game_catalog.inc')
+        common.extend(['-DALF_GOTEK_GAMES', f'-DALF_GAME_COUNT={count}', '-iquote', str(out)])
+        sources.append('amiga/src/alf_adf.c')
     if smoke:
         name += '-smoke'
         target += '-smoke'
@@ -181,8 +237,10 @@ if __name__ == '__main__':
     targets.add_argument('--gotek-swap', action='store_true', help='build the named-image swap test and target ADF')
     targets.add_argument('--gotek-boot', action='store_true', help='build the switch-and-reboot test and bootable target')
     targets.add_argument('--gotek-launcher', action='store_true', help='build the graphical Gotek launcher test for ALFBOOT.ADF')
+    targets.add_argument('--game-catalog', type=Path, help='build ALFGAMES from a local JSON catalog of test ADFs')
     args = parser.parse_args()
     try:
-        build(args.toolchain.resolve(), args.smoke, args.gotek_test, args.gotek_swap, args.gotek_boot, args.gotek_launcher)
+        build(args.toolchain.resolve(), args.smoke, args.gotek_test, args.gotek_swap, args.gotek_boot,
+              args.gotek_launcher, args.game_catalog)
     except (OSError, ValueError, subprocess.CalledProcessError) as error:
         parser.exit(1, f'build-ui: {error}\n')

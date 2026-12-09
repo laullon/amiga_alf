@@ -20,8 +20,10 @@
 - [x] Build and emulate the bootable target and software reset.
 - [x] Verify switch followed by software reset reaches the selected ADF on hardware.
 - [x] Connect the verified launch transport to the graphical menu with a known boot target.
-- [ ] Verify the graphical menu launches that target on hardware.
-- [ ] Feed the graphical menu a real USB game catalog.
+- [x] Verify the graphical menu launches that target on hardware.
+- [x] Build a graphical launcher for a curated folder of real game ADFs.
+- [ ] Verify one or more games launch from that folder on hardware.
+- [ ] Discover the USB library from the Amiga and build the catalog at runtime.
 - [ ] Validate image selection and recoverable config updates on disposable media.
 - [ ] Measure reset observability; decide whether automatic return is feasible.
 

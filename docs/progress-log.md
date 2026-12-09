@@ -123,3 +123,9 @@ The user reported `PASS: Booted ALFBOOT.ADF` on the real Amiga. The standalone f
 Added `ALF-GOTEK-LAUNCHER.adf` with the native compact menu and a single **Boot test ADF** entry. Enter, Play or joystick fire opens the same real launch path. Failure leaves the UI available. Success uses the same reset delay as the standalone test after verifying the target sector. The launcher continues to use the physically tested `ALFBOOT.ADF` as the fixture. The immediate next physical check is the same boot pass initiated from this graphical menu. Game catalog integration remains independent of the tested transport.
 
 The user requested the same USB handoff for future hardware builds: copy the required images, verify them, eject the stick, then provide the test steps. Verified the graphical launcher and its existing boot target byte for byte and ejected `AMIGA_GOTEK`.
+
+## 2026-12-09 — Graphical launch pass and first real games
+
+The user confirmed `PASS: Booted ALFBOOT.ADF` after pressing Play in the graphical launcher on their Amiga. They requested a small real-game test folder. Copied three private ADFs from the stick's `top` directory to `ALFTEST`. Chose International Karate +, Lotus Turbo Challenge 2, and R-Type for three distinct genres and valid single-disk boot blocks.
+
+Added the small local catalog input and cylinder-zero CRC-32 verification. Built `ALFGAMES.ADF` and linked it to the three copied filenames. The source library files were left in place. Host CRC vectors passed, and the graphical test selected a game and recovered from the expected no-reply condition on both Kickstarts. Verified all four deployed ADFs byte for byte and ejected `AMIGA_GOTEK`. The first physical launch of a real game is pending.

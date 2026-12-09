@@ -24,7 +24,7 @@ class NativeTests(unittest.TestCase):
             binary = Path(temporary) / 'test_mfm'
             subprocess.run(['cc', '-std=c99', '-Wall', '-Wextra', '-Werror',
                             '-pedantic', '-I', 'amiga/include', 'amiga/src/alf_da.c',
-                            'amiga/src/alf_mfm.c', 'amiga/tests/test_mfm.c', '-o', str(binary)],
+                            'amiga/src/alf_mfm.c', 'amiga/src/alf_adf.c', 'amiga/tests/test_mfm.c', '-o', str(binary)],
                            cwd=ROOT, check=True, capture_output=True, text=True)
             subprocess.run([str(binary)], check=True)
 

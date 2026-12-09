@@ -1,6 +1,8 @@
 import importlib.util
+import json
 from pathlib import Path
 import struct
+import tempfile
 import unittest
 
 spec = importlib.util.spec_from_file_location('build_ui', Path(__file__).parents[1] / 'tools/build_ui.py')
@@ -46,3 +48,21 @@ class BootImageTests(unittest.TestCase):
         struct.pack_into('>I', bad, 48, 4)
         with self.assertRaises(ValueError):
             build_ui.validate_hunks(bad)
+
+    def test_game_catalog_uses_distinct_cylinder_checksums(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            directory = Path(temporary)
+            image = build_ui.disk_image(bytes(4), executable())
+            (directory / 'ONE.ADF').write_bytes(image)
+            (directory / 'TWO.ADF').write_bytes(image[:1024] + b'X' + image[1025:])
+            manifest = directory / 'catalog.json'
+            manifest.write_text(json.dumps({'games': [
+                {'title': 'First disk', 'image': 'ONE.ADF'},
+                {'title': 'Second disk', 'image': 'TWO.ADF'},
+            ]}))
+            output = directory / 'catalog.inc'
+            self.assertEqual(build_ui.prepare_game_catalog(manifest, output), 2)
+            self.assertIn('{"TWO.ADF", UINT32_C(', output.read_text())
+            (directory / 'TWO.ADF').write_bytes(image)
+            with self.assertRaisesRegex(ValueError, 'duplicate cylinder-zero checksum'):
+                build_ui.prepare_game_catalog(manifest, output)

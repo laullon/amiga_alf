@@ -61,4 +61,12 @@ Build with `python3 tools/build_ui.py --gotek-launcher`. Keep the bootable fixtu
 
 The graphical build targets that one known bootable fixture, with the same Direct Access, mount check and reset delay as the standalone diagnostic. It displays the launch attempt and keeps the menu available on failure. The separate `ALF-UI.adf` still uses the simulated catalog for layout and navigation tests. A USB-backed game catalog is the next prerequisite for launching games through this menu.
 
-With a plain emulated ADF, the menu on both Kickstart 1.3 and 2.04 received no DA reply, skipped reset and restored the original menu pixels when the error was dismissed. The physical graphical launch is pending.
+With a plain emulated ADF, the menu on both Kickstart 1.3 and 2.04 received no DA reply, skipped reset and restored the original menu pixels when the error was dismissed. The user reported `PASS: Booted ALFBOOT.ADF` after launching from the graphical menu on the real Amiga.
+
+## Launch real games from a test folder
+
+The test stick contains `ALFTEST/ALFGAMES.ADF` with a small catalog of the user's existing single-disk copies. Navigate into `ALFTEST` on the Gotek, select `ALFGAMES.ADF`, then boot or reset the Amiga. Use Up/Down in A.L.F. and press Enter on a game. The expected result is an automatic restart followed by that game's startup screen. To try the next title, reselect `ALFGAMES.ADF` on the Gotek before resetting the Amiga.
+
+The launcher and all game ADFs must share the selected folder because FlashFloppy's native name lookup uses that directory. The host builder can embed a local test catalog with `python3 tools/build_ui.py --game-catalog path/to/catalog.json`. The catalog has a `games` list of objects with `title` and an uppercase 8.3 `image`, plus an optional `directory` relative to the manifest. Each image must be a standard bootable 880 KiB ADF. The build verifies the ROM boot-block checksum and computes a CRC-32 of the entire first cylinder. After selection, A.L.F. reads that cylinder from DF0 with the track cache cleared and resets only after the checksum matches. The known-marker fixture keeps its existing verification path.
+
+The three curated images are International Karate +, Lotus Turbo Challenge 2, and R-Type. Their copies and generated catalog are kept local. FS-UAE on Kickstart 1.3 and 2.04 exercised moving the selection and starting a launch. With no Direct Access reply, the launch failed safely and dismissing the error restored the menu. Actual game startup on the user's Gotek is pending.

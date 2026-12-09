@@ -1,4 +1,5 @@
 #include "alf_mfm.h"
+#include "alf_adf.h"
 #include <assert.h>
 #include <string.h>
 
@@ -53,6 +54,14 @@ static void test_command(void)
         assert(words[i] == reference[i]);
 }
 
+static void test_adf_cylinder(void)
+{
+    static uint8_t data[ALF_ADF_CYLINDER_BYTES];
+    assert(alf_adf_cylinder_crc(data) == UINT32_C(0xe32b3905));
+    data[ALF_ADF_CYLINDER_BYTES - 1] = 0xff;
+    assert(alf_adf_cylinder_crc(data) == UINT32_C(0xce29d688));
+}
+
 int main(void)
 {
     uint16_t track[1400] = {0};
@@ -91,5 +100,6 @@ int main(void)
     field(after_id + 34, data, sizeof(data), 0x144a);
     assert(alf_mfm_status(track, after_data - track, &status) == -1);
     test_command();
+    test_adf_cylinder();
     return 0;
 }
