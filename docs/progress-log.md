@@ -141,3 +141,11 @@ The catalog now accepts an explicit ordered set and only expects a boot block on
 The user reported that Turrican II failed without specifying the failure stage and requested a different multidisk game alongside single-disk titles. The two Another World files in `top` were matched byte for byte to the two disks of one labeled release in the USB library. Used the existing ordered-catalog builder for that pair and the three single-disk copies from `ALFTEST`. Kept both earlier folders available. The mixed catalog boots from `ALFMIX/ALFGAMES.ADF`.
 
 All 20 host tests passed. FS-UAE on Kickstart 1.3 and 2.04 displayed the mixed catalog and exercised the no-reply path after selecting Another World. The longer boot payload crosses cylinder zero, and both runs returned to the original menu after the DF0 probe. Verified all six deployed ADFs and ejected the stick. The real disk-2 swap remains to be tested.
+
+## 2026-12-09 — Keep the physical selector with the current game
+
+The user reported that the mixed build worked and asked for the Gotek selector to show the current game's disks instead of the flat multi-game folder. Inspected FlashFloppy 3.44's stock name lookup, directory entry handling and automatic insertion. Prepared `ALFPLAY` with one subfolder per game and kept the earlier test folders available. The catalog can now target a subfolder and verify its first disk before rebooting. The existing firmware configuration remains appropriate for the test. The standard parent directory entry remains available for leaving the game folder.
+
+All 21 host tests passed, including validation of a folder target and its boot image order. The selected-game screen and no-reply fallback passed in FS-UAE on Kickstart 1.3 and 2.04. Firmware folder entry and post-reboot selector scope need a real Gotek run.
+
+Verified the launcher and all five copied ADFs on the USB. Checked that every game folder contains exactly its declared disk images in the visible selector entries, then safely ejected the stick.

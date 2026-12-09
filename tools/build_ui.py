@@ -112,13 +112,17 @@ def prepare_game_catalog(path, output):
         raise ValueError('game directory must be a path')
     directory = path.parent / directory
 
-    titles, targets, names, checksums = [], [], set(), set()
+    titles, targets, selections, checksums = [], [], set(), set()
     for entry in games:
         if not isinstance(entry, dict):
             raise ValueError('game entry must contain title and image')
         title = entry.get('title')
         if not isinstance(title, str) or not re.fullmatch(r'[ -~]{1,23}', title) or not title.strip():
             raise ValueError('game title must have 1 to 23 printable ASCII characters')
+        folder = entry.get('folder')
+        if folder is not None and (not isinstance(folder, str) or not re.fullmatch(r'[A-Z0-9_]{1,8}', folder)):
+            raise ValueError('game folder must be a short uppercase name')
+        disk_directory = directory / folder if folder else directory
         if 'image' in entry and 'disks' in entry:
             raise ValueError('use image for one disk or disks for an ordered set')
         images = entry.get('disks', [entry.get('image')])
@@ -130,14 +134,17 @@ def prepare_game_catalog(path, output):
                 raise ValueError('game image must have an uppercase 8.3 ADF name')
             if filename in disk_names or filename in ('ALFGAMES.ADF', 'ALFBOOT.ADF'):
                 raise ValueError(f'duplicate or reserved image name: {filename}')
-            if (directory / filename).stat().st_size != 901120:
+            if (disk_directory / filename).stat().st_size != 901120:
                 raise ValueError(f'game image is not an 880 KiB ADF: {filename}')
             disk_names.add(filename)
 
         name = images[0]
-        if name in names:
-            raise ValueError(f'duplicate boot image: {name}')
-        image = directory / name
+        selection = folder or name
+        if selection in selections:
+            raise ValueError(f'duplicate launch target: {selection}')
+        if folder and name != min(images):
+            raise ValueError(f'first disk must sort first in the game folder: {folder}')
+        image = disk_directory / name
         with image.open('rb') as disk:
             cylinder = disk.read(22 * 512)
         if len(cylinder) != 22 * 512 or checksum(cylinder[:1024]) != 0xffffffff:
@@ -146,9 +153,10 @@ def prepare_game_catalog(path, output):
         if crc in checksums:
             raise ValueError(f'duplicate cylinder-zero checksum: {name}')
         checksums.add(crc)
-        names.add(name)
+        selections.add(selection)
         titles.append(f'    {{{json.dumps(title)}, "", "", {len(images)}, 0, 0}},')
-        targets.append(f'    {{"{name}", UINT32_C(0x{crc:08x})}},')
+        folder_value = json.dumps(folder) if folder else '0'
+        targets.append(f'    {{"{name}", UINT32_C(0x{crc:08x}), {folder_value}}},')
 
     output.write_text(
         '/* Generated from a local game catalog. */\n'

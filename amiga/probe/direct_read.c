@@ -153,7 +153,9 @@ static enum probe_result read_status(uint16_t *words, struct alf_da_status *stat
                 if (alf_mfm_status(words, CAPTURE_WORDS, status) == 0) {
                     result = PROBE_OK;
 #ifdef ALF_GOTEK_SWAP
-                    const char *name = target ? target->name : ALF_SWAP_TARGET;
+                    const char *name = ALF_SWAP_TARGET;
+                    if (target)
+                        name = target->folder ? target->folder : target->name;
                     *swap = select_target(words, status->command_count, name);
 #endif
                     break;
@@ -244,15 +246,14 @@ static enum remount_result verify_target(struct IOStdReq *io, uint8_t *buffer,
 {
     enum remount_result result = REMOUNT_READ_ERROR;
     unsigned int attempt;
+    unsigned int settle_frames = target && target->folder ? 55 : 10;
     for (attempt = 0; attempt < 3; attempt++) {
         enum remount_result read;
-        frames(10);
+        frames(settle_frames);
 #ifdef ALF_GOTEK_GAMES
         if (target)
             read = read_game_cylinder(io, buffer, target);
         else
-#else
-        (void)target;
 #endif
             read = read_target_sector(io, buffer);
         if (read == REMOUNT_OK)

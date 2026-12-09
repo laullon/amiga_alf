@@ -25,6 +25,8 @@
 - [x] Verify a real game launches from that folder on hardware.
 - [x] Prepare an ordered two-disk test with manual Gotek switching.
 - [ ] Verify a game continues after changing to disk 2 on hardware.
+- [x] Prepare a per-game native folder layout and launch by folder.
+- [ ] Verify folder entry and the isolated disk list on the physical Gotek.
 - [ ] Discover the USB library from the Amiga and build the catalog at runtime.
 - [ ] Validate image selection and recoverable config updates on disposable media.
 - [ ] Measure reset observability; decide whether automatic return is feasible.

@@ -22,6 +22,7 @@ enum swap_result {
 struct alf_launch_target {
     const char *name;
     uint32_t cylinder_crc;
+    const char *folder;
 };
 
 /* A NULL target keeps the fixture or read-only behavior of the build. */

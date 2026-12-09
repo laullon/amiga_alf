@@ -82,3 +82,24 @@ class BootImageTests(unittest.TestCase):
             self.assertIn('{"Two disks", "", "", 2, 0, 0}', generated)
             self.assertIn('{"DISK1.ADF", UINT32_C(', generated)
             self.assertNotIn('DISK2.ADF', generated)
+
+    def test_game_folder_targets_folder_but_verifies_boot_disk(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            directory = Path(temporary)
+            folder = directory / 'GAME'
+            folder.mkdir()
+            image = build_ui.disk_image(bytes(4), executable())
+            (folder / 'ONE1.ADF').write_bytes(image)
+            (folder / 'ONE2.ADF').write_bytes(image)
+            manifest = directory / 'catalog.json'
+            game = {'title': 'Two disks', 'folder': 'GAME', 'disks': ['ONE1.ADF', 'ONE2.ADF']}
+            manifest.write_text(json.dumps({'games': [game]}))
+            output = directory / 'catalog.inc'
+            self.assertEqual(build_ui.prepare_game_catalog(manifest, output), 1)
+            generated = output.read_text()
+            self.assertRegex(generated, r'\{"ONE1\.ADF", UINT32_C\(0x[0-9a-f]{8}\), "GAME"\}')
+            self.assertNotIn('ONE2.ADF', generated)
+            game['disks'].reverse()
+            manifest.write_text(json.dumps({'games': [game]}))
+            with self.assertRaisesRegex(ValueError, 'first disk must sort first'):
+                build_ui.prepare_game_catalog(manifest, output)
