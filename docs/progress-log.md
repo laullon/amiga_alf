@@ -169,3 +169,9 @@ All 22 host tests passed. Cycle-exact PAL FS-UAE reached the last title on both 
 The user observed that the 50-game launcher spends time stepping to cylinder 255 and back, while Direct Access itself was quick enough. Confirmed the source waits one VBlank per pulse, about 5.1 seconds per PAL seek. Built a separate `ALFFAST.ADF` that counts scanlines for roughly 4.1 ms between catalog-startup steps. Retained the original ADF for comparison and kept the existing game launch timing.
 
 All 22 host tests passed. The cycle-exact PAL FS-UAE probe took 10.04 seconds with the baseline and 4.75 seconds with the fast build on Kickstart 1.3. The fast probe also ran on Kickstart 2.04 in 4.61 seconds. Captured menus from the two Kickstart 1.3 runs matched. Physical seek timing with `ALFFAST.ADF` remains to be checked.
+
+## 2026-12-09 — On-screen catalog timing
+
+The user requested a timer and connected the USB stick. Timed the two seeks and Direct Access separately, and displayed the full catalog probe duration alongside them. Reused the launcher VBlank counter and the system frequency on Kickstart 1.3 and 2.04.
+
+All 22 host tests passed. Checked slow and fast timer displays on Kickstart 1.3 and the fast build on Kickstart 2.04. Verified both ADF copies against the same 50-game catalog in `ALFSPEED` and ejected the stick. The physical timings are pending.

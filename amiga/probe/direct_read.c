@@ -151,6 +151,8 @@ struct catalog_request {
     char *text;
     size_t capacity, *length;
     enum alf_catalog_read_result result;
+    const volatile ULONG *frame_counter;
+    struct alf_catalog_timing *timing;
 };
 
 struct da_window {
@@ -217,10 +219,25 @@ static enum probe_result read_status(uint16_t *words, struct alf_da_status *stat
     ciab->ciaprb &= ~CIAF_DSKSEL0;  /* latch motor on, select side 0 */
     frames(32);
     if (track_zero()) {
+#ifdef ALF_USB_CATALOG
+        const volatile ULONG *clock = catalog ? catalog->frame_counter : 0;
+        ULONG phase_start;
+#endif
         ciab->ciaprb &= ~CIAF_DSKDIREC;
         WaitTOF();
+#ifdef ALF_USB_CATALOG
+        if (clock)
+            phase_start = *clock;
+#endif
         for (cylinder = 0; cylinder < DA_CYLINDER; cylinder++)
             step(catalog != 0);
+#ifdef ALF_USB_CATALOG
+        if (clock) {
+            ULONG now = *clock;
+            catalog->timing->seek_in = now - phase_start;
+            phase_start = now;
+        }
+#endif
         frames(2);
 
         result = PROBE_TIMEOUT;
@@ -248,10 +265,22 @@ static enum probe_result read_status(uint16_t *words, struct alf_da_status *stat
             }
         }
 
+#ifdef ALF_USB_CATALOG
+        if (clock)
+            catalog->timing->direct_access = *clock - phase_start;
+#endif
         ciab->ciaprb |= CIAF_DSKDIREC;
         frames(2);
+#ifdef ALF_USB_CATALOG
+        if (clock)
+            phase_start = *clock;
+#endif
         for (cylinder = 0; cylinder < DA_CYLINDER && !track_zero(); cylinder++)
             step(catalog != 0);
+#ifdef ALF_USB_CATALOG
+        if (clock)
+            catalog->timing->seek_out = *clock - phase_start;
+#endif
         if (!track_zero())
             result = PROBE_RETURN_TRACK;
         frames(2);
@@ -465,13 +494,21 @@ enum probe_result alf_probe_df0(struct IOStdReq *boot_io, struct alf_da_status *
 
 #ifdef ALF_USB_CATALOG
 enum alf_catalog_read_result alf_df0_read_catalog(struct IOStdReq *boot_io, char *text,
-                                                 size_t capacity, size_t *length)
+                                                 size_t capacity, size_t *length,
+                                                 const volatile ULONG *frame_counter,
+                                                 struct alf_catalog_timing *timing)
 {
-    struct catalog_request request = {text, capacity, length, ALF_CATALOG_NOT_READ};
+    struct catalog_request request = {text, capacity, length, ALF_CATALOG_NOT_READ, frame_counter, timing};
     struct alf_da_status status;
     enum remount_result remount;
     enum swap_result swap;
-    if (run_df0(boot_io, &status, &remount, &swap, 0, &request) != PROBE_OK)
+    ULONG started = frame_counter ? *frame_counter : 0;
+    enum probe_result probe;
+    timing->seek_in = timing->direct_access = timing->seek_out = timing->total = 0;
+    probe = run_df0(boot_io, &status, &remount, &swap, 0, &request);
+    if (frame_counter)
+        timing->total = *frame_counter - started;
+    if (probe != PROBE_OK)
         return ALF_CATALOG_NOT_READ;
     if (remount != REMOUNT_OK)
         return ALF_CATALOG_IO;

@@ -19,6 +19,8 @@ static struct alf_launch_target alf_game_targets[ALF_GAME_COUNT];
 static struct alf_catalog_game catalog_games[ALF_GAME_COUNT];
 static char catalog_text[ALF_CATALOG_BYTES];
 static const char *catalog_error;
+static struct alf_catalog_timing catalog_timing;
+static unsigned int catalog_timer_hz;
 #ifdef ALF_CATALOG_SPEED_TEST
 static ULONG catalog_probe_scanlines;
 #endif
@@ -304,6 +306,39 @@ static void draw_game_hint(void)
 }
 #endif
 
+#ifdef ALF_USB_CATALOG
+static void draw_duration(int x, const char *name, ULONG frames)
+{
+    ULONG cents = (frames * 100 + catalog_timer_hz / 2) / catalog_timer_hz;
+    char text[13], *end = text + sizeof(text);
+    *--end = 0;
+    *--end = 's';
+    *--end = '0' + cents % 10;
+    cents /= 10;
+    *--end = '0' + cents % 10;
+    cents /= 10;
+    *--end = '.';
+    do {
+        *--end = '0' + cents % 10;
+        cents /= 10;
+    } while (cents);
+    label(x, 52, MUTED, name);
+    label(x, 64, MINT, end);
+}
+
+static void draw_catalog_timing(void)
+{
+    if (!catalog_timer_hz) {
+        label(8, 56, MUTED, "TIMING UNAVAILABLE");
+        return;
+    }
+    draw_duration(8, "TO 255", catalog_timing.seek_in);
+    draw_duration(84, "DA READ", catalog_timing.direct_access);
+    draw_duration(160, "TO 0", catalog_timing.seek_out);
+    draw_duration(236, "TOTAL", catalog_timing.total);
+}
+#endif
+
 static void draw_static(void)
 {
     box(0, 0, 320, 256, INK);
@@ -318,6 +353,9 @@ static void draw_static(void)
     label(106, 22, WHITE, "AMIGA GAME LIBRARY");
 #endif
     box(8, 39, 304, 1, RULE);
+#ifdef ALF_USB_CATALOG
+    draw_catalog_timing();
+#endif
 #ifndef ALF_GOTEK_LAUNCHER
     for (int i = 0; i < 4; i++) draw_tab(i);
 #endif
@@ -499,7 +537,10 @@ static void load_usb_catalog(struct IOStdReq *boot_io)
 #ifdef ALF_CATALOG_SPEED_TEST
     probe_start = scanlines();
 #endif
-    result = alf_df0_read_catalog(boot_io, catalog_text, sizeof(catalog_text), &length);
+    if (vblank.mask)
+        catalog_timer_hz = SysBase->VBlankFrequency;
+    result = alf_df0_read_catalog(boot_io, catalog_text, sizeof(catalog_text), &length,
+                                 catalog_timer_hz ? &vblank.frames : 0, &catalog_timing);
 #ifdef ALF_CATALOG_SPEED_TEST
     catalog_probe_scanlines = scanlines() - probe_start;
     alf_smoke_break(rp->BitMap, catalog_probe_scanlines);

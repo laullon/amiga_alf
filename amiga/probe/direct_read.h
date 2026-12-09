@@ -3,6 +3,7 @@
 
 #include "alf_da.h"
 #ifdef ALF_USB_CATALOG
+#include <exec/types.h>
 #include "alf_catalog.h"
 #endif
 
@@ -39,8 +40,14 @@ void alf_reboot_after_mount(void) __attribute__((noreturn));
 #endif
 
 #ifdef ALF_USB_CATALOG
+struct alf_catalog_timing {
+    ULONG seek_in, direct_access, seek_out, total;
+};
+
 enum alf_catalog_read_result alf_df0_read_catalog(struct IOStdReq *boot_io, char *text,
-                                                 size_t capacity, size_t *length);
+                                                 size_t capacity, size_t *length,
+                                                 const volatile ULONG *frame_counter,
+                                                 struct alf_catalog_timing *timing);
 #endif
 
 #ifdef ALF_GOTEK_BOOT

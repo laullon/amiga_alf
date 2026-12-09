@@ -129,3 +129,9 @@ On the physical test the user saw the Gotek count to cylinder 255, read the cata
 Build with `python3 tools/build_ui.py --usb-catalog --catalog-name ALFSPEED.TXT --fast-seek`. Place `ALFFAST.ADF` next to `ALFRUN.ADF` in the `ALFSPEED` folder. Compare the time from **READING ALFSPEED.TXT FROM USB** to **GAMES 50** and verify that the Gotek reaches cylinder 255, returns to zero, and shows the full list.
 
 FS-UAE measured 10.04 seconds for the ordinary Kickstart 1.3 probe and 4.75 seconds for the faster one. Kickstart 2.04 completed the faster probe in 4.61 seconds. The emulator uses an ordinary ADF, so these timings include timeouts and exclude the real USB catalog read. The Kickstart 1.3 menu frames were identical between builds.
+
+### Compare the on-screen phase timer
+
+The timed comparison uses two boot images in `ALFSPEED`. Boot `ALFTIMED.ADF` for the one-frame step interval and `ALFFAST.ADF` for the roughly 4 ms interval. Both read the same root `ALFSPEED.TXT`. Record **TO 255**, **DA READ**, **TO 0**, and **TOTAL** from the top of each 50-game menu. Total includes motor and disk setup, waits between phases, and the final boot-disk reread. The timer counts Amiga VBlanks using Exec's reported frequency, so the display has frame-level resolution.
+
+The three sampled emulator runs showed the four values and reached the last catalog entry. Kickstart 1.3 showed 5.10 seconds to seek inward with the baseline and 1.10 seconds with the faster build. The emulator tests use a plain floppy image, so they time the no-reply path. Real Gotek Catalog I/O and seek times come from the physical test.
