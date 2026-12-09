@@ -149,3 +149,5 @@ The user reported that the mixed build worked and asked for the Gotek selector t
 All 21 host tests passed, including validation of a folder target and its boot image order. The selected-game screen and no-reply fallback passed in FS-UAE on Kickstart 1.3 and 2.04. Firmware folder entry and post-reboot selector scope need a real Gotek run.
 
 Verified the launcher and all five copied ADFs on the USB. Checked that every game folder contains exactly its declared disk images in the visible selector entries, then safely ejected the stick.
+
+The user said the per-game selector was much better. Keep the game-scoped disk list as the intended launcher behavior. Exact in-game swap and single-disk check results remain to be recorded.
