@@ -43,7 +43,7 @@ static void number(int x, int y, uint16_t value)
 }
 
 static void result_screen(enum probe_result result, const struct alf_da_status *status,
-                          enum remount_result remount)
+                          enum remount_result remount, enum swap_result swap)
 {
     static const char *const messages[] = {
         "PASS: Direct Access replied",
@@ -77,9 +77,33 @@ static void result_screen(enum probe_result result, const struct alf_da_status *
         line(8, 173, 6, "Data sectors");
         number(120, 173, status->data_sectors);
     }
+#ifdef ALF_GOTEK_SWAP
+    if (swap != SWAP_NOT_SENT) {
+        static const char *const command_messages[] = {
+            "", "Command DMA timed out", "Command reply missing",
+            "Command rejected", "Command accepted"
+        };
+        static const char *const mount_messages[] = {
+            "Mount check skipped", "PASS: " ALF_SWAP_TARGET " mounted",
+            "FAIL: Could not read target", "FAIL: Target sector did not match"
+        };
+        line(8, 189, swap == SWAP_ACK ? 6 : 7, command_messages[swap]);
+        line(8, 207, remount == REMOUNT_OK ? 4 : 7, mount_messages[remount]);
+    } else {
+        line(8, 189, 7, "No selection command sent");
+        if (remount != REMOUNT_NOT_RUN)
+            line(8, 207, remount == REMOUNT_OK ? 4 : 7, remount_messages[remount]);
+    }
+#else
+    (void)swap;
     if (remount != REMOUNT_NOT_RUN)
         line(8, 199, remount == REMOUNT_OK ? 4 : 7, remount_messages[remount]);
+#endif
+#ifdef ALF_GOTEK_SWAP
+    line(8, 234, 3, "Reselect the boot ADF before reset.");
+#else
     line(8, 224, 3, "Reset the Amiga to test again.");
+#endif
 }
 
 #ifdef ALF_UI_SMOKE
@@ -99,6 +123,7 @@ void ui_main(struct IOStdReq *boot_io)
     struct alf_da_status status;
     enum probe_result result;
     enum remount_result remount;
+    enum swap_result swap;
 
     IntuitionBase = (struct IntuitionBase *)OpenLibrary((CONST_STRPTR)"intuition.library", 0);
     GfxBase = (struct GfxBase *)OpenLibrary((CONST_STRPTR)"graphics.library", 0);
@@ -115,10 +140,17 @@ void ui_main(struct IOStdReq *boot_io)
     SetDrMd(port, JAM1);
     SetAPen(port, 0);
     RectFill(port, 0, 0, 319, 255);
+#ifdef ALF_GOTEK_SWAP
+    line(8, 24, 4, "A.L.F. / GOTEK SWAP TEST");
+    line(8, 45, 6, "Target: " ALF_SWAP_TARGET);
+    line(8, 69, 7, "Put both test ADFs in the USB root.");
+    line(8, 86, 6, "Press Enter to switch DF0.");
+#else
     line(8, 24, 4, "A.L.F. / GOTEK TEST");
     line(8, 45, 6, "FlashFloppy Direct Access");
     line(8, 69, 7, "Use only with a Gotek in DF0.");
     line(8, 86, 6, "Press Enter to test (~12 sec).");
+#endif
 
 #ifdef ALF_UI_SMOKE
     checkpoint(0);
@@ -139,13 +171,13 @@ void ui_main(struct IOStdReq *boot_io)
     RectFill(port, 0, 58, 319, 255);
     line(8, 85, 6, "Reading status. Please wait...");
     WaitBlit();
-    result = alf_probe_df0(boot_io, &status, &remount);
+    result = alf_probe_df0(boot_io, &status, &remount, &swap);
     SetAPen(port, 0);
     RectFill(port, 0, 58, 319, 255);
-    result_screen(result, &status, remount);
+    result_screen(result, &status, remount, swap);
 #ifdef ALF_UI_SMOKE
     (void)msg;
-    checkpoint((ULONG)remount << 8 | (ULONG)result);
+    checkpoint((ULONG)swap << 16 | (ULONG)remount << 8 | (ULONG)result);
 #endif
     for (;;) {
         WaitPort(window->UserPort);

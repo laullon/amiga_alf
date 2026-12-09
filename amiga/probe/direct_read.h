@@ -15,7 +15,11 @@ enum remount_result {
     REMOUNT_NOT_RUN, REMOUNT_OK, REMOUNT_READ_ERROR, REMOUNT_WRONG_DISK
 };
 
+enum swap_result {
+    SWAP_NOT_SENT, SWAP_DMA_TIMEOUT, SWAP_NO_ACK, SWAP_REJECTED, SWAP_ACK
+};
+
 enum probe_result alf_probe_df0(struct IOStdReq *boot_io, struct alf_da_status *status,
-                                enum remount_result *remount);
+                                enum remount_result *remount, enum swap_result *swap);
 
 #endif

@@ -10,7 +10,7 @@ The test is for a Gotek booting as DF0. A mechanical floppy drive cannot provide
 
 ## Physical result
 
-On 2026-12-09 the user reported a successful run on their Amiga with a Gotek using an STM32F105. The diagnostic displayed FlashFloppy **3.28**, current slot **7** and **8 data sectors**. The sector count is the size of the Direct Access data window, independent of the number of game disks. The user subsequently reported completing a firmware update. The revised ADF returned `PASS: Boot disk readable again` on the real hardware. The separate Direct Access result and firmware string from this run still need confirmation before the image-selection test.
+On 2026-12-09 the user reported a successful run on their Amiga with a Gotek using an STM32F105. The diagnostic displayed FlashFloppy **3.28**, current slot **7** and **8 data sectors**. The sector count is the size of the Direct Access data window, independent of the number of game disks. The user subsequently reported completing a firmware update. The revised ADF returned `PASS: Boot disk readable again` on the real hardware. The user also confirmed `PASS: Direct Access replied` and FlashFloppy **3.44** on that run. Both the upgraded firmware status and the fresh read of the original ADF passed.
 
 ## Build and verification
 
@@ -34,3 +34,11 @@ The boot loader passes the original trackdisk request. The test verifies its uni
 - Checked controller ownership and cleanup against the Commodore resource interface. [disk.resource Autodocs](https://bastya.net/AmigaDevDocs/disk.html)
 - Checked native seek direction, side selection and MFM sync against the pinned reference selector. [Selector source at f7d5406](https://github.com/keirf/flashfloppy-hxc-file-selector/blob/f7d540627eba90dba1e02778dbfdc372c70fe614/amiga/amiga.c)
 - Checked the status sector and v3.44's framing and version override against FlashFloppy's source. The physical pass was on v3.28. [Pinned FlashFloppy source at 469781f](https://github.com/keirf/FlashFloppy/blob/469781f68982f5d96c259f23b8869cd0776816cd/src/image/da.c) · [FlashFloppy v3.44 DA source](https://github.com/keirf/flashfloppy/blob/v3.44/src/image/da.c)
+
+## Switch to a second ADF
+
+Build with `python3 tools/build_ui.py --gotek-swap`. With the Gotek in native navigation mode, place `build/ALF-GOTEK-SWAP.adf` and `build/ALFTGT.ADF` in the USB root with those names. Select the swap-test ADF as DF0, boot the Amiga and press Enter. Leave the Gotek on that selection until the test finishes. Report the command result and whether the screen says `PASS: ALFTGT.ADF mounted`. Reselect the launcher or diagnostic on the Gotek before resetting, because `ALFTGT.ADF` is a synthetic data disk.
+
+On a valid CRC-checked status reply, the swap build sends one FlashFloppy `SELECT_NAME` command to virtual sector zero. It checks for a reply with the command counter advanced by one and reports the acknowledgement separately from the result of reading the disk. After seeking back to track zero, it attempts up to three uncached reads and checks all 512 bytes of the synthetic target sector. This verifies which image is actually readable. The command can cause FlashFloppy to save the newly selected image in its normal startup configuration. The swap test sends no USB-sector write command and the separate regular UI and read-only diagnostic do not switch images. An uppercase 8.3 target name avoids relying on long-name handling or case conversion, which matters because 3.44's lookup compares the name bytes. [3.44 command and named-sector framing](https://github.com/keirf/flashfloppy/blob/v3.44/src/image/da.c) · [3.44 name lookup and selection persistence](https://github.com/keirf/flashfloppy/blob/v3.44/src/main.c)
+
+The host test checks the command payload, MFM words and CRC against a fixed vector. In FS-UAE on Kickstart 1.3 and 2.04, the swap build received no status from a plain ADF, skipped the command and reread the original boot block. The accepted-command and mounted-target paths are pending a physical Gotek run.

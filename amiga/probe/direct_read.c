@@ -1,4 +1,4 @@
-/* Read-only DA transport for an Amiga booted from a Gotek in DF0. */
+/* DA diagnostics for an Amiga booted from a Gotek in DF0. */
 #include <devices/trackdisk.h>
 #include <exec/execbase.h>
 #include <exec/memory.h>
@@ -51,14 +51,9 @@ static void step(void)
     WaitTOF();
 }
 
-static int capture(uint16_t *words)
+static int wait_disk_dma(void)
 {
     unsigned int frame;
-    const UWORD length = 0x8000u | CAPTURE_WORDS; /* DMA enabled, write bit clear. */
-    custom->intreq = DISK_IRQS;
-    custom->dskpt = words;
-    custom->dsklen = length;
-    custom->dsklen = length;
     for (frame = 0; frame < DMA_TIMEOUT_FRAMES; frame++) {
         if (custom->intreqr & INTF_DSKBLK)
             break;
@@ -68,7 +63,54 @@ static int capture(uint16_t *words)
     return frame < DMA_TIMEOUT_FRAMES;
 }
 
-static enum probe_result read_status(uint16_t *words, struct alf_da_status *status)
+static int capture(uint16_t *words)
+{
+    const UWORD length = 0x8000u | CAPTURE_WORDS; /* DMA enabled, write bit clear. */
+    custom->adkcon = DISK_CONTROL;
+    custom->adkcon = ADKF_SETCLR | ADKF_FAST | ADKF_WORDSYNC;
+    custom->dsksync = 0x4489;
+    custom->intreq = DISK_IRQS;
+    custom->dskpt = words;
+    custom->dsklen = length;
+    custom->dsklen = length;
+    return wait_disk_dma();
+}
+
+#ifdef ALF_GOTEK_SWAP
+/* Called once, with the controller owned and cylinder 255 confirmed by a
+ * valid Direct Access status sector. This writes virtual sector zero only. */
+static enum swap_result select_target(uint16_t *words, uint8_t command_count)
+{
+    uint8_t payload[ALF_DA_SECTOR_SIZE];
+    const UWORD length = 0xc000u | ALF_MFM_COMMAND_WORDS;
+    unsigned int attempt;
+
+    if (alf_da_encode_name(payload, sizeof(payload), ALF_SWAP_TARGET)
+        || alf_mfm_command(words, CAPTURE_WORDS, payload))
+        return SWAP_NOT_SENT;
+
+    custom->intreq = DISK_IRQS;
+    custom->adkcon = DISK_CONTROL;
+    custom->adkcon = ADKF_SETCLR | ADKF_FAST | ADKF_MFMPREC;
+    custom->dskpt = words;
+    custom->dsklen = length;
+    custom->dsklen = length;
+    if (!wait_disk_dma())
+        return SWAP_DMA_TIMEOUT;
+
+    frames(2);
+    for (attempt = 0; attempt < 2; attempt++) {
+        struct alf_da_status reply;
+        if (capture(words) && alf_mfm_status(words, CAPTURE_WORDS, &reply) == 0
+            && reply.command_count == (uint8_t)(command_count + 1))
+            return reply.command_status == 0 ? SWAP_ACK : SWAP_REJECTED;
+    }
+    return SWAP_NO_ACK;
+}
+#endif
+
+static enum probe_result read_status(uint16_t *words, struct alf_da_status *status,
+                                     enum swap_result *swap)
 {
     unsigned int cylinder, attempt;
     UWORD original_disk_control = custom->adkconr & DISK_CONTROL;
@@ -76,6 +118,9 @@ static enum probe_result read_status(uint16_t *words, struct alf_da_status *stat
     UBYTE idle = saved_port | DRIVE_SELECTS | CIAF_DSKMOTOR | CIAF_DSKSTEP;
     enum probe_result result = PROBE_START_TRACK;
 
+#ifndef ALF_GOTEK_SWAP
+    (void)swap;
+#endif
     custom->intena = DISK_IRQS;
     custom->dmacon = DMAF_SETCLR | DMAF_DISK;
     custom->dsklen = DSKDMAOFF;
@@ -90,14 +135,14 @@ static enum probe_result read_status(uint16_t *words, struct alf_da_status *stat
             step();
         frames(2);
 
-        custom->adkcon = DISK_CONTROL;
-        custom->adkcon = ADKF_SETCLR | ADKF_FAST | ADKF_WORDSYNC;
-        custom->dsksync = 0x4489;
         result = PROBE_TIMEOUT;
         for (attempt = 0; attempt < 2; attempt++) {
             if (capture(words)) {
                 if (alf_mfm_status(words, CAPTURE_WORDS, status) == 0) {
                     result = PROBE_OK;
+#ifdef ALF_GOTEK_SWAP
+                    *swap = select_target(words, status->command_count);
+#endif
                     break;
                 }
                 result = PROBE_NO_STATUS;
@@ -124,7 +169,7 @@ static enum probe_result read_status(uint16_t *words, struct alf_da_status *stat
     return result;
 }
 
-static int read_boot_block(struct IOStdReq *io, void *buffer)
+static int read_disk_start(struct IOStdReq *io, void *buffer, ULONG bytes)
 {
     /* A cached boot track would give a false pass after leaving DA. */
     io->io_Command = CMD_CLEAR;
@@ -133,8 +178,8 @@ static int read_boot_block(struct IOStdReq *io, void *buffer)
     io->io_Command = CMD_READ;
     io->io_Data = buffer;
     io->io_Offset = 0;
-    io->io_Length = BOOT_BLOCK_BYTES;
-    return !DoIO((struct IORequest *)io) && io->io_Actual == BOOT_BLOCK_BYTES;
+    io->io_Length = bytes;
+    return !DoIO((struct IORequest *)io) && io->io_Actual == bytes;
 }
 
 static int stop_motor(struct IOStdReq *io)
@@ -148,7 +193,7 @@ static enum remount_result verify_boot_block(struct IOStdReq *io, uint8_t *actua
                                                const uint8_t *expected)
 {
     unsigned int i;
-    if (!read_boot_block(io, actual))
+    if (!read_disk_start(io, actual, BOOT_BLOCK_BYTES))
         return REMOUNT_READ_ERROR;
     for (i = 0; i < BOOT_BLOCK_BYTES; i++) {
         if (actual[i] != expected[i])
@@ -157,8 +202,30 @@ static enum remount_result verify_boot_block(struct IOStdReq *io, uint8_t *actua
     return REMOUNT_OK;
 }
 
+#ifdef ALF_GOTEK_SWAP
+static enum remount_result verify_target(struct IOStdReq *io, uint8_t *buffer)
+{
+    static const uint8_t expected[ALF_DA_SECTOR_SIZE] = ALF_SWAP_MARKER;
+    enum remount_result result = REMOUNT_READ_ERROR;
+    unsigned int attempt;
+    for (attempt = 0; attempt < 3; attempt++) {
+        unsigned int i;
+        frames(10);
+        if (!read_disk_start(io, buffer, sizeof(expected)))
+            continue;
+        for (i = 0; i < sizeof(expected) && buffer[i] == expected[i]; i++)
+            ;
+        if (i == sizeof(expected))
+            return REMOUNT_OK;
+        result = REMOUNT_WRONG_DISK;
+    }
+    return result;
+}
+#endif
+
 static enum probe_result probe_with_port(struct IOStdReq *boot_io, struct MsgPort *port,
-                                          struct alf_da_status *status, enum remount_result *remount)
+                                          struct alf_da_status *status, enum remount_result *remount,
+                                         enum swap_result *swap)
 {
     static struct IOStdReq df0;
     static struct DiscResourceUnit owner;
@@ -185,7 +252,7 @@ static enum probe_result probe_with_port(struct IOStdReq *boot_io, struct MsgPor
         return PROBE_MEMORY;
 
     boot_block = (uint8_t *)(words + CAPTURE_WORDS);
-    if (!read_boot_block(boot_io, boot_block)) {
+    if (!read_disk_start(boot_io, boot_block, BOOT_BLOCK_BYTES)) {
         stop_motor(boot_io);
         result = PROBE_BOOT_READ;
         goto release_buffer;
@@ -206,10 +273,15 @@ static enum probe_result probe_with_port(struct IOStdReq *boot_io, struct MsgPor
         WaitPort(port);
         GetMsg(port);
     }
-    result = read_status(words, status);
+    result = read_status(words, status, swap);
     GiveUnit();
     if (result == PROBE_OK || result == PROBE_TIMEOUT || result == PROBE_NO_STATUS) {
-        *remount = verify_boot_block(boot_io, (uint8_t *)words, boot_block);
+#ifdef ALF_GOTEK_SWAP
+        if (*swap != SWAP_NOT_SENT)
+            *remount = verify_target(boot_io, (uint8_t *)words);
+        else
+#endif
+            *remount = verify_boot_block(boot_io, (uint8_t *)words, boot_block);
         stop_motor(boot_io);
     }
 release_buffer:
@@ -219,12 +291,13 @@ release_buffer:
 }
 
 enum probe_result alf_probe_df0(struct IOStdReq *boot_io, struct alf_da_status *status,
-                                enum remount_result *remount)
+                                enum remount_result *remount, enum swap_result *swap)
 {
     struct MsgPort port;
     LONG bit = AllocSignal(-1);
     enum probe_result result;
     *remount = REMOUNT_NOT_RUN;
+    *swap = SWAP_NOT_SENT;
     if (bit < 0)
         return PROBE_RESOURCE;
     port.mp_Node.ln_Type = NT_MSGPORT;
@@ -235,7 +308,7 @@ enum probe_result alf_probe_df0(struct IOStdReq *boot_io, struct alf_da_status *
     port.mp_MsgList.lh_Tail = 0;
     port.mp_MsgList.lh_TailPred = (struct Node *)&port.mp_MsgList.lh_Head;
 
-    result = probe_with_port(boot_io, &port, status, remount);
+    result = probe_with_port(boot_io, &port, status, remount, swap);
     FreeSignal(bit);
     return result;
 }

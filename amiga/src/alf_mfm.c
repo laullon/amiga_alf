@@ -65,3 +65,41 @@ int alf_mfm_status(const uint16_t *words, size_t count, struct alf_da_status *ou
     }
     return -1;
 }
+
+static uint16_t encode_mfm(uint8_t byte, unsigned int *previous)
+{
+    unsigned int mask;
+    uint16_t word = 0;
+    for (mask = 128; mask; mask >>= 1) {
+        unsigned int data = (byte & mask) != 0;
+        word = (word << 2) | ((!*previous && !data) << 1) | data;
+        *previous = data;
+    }
+    return word;
+}
+
+int alf_mfm_command(uint16_t *words, size_t count, const uint8_t *payload)
+{
+    unsigned int i, previous = 1;
+    uint16_t crc = 0xffffu;
+    if (!words || count < ALF_MFM_COMMAND_WORDS || !payload)
+        return -1;
+    for (i = 0; i < 12; i++)
+        *words++ = 0xaaaau;
+    for (i = 0; i < 3; i++) {
+        *words++ = 0x4489u;
+        crc = crc_byte(crc, 0xa1u);
+    }
+    *words++ = encode_mfm(0x01u, &previous);
+    *words++ = encode_mfm(0, &previous);
+    crc = crc_byte(crc_byte(crc, 0x01u), 0);
+    for (i = 0; i < ALF_DA_SECTOR_SIZE; i++) {
+        *words++ = encode_mfm(payload[i], &previous);
+        crc = crc_byte(crc, payload[i]);
+    }
+    *words++ = encode_mfm((uint8_t)(crc >> 8), &previous);
+    *words++ = encode_mfm((uint8_t)crc, &previous);
+    for (i = 0; i < 4; i++)
+        *words++ = encode_mfm(0x4eu, &previous);
+    return 0;
+}

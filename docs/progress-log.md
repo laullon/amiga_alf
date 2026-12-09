@@ -103,3 +103,9 @@ The user reported completing the firmware update. The revised diagnostic clears 
 FS-UAE with Kickstart 1.3 and 2.04 gave the expected no-reply result on an ordinary emulated disk and successfully reread the same boot block. The test image SHA-256 is `7061910671011dbd4388f9cabfe97fb8ae6dd58c5a73e908b1dbd0c3c3f23aaf`. The updated firmware string and first physical reread are pending. [CMD_CLEAR Autodoc](https://d0.se/autodocs/trackdisk.device/CMD_CLEAR)
 
 The user then reported `PASS: Boot disk readable again` on the physical Amiga, confirming the fresh read matched the original boot block. Only the disk-reread result was reported for this run. The separate Direct Access result and updated firmware version are still pending.
+
+## 2026-12-09 — FlashFloppy 3.44 pass and image-switch test
+
+The user confirmed `PASS: Direct Access replied` with FlashFloppy 3.44, in addition to the prior boot-disk reread pass from the same run. This closes the physical status-and-return check for this Gotek.
+
+Built a separate swap diagnostic targeting the synthetic uppercase short filename `ALFTGT.ADF`. The Amiga confirms valid Direct Access status before transmitting one named-sector-zero command. It then verifies acknowledgement and uncached target-sector data independently. Retained the read-only diagnostic as the default Gotek test. All 18 host tests passed, including a fixed command/CRC vector. The swap build on both Kickstarts skipped transmission when no Direct Access status was available in FS-UAE and reread the original disk. Both 880 KiB ADFs were built locally. First physical command acceptance and target mount are pending.

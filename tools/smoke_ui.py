@@ -49,16 +49,17 @@ def verify_frame_changes(out):
     print('Verified selection, dialog restoration and favourite frame differences', flush=True)
 
 
-def run(kickstart, out=None, gotek_test=False):
-    mode = ('gotek-' if gotek_test else '') + kickstart.stem
+def run(kickstart, out=None, gotek_test=False, gotek_swap=False):
+    probe = 'gotek-swap' if gotek_swap else 'gotek-test' if gotek_test else ''
+    mode = (probe + '-' if probe else '') + kickstart.stem
     out = (out or ROOT / 'build' / f'screenshots-{mode}').resolve()
     if any(char.isspace() for char in str(out)):
         raise ValueError('the emulator debugger requires an output path without spaces')
     out.mkdir(parents=True, exist_ok=True)
-    image_name = 'ALF-GOTEK-TEST-smoke.adf' if gotek_test else 'ALF-UI-smoke.adf'
+    image_name = f'ALF-{probe.upper() or "UI"}-smoke.adf'
     image = ROOT / 'build' / image_name
     if not image.is_file():
-        option = ' --gotek-test' if gotek_test else ''
+        option = f' --{probe}' if probe else ''
         raise ValueError(f'run python3 tools/build_ui.py --smoke{option} first')
     if not kickstart.is_file():
         raise ValueError('Kickstart file does not exist')
@@ -94,7 +95,7 @@ def run(kickstart, out=None, gotek_test=False):
         process.stdin.write((command + '\n').encode())
         process.stdin.flush()
 
-    stages = ['ready', 'result'] if gotek_test else [
+    stages = ['ready', 'result'] if probe else [
         'menu', 'selected', 'launch', 'dismiss', 'favourite', 'empty', 'mouse', 'scroll']
     scanlines = {}
     try:
@@ -124,11 +125,13 @@ def run(kickstart, out=None, gotek_test=False):
         process.wait(timeout=15)
         if process.returncode:
             raise RuntimeError(f'emulator exit {process.returncode}')
-        if gotek_test:
+        if probe:
             # FS-UAE has an ordinary floppy image. Both raw-read timeout and
             # a completed read without a DA status are expected negative cases.
             result = scanlines['result'] & 255
-            remount = scanlines['result'] >> 8
+            remount = (scanlines['result'] >> 8) & 255
+            if scanlines['result'] >> 16:
+                raise RuntimeError('diagnostic tried to switch images without a DA reply')
             if result not in (6, 7):
                 raise RuntimeError(f'unexpected diagnostic result {result}')
             if remount != 1:
@@ -156,9 +159,11 @@ if __name__ == '__main__':
     parser.add_argument('--kickstart', type=Path, default=ROOT / '.local/roms/kick34005.A500',
                         help='path to the local Kickstart ROM')
     parser.add_argument('--output', type=Path, help='directory for captures and timing')
-    parser.add_argument('--gotek-test', action='store_true', help='exercise the diagnostic on an ordinary emulated floppy')
+    targets = parser.add_mutually_exclusive_group()
+    targets.add_argument('--gotek-test', action='store_true', help='exercise the diagnostic on an ordinary emulated floppy')
+    targets.add_argument('--gotek-swap', action='store_true', help='verify that swap is skipped without DA')
     args = parser.parse_args()
     try:
-        run(args.kickstart, args.output, args.gotek_test)
+        run(args.kickstart, args.output, args.gotek_test, args.gotek_swap)
     except (OSError, ValueError, RuntimeError, TimeoutError) as error:
         raise SystemExit(f'ui-smoke: {error}')

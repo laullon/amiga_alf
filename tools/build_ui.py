@@ -9,6 +9,8 @@ import subprocess
 
 ROOT = Path(__file__).resolve().parents[1]
 DEFAULT_TOOLCHAIN = ROOT / '.local/toolchain/m68k-amigaos-gcc-16.2'
+SWAP_TARGET = 'ALFTGT.ADF'
+SWAP_MARKER = b'A.L.F. Gotek swap target v1'
 
 
 def validate_hunks(data):
@@ -93,7 +95,7 @@ def disk_image(boot, payload):
     return bytes(image)
 
 
-def build(toolchain, smoke=False, gotek_test=False):
+def build(toolchain, smoke=False, gotek_test=False, gotek_swap=False):
     out = ROOT / 'build'
     out.mkdir(exist_ok=True)
     compiler = toolchain / 'bin/m68k-amigaos-gcc'
@@ -101,11 +103,15 @@ def build(toolchain, smoke=False, gotek_test=False):
     common = [str(compiler), '-m68000', '-mcrt=nix13']
     if smoke:
         common.append('-DALF_UI_SMOKE')
-    if gotek_test:
+    if gotek_test or gotek_swap:
         name, target = 'gotek-test', 'ALF-GOTEK-TEST'
         sources = ['amiga/probe/main.c', 'amiga/probe/direct_read.c',
                    'amiga/src/alf_mfm.c', 'amiga/src/alf_da.c']
         common.append('-DALF_GOTEK_TEST')
+        if gotek_swap:
+            name, target = 'gotek-swap', 'ALF-GOTEK-SWAP'
+            common.extend(['-DALF_GOTEK_SWAP', f'-DALF_SWAP_TARGET="{SWAP_TARGET}"',
+                           f'-DALF_SWAP_MARKER="{SWAP_MARKER.decode()}"'])
     else:
         name, target = 'ui', 'ALF-UI'
         sources = ['amiga/ui/model.c', 'amiga/ui/main.c', 'amiga/ui/compact_font.c']
@@ -123,7 +129,7 @@ def build(toolchain, smoke=False, gotek_test=False):
     subprocess.run([str(objcopy), '-O', 'binary', 'build/bootblock.o', 'build/bootblock.bin'],
                    cwd=ROOT, check=True)
     payload = executable.read_bytes()
-    if gotek_test and len(payload) > (22 - 1) * 512:
+    if (gotek_test or gotek_swap) and len(payload) > (22 - 1) * 512:
         raise ValueError('Gotek test must boot entirely from cylinder zero')
     image = disk_image((out / 'bootblock.bin').read_bytes(), payload)
     (out / (target + '.adf')).write_bytes(image)
@@ -132,6 +138,10 @@ def build(toolchain, smoke=False, gotek_test=False):
     result = {'compiler': version, 'target': target, 'smoke_probe': smoke,
               'payload_bytes': len(payload), 'adf_bytes': len(image),
               'sha256': hashlib.sha256(image).hexdigest(), **validate_hunks(payload)}
+    if gotek_swap and not smoke:
+        target_disk = SWAP_MARKER.ljust(len(image), b'\0')
+        (out / SWAP_TARGET).write_bytes(target_disk)
+        result['fixture'] = {'filename': SWAP_TARGET, 'sha256': hashlib.sha256(target_disk).hexdigest()}
     (out / (name + '-build.json')).write_text(json.dumps(result, indent=2) + '\n')
     print(json.dumps(result, indent=2))
 
@@ -141,9 +151,11 @@ if __name__ == '__main__':
     parser.add_argument('--toolchain', type=Path,
                         default=Path(os.environ.get('ALF_TOOLCHAIN', DEFAULT_TOOLCHAIN)))
     parser.add_argument('--smoke', action='store_true', help='emulator-only framebuffer probe')
-    parser.add_argument('--gotek-test', action='store_true', help='build the read-only DF0 diagnostic disk')
+    targets = parser.add_mutually_exclusive_group()
+    targets.add_argument('--gotek-test', action='store_true', help='build the read-only DF0 diagnostic disk')
+    targets.add_argument('--gotek-swap', action='store_true', help='build the named-image swap test and target ADF')
     args = parser.parse_args()
     try:
-        build(args.toolchain.resolve(), args.smoke, args.gotek_test)
+        build(args.toolchain.resolve(), args.smoke, args.gotek_test, args.gotek_swap)
     except (OSError, ValueError, subprocess.CalledProcessError) as error:
         parser.exit(1, f'build-ui: {error}\n')

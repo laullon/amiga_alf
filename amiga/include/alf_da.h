@@ -16,5 +16,6 @@ struct alf_da_status {
  * Payload only: the transport must provide MFM framing, CRC and timeouts.
  * selected_slot describes the DA logical selection, not mount completion. */
 int alf_da_encode(uint8_t *sector, size_t length, uint8_t command, uint32_t value);
+int alf_da_encode_name(uint8_t *sector, size_t length, const char *name);
 int alf_da_decode(const uint8_t *sector, size_t length, struct alf_da_status *out);
 #endif

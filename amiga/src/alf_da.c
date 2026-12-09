@@ -1,4 +1,5 @@
 #include "alf_da.h"
+enum { SELECT_NAME = 10, MAX_IMAGE_NAME = 255 };
 static const uint8_t signature[8] = {'H','x','C','F','E','D','A',0};
 
 int alf_da_encode(uint8_t *sector, size_t length, uint8_t command, uint32_t value)
@@ -22,6 +23,25 @@ int alf_da_encode(uint8_t *sector, size_t length, uint8_t command, uint32_t valu
         sector[9+i] = (uint8_t)(value >> (8*i));
     if (command == ALF_DA_SET_LBA)
         sector[13] = 0xa5; /* matches the reference selector */
+    return 0;
+}
+
+int alf_da_encode_name(uint8_t *sector, size_t length, const char *name)
+{
+    size_t i, name_length = 0;
+    if (!sector || length != ALF_DA_SECTOR_SIZE || !name)
+        return -1;
+    while (name_length <= MAX_IMAGE_NAME && name[name_length])
+        name_length++;
+    if (!name_length || name_length > MAX_IMAGE_NAME)
+        return -1;
+    for (i = 0; i < sizeof(signature); i++)
+        sector[i] = signature[i];
+    sector[8] = SELECT_NAME;
+    for (i = 0; i < name_length; i++)
+        sector[9+i] = (uint8_t)name[i];
+    for (i = 9 + name_length; i < length; i++)
+        sector[i] = 0;
     return 0;
 }
 

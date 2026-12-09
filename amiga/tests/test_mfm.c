@@ -31,6 +31,28 @@ static uint16_t *field(uint16_t *out, const uint8_t *bytes, size_t count, uint16
     return out;
 }
 
+static void test_command(void)
+{
+    static const uint8_t expected[514] = {1, 0, 'H', 'x', 'C', 'F', 'E', 'D',
+        'A', 0, 10, 'A', 'L', 'F', 'T', 'G', 'T', '.', 'A', 'D', 'F', 0};
+    uint16_t words[ALF_MFM_COMMAND_WORDS], reference[ALF_MFM_COMMAND_WORDS];
+    uint8_t packet[ALF_DA_SECTOR_SIZE];
+    unsigned int i;
+
+    assert(alf_da_encode_name(packet, sizeof(packet), "") == -1);
+    assert(alf_da_encode_name(packet, sizeof(packet) - 1, "ALFTGT.ADF") == -1);
+    assert(alf_da_encode_name(packet, sizeof(packet), "ALFTGT.ADF") == 0);
+    assert(memcmp(expected + 2, packet, sizeof(packet)) == 0);
+    assert(alf_mfm_command(words, ALF_MFM_COMMAND_WORDS - 1, packet) == -1);
+    assert(alf_mfm_command(words, ALF_MFM_COMMAND_WORDS, packet) == 0);
+    for (i = 0; i < 12; i++)
+        assert(words[i] == 0xaaaa);
+    /* Golden CRC is calculated independently using Python binascii.crc_hqx. */
+    field(reference + 12, expected, sizeof(expected), 0x79d3);
+    for (i = 12; i < ALF_MFM_COMMAND_WORDS - 4; i++)
+        assert(words[i] == reference[i]);
+}
+
 int main(void)
 {
     uint16_t track[1400] = {0};
@@ -68,5 +90,6 @@ int main(void)
     data[1] = 'Y';
     field(after_id + 34, data, sizeof(data), 0x144a);
     assert(alf_mfm_status(track, after_data - track, &status) == -1);
+    test_command();
     return 0;
 }
