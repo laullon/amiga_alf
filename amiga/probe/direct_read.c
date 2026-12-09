@@ -88,16 +88,14 @@ static int capture(uint16_t *words)
 }
 
 #ifdef ALF_GOTEK_SWAP
-/* Called once, with the controller owned and cylinder 255 confirmed by a
- * valid Direct Access status sector. This writes virtual sector zero only. */
-static enum swap_result select_target(uint16_t *words, uint8_t command_count, const char *name)
+/* Commands are sent only to virtual sector zero after a valid status reply. */
+static enum swap_result send_command(uint16_t *words, const uint8_t *payload, uint8_t command_count,
+                                     struct alf_da_status *reply)
 {
-    uint8_t payload[ALF_DA_SECTOR_SIZE];
     const UWORD length = 0xc000u | ALF_MFM_COMMAND_WORDS;
     unsigned int attempt;
 
-    if (alf_da_encode_name(payload, sizeof(payload), name)
-        || alf_mfm_command(words, CAPTURE_WORDS, payload))
+    if (alf_mfm_command(words, CAPTURE_WORDS, payload))
         return SWAP_NOT_SENT;
 
     custom->intreq = DISK_IRQS;
@@ -111,17 +109,74 @@ static enum swap_result select_target(uint16_t *words, uint8_t command_count, co
 
     frames(2);
     for (attempt = 0; attempt < 2; attempt++) {
-        struct alf_da_status reply;
-        if (capture(words) && alf_mfm_status(words, CAPTURE_WORDS, &reply) == 0
-            && reply.command_count == (uint8_t)(command_count + 1))
-            return reply.command_status == 0 ? SWAP_ACK : SWAP_REJECTED;
+        if (capture(words) && alf_mfm_status(words, CAPTURE_WORDS, reply) == 0
+            && reply->command_count == (uint8_t)(command_count + 1))
+            return reply->command_status == 0 ? SWAP_ACK : SWAP_REJECTED;
     }
     return SWAP_NO_ACK;
+}
+
+static enum swap_result select_target(uint16_t *words, uint8_t command_count, const char *name)
+{
+    uint8_t payload[ALF_DA_SECTOR_SIZE];
+    struct alf_da_status reply;
+    if (alf_da_encode_name(payload, sizeof(payload), name))
+        return SWAP_NOT_SENT;
+    return send_command(words, payload, command_count, &reply);
+}
+
+#endif
+
+struct catalog_request;
+#ifdef ALF_USB_CATALOG
+struct catalog_request {
+    char *text;
+    size_t capacity, *length;
+    enum alf_catalog_read_result result;
+};
+
+struct da_window {
+    uint16_t *words;
+    uint32_t base;
+    uint8_t command_count;
+    int cached;
+};
+
+static int read_usb_sector(void *context, uint32_t lba, uint8_t *sector)
+{
+    struct da_window *window = context;
+    uint32_t base = lba & ~UINT32_C(7);
+    uint8_t index = (uint8_t)(lba - base + 1);
+    unsigned int attempt;
+
+    if (!window->cached || base != window->base) {
+        uint8_t command[ALF_DA_SECTOR_SIZE];
+        struct alf_da_status reply;
+        window->cached = 0;
+        if (alf_da_encode(command, sizeof(command), ALF_DA_SET_LBA, base)
+            || send_command(window->words, command, window->command_count, &reply) != SWAP_ACK
+            || reply.lba != base || reply.data_sectors != 8)
+            return -1;
+        window->command_count = reply.command_count;
+        window->base = base;
+        /* Read a fresh revolution after the firmware has acknowledged the LBA. */
+    } else if (alf_mfm_sector(window->words, CAPTURE_WORDS, index, sector) == 0) {
+        return 0;
+    }
+
+    for (attempt = 0; attempt < 2; attempt++) {
+        if (capture(window->words) && alf_mfm_sector(window->words, CAPTURE_WORDS, index, sector) == 0) {
+            window->cached = 1;
+            return 0;
+        }
+    }
+    return -1;
 }
 #endif
 
 static enum probe_result read_status(uint16_t *words, struct alf_da_status *status,
-                                     enum swap_result *swap, const struct alf_launch_target *target)
+                                     enum swap_result *swap, const struct alf_launch_target *target,
+                                     struct catalog_request *catalog)
 {
     unsigned int cylinder, attempt;
     UWORD original_disk_control = custom->adkconr & DISK_CONTROL;
@@ -132,6 +187,9 @@ static enum probe_result read_status(uint16_t *words, struct alf_da_status *stat
 #ifndef ALF_GOTEK_SWAP
     (void)swap;
     (void)target;
+#endif
+#ifndef ALF_USB_CATALOG
+    (void)catalog;
 #endif
     custom->intena = DISK_IRQS;
     custom->dmacon = DMAF_SETCLR | DMAF_DISK;
@@ -152,6 +210,14 @@ static enum probe_result read_status(uint16_t *words, struct alf_da_status *stat
             if (capture(words)) {
                 if (alf_mfm_status(words, CAPTURE_WORDS, status) == 0) {
                     result = PROBE_OK;
+#ifdef ALF_USB_CATALOG
+                    if (catalog) {
+                        struct da_window window = {words, 0, status->command_count, 0};
+                        catalog->result = alf_catalog_read(read_usb_sector, &window, catalog->text,
+                                                           catalog->capacity, catalog->length);
+                        break;
+                    }
+#endif
 #ifdef ALF_GOTEK_SWAP
                     const char *name = ALF_SWAP_TARGET;
                     if (target)
@@ -282,7 +348,8 @@ int alf_boot_target_mounted(struct IOStdReq *boot_io)
 
 static enum probe_result probe_with_port(struct IOStdReq *boot_io, struct MsgPort *port,
                                           struct alf_da_status *status, enum remount_result *remount,
-                                         enum swap_result *swap, const struct alf_launch_target *target)
+                                         enum swap_result *swap, const struct alf_launch_target *target,
+                                         struct catalog_request *catalog)
 {
     static struct IOStdReq df0;
     static struct DiscResourceUnit owner;
@@ -330,7 +397,7 @@ static enum probe_result probe_with_port(struct IOStdReq *boot_io, struct MsgPor
         WaitPort(port);
         GetMsg(port);
     }
-    result = read_status(words, status, swap, target);
+    result = read_status(words, status, swap, target, catalog);
     GiveUnit();
     if (result == PROBE_OK || result == PROBE_TIMEOUT || result == PROBE_NO_STATUS) {
 #ifdef ALF_GOTEK_SWAP
@@ -347,9 +414,9 @@ release_buffer:
     return result;
 }
 
-enum probe_result alf_probe_df0(struct IOStdReq *boot_io, struct alf_da_status *status,
+static enum probe_result run_df0(struct IOStdReq *boot_io, struct alf_da_status *status,
                                 enum remount_result *remount, enum swap_result *swap,
-                                const struct alf_launch_target *target)
+                                const struct alf_launch_target *target, struct catalog_request *catalog)
 {
     struct MsgPort port;
     LONG bit = AllocSignal(-1);
@@ -366,7 +433,30 @@ enum probe_result alf_probe_df0(struct IOStdReq *boot_io, struct alf_da_status *
     port.mp_MsgList.lh_Tail = 0;
     port.mp_MsgList.lh_TailPred = (struct Node *)&port.mp_MsgList.lh_Head;
 
-    result = probe_with_port(boot_io, &port, status, remount, swap, target);
+    result = probe_with_port(boot_io, &port, status, remount, swap, target, catalog);
     FreeSignal(bit);
     return result;
 }
+
+enum probe_result alf_probe_df0(struct IOStdReq *boot_io, struct alf_da_status *status,
+                                enum remount_result *remount, enum swap_result *swap,
+                                const struct alf_launch_target *target)
+{
+    return run_df0(boot_io, status, remount, swap, target, 0);
+}
+
+#ifdef ALF_USB_CATALOG
+enum alf_catalog_read_result alf_df0_read_catalog(struct IOStdReq *boot_io, char *text,
+                                                 size_t capacity, size_t *length)
+{
+    struct catalog_request request = {text, capacity, length, ALF_CATALOG_NOT_READ};
+    struct alf_da_status status;
+    enum remount_result remount;
+    enum swap_result swap;
+    if (run_df0(boot_io, &status, &remount, &swap, 0, &request) != PROBE_OK)
+        return ALF_CATALOG_NOT_READ;
+    if (remount != REMOUNT_OK)
+        return ALF_CATALOG_IO;
+    return request.result;
+}
+#endif

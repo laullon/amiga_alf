@@ -56,6 +56,8 @@ def run(kickstart, out=None, probe='', boot_target=False):
         raise ValueError('the emulator debugger requires an output path without spaces')
     out.mkdir(parents=True, exist_ok=True)
     image_name = 'ALFBOOT-smoke.adf' if boot_target else f'ALF-{probe.upper() or "UI"}-smoke.adf'
+    if probe == 'usb-catalog':
+        image_name = 'ALFRUN-smoke.adf'
     if probe == 'gotek-games':
         image_name = 'ALFGAMES-smoke.adf'
     image = ROOT / 'build' / image_name
@@ -100,7 +102,7 @@ def run(kickstart, out=None, probe='', boot_target=False):
 
     stages = ['ready', 'result'] if probe else [
         'menu', 'selected', 'launch', 'dismiss', 'favourite', 'empty', 'mouse', 'scroll']
-    if probe in ('gotek-launcher', 'gotek-games'):
+    if probe in ('gotek-launcher', 'gotek-games', 'usb-catalog'):
         stages = ['menu', 'result', 'dismiss']
     if boot_target:
         stages = ['before-reboot', 'after-reboot']
@@ -149,7 +151,7 @@ def run(kickstart, out=None, probe='', boot_target=False):
                 raise RuntimeError(f'unexpected diagnostic result {result}')
             if remount != 1:
                 raise RuntimeError(f'fresh boot-block reread failed ({remount})')
-            if probe in ('gotek-launcher', 'gotek-games'):
+            if probe in ('gotek-launcher', 'gotek-games', 'usb-catalog'):
                 for plane in range(3):
                     if (out / f'menu-p{plane}.bin').read_bytes() != (out / f'dismiss-p{plane}.bin').read_bytes():
                         raise RuntimeError('dismissing the launch error did not restore the graphics')
@@ -183,6 +185,7 @@ if __name__ == '__main__':
     targets.add_argument('--gotek-boot', dest='probe', action='store_const', const='gotek-boot', help='verify no reboot is attempted without a mount')
     targets.add_argument('--gotek-launcher', dest='probe', action='store_const', const='gotek-launcher', help='exercise launch and error dismissal from the graphical menu')
     targets.add_argument('--gotek-games', dest='probe', action='store_const', const='gotek-games', help='exercise the selected game launch and failure handling')
+    targets.add_argument('--usb-catalog', dest='probe', action='store_const', const='usb-catalog', help='exercise runtime catalog parsing and launch in FS-UAE')
     targets.add_argument('--boot-target', action='store_true', help='verify a software reset boots the target ADF again')
     args = parser.parse_args()
     try:

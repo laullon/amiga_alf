@@ -151,3 +151,9 @@ All 21 host tests passed, including validation of a folder target and its boot i
 Verified the launcher and all five copied ADFs on the USB. Checked that every game folder contains exactly its declared disk images in the visible selector entries, then safely ejected the stick.
 
 The user said the per-game selector was much better. Keep the game-scoped disk list as the intended launcher behavior. Exact in-game swap and single-disk check results remain to be recorded.
+
+## 2026-12-09 — Load an external game catalog
+
+The user requested a separate catalog file. Added a reusable `ALFRUN.ADF` with no embedded games and a readable `ALFCAT.TXT` generated from the existing local catalog. The launcher reads the file via stock Direct Access and a bounded FAT32 reader. Titles and order can be changed in the text file. The per-game selector and boot-disk verification still use the recorded folder and checksum.
+
+Confirmed the user's USB layout is MBR/FAT32 with 512-byte blocks. All 22 host tests passed. Both local Kickstarts loaded the smoke fixture and handled the expected emulator no-reply path. Verified the physical copies of `ALFCAT.TXT` and `ALFPLAY/ALFRUN.ADF` and ejected the stick. The real Gotek read of the catalog is pending.

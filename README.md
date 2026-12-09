@@ -51,3 +51,7 @@ See [UI build and test results](docs/ui-prototype.md), [emulator testing](docs/e
 ## Test a real Gotek
 
 Build with `python3 tools/build_ui.py --gotek-test`. Select `build/ALF-GOTEK-TEST.adf` on a Gotek installed as DF0, boot the Amiga and press Enter. The test reads the firmware string and slot from the FlashFloppy status sector, then checks that the boot disk is readable again. See the [hardware test instructions](docs/gotek-test.md). Use `--gotek-launcher` for the one-entry graphical launch test with the bootable fixture.
+
+## External USB game catalog
+
+Build the launcher with `python3 tools/build_ui.py --usb-catalog` and place `ALFRUN.ADF` alongside the game folders. Put `ALFCAT.TXT` at the USB root. The menu reads that file at startup. Replacing the catalog updates the menu using the same launcher ADF. The generator and physical test instructions are in the [runtime catalog guide](docs/gotek-test.md#load-the-game-catalog-from-usb).

@@ -14,7 +14,12 @@
 #include "model.h"
 #ifdef ALF_GOTEK_LAUNCHER
 #include "../probe/direct_read.h"
-#ifdef ALF_GOTEK_GAMES
+#ifdef ALF_USB_CATALOG
+static struct alf_launch_target alf_game_targets[ALF_GAME_COUNT];
+static struct alf_catalog_game catalog_games[ALF_GAME_COUNT];
+static char catalog_text[ALF_CATALOG_BYTES];
+static const char *catalog_error;
+#elif defined(ALF_GOTEK_GAMES)
 extern const struct alf_launch_target alf_game_targets[ALF_GAME_COUNT];
 #endif
 static struct IOStdReq *launcher_disk;
@@ -124,7 +129,9 @@ static void init_rows(void)
     struct RastPort tile_port;
     struct RastPort *screen_port = rp;
     unsigned int game, selected;
-    row_tiles = AllocMem(ALF_GAME_COUNT * 2 * ROW_BYTES, MEMF_CHIP | MEMF_CLEAR);
+    if (!alf_game_count || alf_game_count > 8)
+        return;
+    row_tiles = AllocMem(alf_game_count * 2 * ROW_BYTES, MEMF_CHIP | MEMF_CLEAR);
     if (!row_tiles) return;
     InitBitMap(&row_bitmap, DEPTH, LIST_WIDTH, ROW_HEIGHT);
     InitRastPort(&tile_port);
@@ -132,7 +139,7 @@ static void init_rows(void)
     SetFont(&tile_port, screen_port->Font);
     SetDrMd(&tile_port, JAM1);
     rp = &tile_port;
-    for (game = 0; game < ALF_GAME_COUNT; game++) {
+    for (game = 0; game < alf_game_count; game++) {
         for (selected = 0; selected < 2; selected++) {
             WaitBlit();
             set_planes(&row_bitmap, row_tiles + (game * 2 + selected) * ROW_BYTES, ROW_PLANE_BYTES);
@@ -188,8 +195,14 @@ static void draw_list(int restore)
         box(SCROLL_X, LIST_Y, 2, ROW_STEP * ALF_VISIBLE_ROWS - 2, INK);
     }
     if (!ui.count) {
+#ifdef ALF_USB_CATALOG
+        label(16, 110, GOLD, "COULD NOT LOAD CATALOG");
+        label(16, 129, WHITE, catalog_error);
+        label(16, 148, MUTED, "CHECK ALFCAT.TXT AND RESET");
+#else
         label(16, 110, WHITE, "NO FAVOURITES");
         label(16, 129, MUTED, "ADD WITH F IN ALL");
+#endif
     }
 }
 static void draw_play(void)
@@ -322,7 +335,7 @@ static unsigned int favourites(void)
 {
     unsigned int mask = 0;
     int i;
-    for (i = 0; i < ALF_GAME_COUNT; i++) {
+    for (i = 0; i < alf_game_count; i++) {
         if (alf_games[i].favourite) mask |= 1u << i;
     }
     return mask;
@@ -453,6 +466,54 @@ static void capture_frame(ULONG start)
     alf_smoke_break(rp->BitMap, elapsed);
 }
 #endif
+#ifdef ALF_USB_CATALOG
+static void load_usb_catalog(struct IOStdReq *boot_io)
+{
+    size_t length = 0;
+    const char *text = catalog_text;
+    enum alf_catalog_read_result result;
+    int count, i;
+
+    box(0, 0, 320, 256, INK);
+    logo();
+    label(106, 22, WHITE, "AMIGA GAME LIBRARY");
+    label(8, 77, MINT, "READING ALFCAT.TXT FROM USB");
+    WaitBlit();
+    result = alf_df0_read_catalog(boot_io, catalog_text, sizeof(catalog_text), &length);
+#ifdef ALF_UI_SMOKE
+    if (result == ALF_CATALOG_NOT_READ) {
+        static const char fixture[] = "ALF1\nDemo One|ONE|ONE.ADF|1|01234567\n"
+                                      "Demo Two|TWO|DISK1.ADF|2|fedcba98\n";
+        result = ALF_CATALOG_READ;
+        text = fixture;
+        length = sizeof(fixture) - 1;
+    }
+#endif
+    switch (result) {
+    case ALF_CATALOG_READ: break;
+    case ALF_CATALOG_NOT_READ: catalog_error = "FLASHFLOPPY DID NOT REPLY"; return;
+    case ALF_CATALOG_MISSING: catalog_error = "ALFCAT.TXT MISSING FROM USB ROOT"; return;
+    case ALF_CATALOG_SIZE: catalog_error = "ALFCAT.TXT IS EMPTY OR TOO LARGE"; return;
+    case ALF_CATALOG_FAT: catalog_error = "FAT32 USB VOLUME COULD NOT BE READ"; return;
+    default: catalog_error = "USB READ FAILED"; return;
+    }
+    count = alf_catalog_parse(text, length, catalog_games, ALF_GAME_COUNT);
+    if (count < 0) {
+        catalog_error = "INVALID ALFCAT.TXT";
+        return;
+    }
+    for (i = 0; i < count; i++) {
+        struct alf_catalog_game *entry = &catalog_games[i];
+        alf_games[i].title = entry->title;
+        alf_games[i].disks = entry->disks;
+        alf_game_targets[i].name = entry->image;
+        alf_game_targets[i].folder = entry->folder[0] ? entry->folder : 0;
+        alf_game_targets[i].cylinder_crc = entry->crc;
+    }
+    alf_game_count = count;
+}
+#endif
+
 #ifdef ALF_GOTEK_LAUNCHER
 void ui_main(struct IOStdReq *boot_io)
 #else
@@ -484,6 +545,9 @@ void ui_main(void)
     if (compact) SetFont(rp, compact);
     SetDrMd(rp, JAM1);
     LoadRGB4(&screen->ViewPort, palette, 1 << DEPTH);
+#ifdef ALF_USB_CATALOG
+    load_usb_catalog(boot_io);
+#endif
     alf_ui_init(&ui);
     CopyMem(&ui, &displayed, sizeof(displayed));
     displayed_favourites = favourites();

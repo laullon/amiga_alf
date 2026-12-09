@@ -99,6 +99,11 @@ int main(void)
     data[1] = 'Y';
     field(after_id + 34, data, sizeof(data), 0x144a);
     assert(alf_mfm_status(track, after_data - track, &status) == -1);
+    id[3] = 1;
+    field(start, id, sizeof(id), 0x81cc);
+    assert(alf_mfm_sector(track, after_data - track, 1, data + 1) == 0);
+    assert(data[1] == 'Y');
+    assert(alf_mfm_sector(track, after_data - track, 2, data + 1) == -1);
     test_command();
     test_adf_cylinder();
     return 0;

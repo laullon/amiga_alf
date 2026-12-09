@@ -1,4 +1,9 @@
 #include "model.h"
+#ifdef ALF_USB_CATALOG
+struct alf_game alf_games[ALF_GAME_COUNT];
+unsigned char alf_game_count;
+#else
+unsigned char alf_game_count = ALF_GAME_COUNT;
 #ifdef ALF_GOTEK_GAMES
 #include "../probe/direct_read.h"
 #include "alf_game_catalog.inc"
@@ -19,6 +24,7 @@ struct alf_game alf_games[ALF_GAME_COUNT] = {
 #endif
 };
 #endif
+#endif
 unsigned char alf_ui_game(const struct alf_ui *ui)
 {
     return ui->count ? ui->ids[ui->selected] : ALF_NO_GAME;
@@ -36,7 +42,7 @@ static void refresh(struct alf_ui *ui, unsigned char keep)
     ui->count = 0;
     ui->selected = 0;
     ui->first = 0;
-    for (i = 0; i < ALF_GAME_COUNT; i++) {
+    for (i = 0; i < alf_game_count; i++) {
         if (ui->filter == 0 || (ui->filter == 3 && alf_games[i].favourite)
             || (ui->filter != 3 && alf_games[i].category == ui->filter)) {
             if (i == keep) ui->selected = ui->count;

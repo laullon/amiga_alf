@@ -1,0 +1,168 @@
+/* Read one short-name file in a FAT32 root. The transport only reads blocks. */
+#include "alf_catalog.h"
+
+#define SECTOR 512u
+#define FAT_MASK UINT32_C(0x0fffffff)
+#define FAT_END UINT32_C(0x0ffffff8)
+
+struct volume {
+    uint32_t fat, data, root, last;
+    uint8_t cluster_sectors;
+};
+
+static uint16_t le16(const uint8_t *p)
+{
+    return p[0] | ((uint16_t)p[1] << 8);
+}
+
+static uint32_t le32(const uint8_t *p)
+{
+    return le16(p) | ((uint32_t)le16(p + 2) << 16);
+}
+
+static int valid_cluster(const struct volume *volume, uint32_t cluster)
+{
+    return cluster >= 2 && cluster <= volume->last;
+}
+
+static int read_bpb(const uint8_t *block, uint32_t start, uint32_t limit, struct volume *volume)
+{
+    uint32_t reserved = le16(block + 14);
+    uint32_t total = le32(block + 32);
+    uint32_t fat_size = le32(block + 36);
+    unsigned int fats = block[16], spc = block[13], active = 0;
+    uint16_t flags = le16(block + 40);
+    uint32_t data_offset, clusters;
+
+    if (le16(block + 510) != 0xaa55u || le16(block + 11) != SECTOR
+        || !spc || spc > 128 || (spc & (spc - 1)) || !reserved || !fats
+        || le16(block + 17) || le16(block + 19) || le16(block + 22)
+        || !fat_size || total > limit || start > UINT32_MAX - total
+        || total <= reserved || fat_size > (total - reserved) / fats)
+        return 0;
+    if (flags & 0x80) {
+        active = flags & 15u;
+        if (active >= fats)
+            return 0;
+    }
+    data_offset = reserved + fats * fat_size;
+    clusters = (total - data_offset) / spc;
+    if (!clusters || clusters >= FAT_END - 2 || (clusters + 1) / 128 >= fat_size)
+        return 0;
+    volume->last = clusters + 1;
+    volume->root = le32(block + 44);
+    if (!valid_cluster(volume, volume->root))
+        return 0;
+    volume->cluster_sectors = spc;
+    volume->fat = start + reserved + active * fat_size;
+    volume->data = start + data_offset;
+    return 1;
+}
+
+static enum alf_catalog_read_result open_volume(alf_sector_reader reader, void *context,
+                                                 uint8_t *block, struct volume *volume)
+{
+    unsigned int i;
+    if (reader(context, 0, block))
+        return ALF_CATALOG_IO;
+    if (read_bpb(block, 0, UINT32_MAX, volume))
+        return ALF_CATALOG_READ;
+    if (le16(block + 510) != 0xaa55u)
+        return ALF_CATALOG_FAT;
+    for (i = 0; i < 4; i++) {
+        const uint8_t *partition = block + 446 + 16 * i;
+        uint32_t start = le32(partition + 8), length = le32(partition + 12);
+        if ((partition[4] == 0x0b || partition[4] == 0x0c) && start && length) {
+            if (reader(context, start, block))
+                return ALF_CATALOG_IO;
+            return read_bpb(block, start, length, volume) ? ALF_CATALOG_READ : ALF_CATALOG_FAT;
+        }
+    }
+    return ALF_CATALOG_FAT;
+}
+
+static uint32_t first_sector(const struct volume *volume, uint32_t cluster)
+{
+    return volume->data + (cluster - 2) * volume->cluster_sectors;
+}
+
+static int next_cluster(alf_sector_reader reader, void *context, const struct volume *volume,
+                        uint8_t *block, uint32_t *cluster)
+{
+    uint32_t offset = *cluster * 4;
+    if (reader(context, volume->fat + offset / SECTOR, block))
+        return 0;
+    *cluster = le32(block + offset % SECTOR) & FAT_MASK;
+    return 1;
+}
+
+static enum alf_catalog_read_result read_file(alf_sector_reader reader, void *context,
+                                               const struct volume *volume, uint8_t *block,
+                                               uint32_t cluster, char *text, size_t length)
+{
+    while (length) {
+        unsigned int sector;
+        if (!valid_cluster(volume, cluster))
+            return ALF_CATALOG_FAT;
+        for (sector = 0; sector < volume->cluster_sectors && length; sector++) {
+            size_t i, take = length < SECTOR ? length : SECTOR;
+            if (reader(context, first_sector(volume, cluster) + sector, block))
+                return ALF_CATALOG_IO;
+            for (i = 0; i < take; i++)
+                *text++ = block[i];
+            length -= take;
+        }
+        if (length && !next_cluster(reader, context, volume, block, &cluster))
+            return ALF_CATALOG_IO;
+    }
+    return ALF_CATALOG_READ;
+}
+
+enum alf_catalog_read_result alf_catalog_read(alf_sector_reader reader, void *context,
+                                               char *text, size_t capacity, size_t *length)
+{
+    static const char name[] = "ALFCAT  TXT";
+    struct volume volume;
+    uint8_t block[SECTOR];
+    uint32_t cluster;
+    unsigned int sectors_left = 128;
+    enum alf_catalog_read_result rc = open_volume(reader, context, block, &volume);
+    *length = 0;
+    if (rc != ALF_CATALOG_READ)
+        return rc;
+    cluster = volume.root;
+
+    while (valid_cluster(&volume, cluster)) {
+        unsigned int sector;
+        for (sector = 0; sector < volume.cluster_sectors; sector++) {
+            unsigned int offset;
+            if (!sectors_left--)
+                return ALF_CATALOG_MISSING;
+            if (reader(context, first_sector(&volume, cluster) + sector, block))
+                return ALF_CATALOG_IO;
+            for (offset = 0; offset < SECTOR; offset += 32) {
+                const uint8_t *entry = block + offset;
+                unsigned int i;
+                if (!entry[0])
+                    return ALF_CATALOG_MISSING;
+                if (entry[0] == 0xe5 || (entry[11] & 0x18))
+                    continue;
+                for (i = 0; i < 11 && entry[i] == (uint8_t)name[i]; i++)
+                    ;
+                if (i == 11) {
+                    uint32_t file_cluster = ((uint32_t)le16(entry + 20) << 16) | le16(entry + 26);
+                    uint32_t file_size = le32(entry + 28);
+                    if (!file_size || file_size > capacity)
+                        return ALF_CATALOG_SIZE;
+                    rc = read_file(reader, context, &volume, block, file_cluster & FAT_MASK, text, file_size);
+                    if (rc == ALF_CATALOG_READ)
+                        *length = file_size;
+                    return rc;
+                }
+            }
+        }
+        if (!next_cluster(reader, context, &volume, block, &cluster))
+            return ALF_CATALOG_IO;
+    }
+    return cluster >= FAT_END ? ALF_CATALOG_MISSING : ALF_CATALOG_FAT;
+}

@@ -29,6 +29,16 @@ class NativeTests(unittest.TestCase):
             subprocess.run([str(binary)], check=True)
 
 
+    def test_usb_catalog_reads_fat32_and_parses_ordered_games(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            binary = Path(temporary) / 'test_catalog'
+            subprocess.run(['cc', '-std=c99', '-Wall', '-Wextra', '-Werror',
+                            '-pedantic', '-I', 'amiga/include', 'amiga/src/alf_catalog.c',
+                            'amiga/src/alf_fat32.c', 'amiga/tests/test_catalog.c', '-o', str(binary)],
+                           cwd=ROOT, check=True, capture_output=True, text=True)
+            subprocess.run([str(binary)], check=True)
+
+
 @unittest.skipUnless(shutil.which('cc'), 'host C compiler unavailable')
 class UiModelTests(unittest.TestCase):
     def test_ui_state_and_navigation(self):

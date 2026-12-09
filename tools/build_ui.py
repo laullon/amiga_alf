@@ -100,19 +100,19 @@ def disk_image(boot, payload):
     return bytes(image)
 
 
-def prepare_game_catalog(path, output):
+def read_game_catalog(path, maximum):
     catalog = json.loads(path.read_text())
     if not isinstance(catalog, dict) or not isinstance(catalog.get('games'), list):
         raise ValueError('game catalog must contain a games list')
     games = catalog['games']
-    if not 1 <= len(games) <= 8:
-        raise ValueError('test catalog must have 1 to 8 games')
+    if not 1 <= len(games) <= maximum:
+        raise ValueError(f'game catalog must have 1 to {maximum} games')
     directory = catalog.get('directory', '.')
     if not isinstance(directory, str):
         raise ValueError('game directory must be a path')
     directory = path.parent / directory
 
-    titles, targets, selections, checksums = [], [], set(), set()
+    records, selections, checksums = [], set(), set()
     for entry in games:
         if not isinstance(entry, dict):
             raise ValueError('game entry must contain title and image')
@@ -154,7 +154,15 @@ def prepare_game_catalog(path, output):
             raise ValueError(f'duplicate cylinder-zero checksum: {name}')
         checksums.add(crc)
         selections.add(selection)
-        titles.append(f'    {{{json.dumps(title)}, "", "", {len(images)}, 0, 0}},')
+        records.append((title, folder, name, len(images), crc))
+    return records
+
+
+def prepare_game_catalog(path, output):
+    records = read_game_catalog(path, maximum=8)
+    titles, targets = [], []
+    for title, folder, name, count, crc in records:
+        titles.append(f'    {{{json.dumps(title)}, "", "", {count}, 0, 0}},')
         folder_value = json.dumps(folder) if folder else '0'
         targets.append(f'    {{"{name}", UINT32_C(0x{crc:08x}), {folder_value}}},')
 
@@ -164,14 +172,14 @@ def prepare_game_catalog(path, output):
         + '\n'.join(titles) + '\n};\n'
         'const struct alf_launch_target alf_game_targets[ALF_GAME_COUNT] = {\n'
         + '\n'.join(targets) + '\n};\n')
-    return len(games)
+    return len(records)
 
 
 def build(toolchain, smoke=False, gotek_test=False, gotek_swap=False, gotek_boot=False,
-          gotek_launcher=False, game_catalog=None):
+          gotek_launcher=False, game_catalog=None, usb_catalog=False):
     out = ROOT / 'build'
     out.mkdir(exist_ok=True)
-    gotek_launcher = gotek_launcher or game_catalog is not None
+    gotek_launcher = gotek_launcher or game_catalog is not None or usb_catalog
     compiler = toolchain / 'bin/m68k-amigaos-gcc'
     objcopy = toolchain / 'bin/m68k-amigaos-objcopy'
     common = [str(compiler), '-m68000', '-mcrt=nix13']
@@ -207,6 +215,10 @@ def build(toolchain, smoke=False, gotek_test=False, gotek_swap=False, gotek_boot
         count = prepare_game_catalog(game_catalog, out / 'alf_game_catalog.inc')
         common.extend(['-DALF_GOTEK_GAMES', f'-DALF_GAME_COUNT={count}', '-iquote', str(out)])
         sources.append('amiga/src/alf_adf.c')
+    if usb_catalog:
+        name, target = 'usb-catalog', 'ALFRUN'
+        common.extend(['-DALF_GOTEK_GAMES', '-DALF_USB_CATALOG', '-DALF_GAME_COUNT=32'])
+        sources.extend(['amiga/src/alf_adf.c', 'amiga/src/alf_fat32.c', 'amiga/src/alf_catalog.c'])
     if smoke:
         name += '-smoke'
         target += '-smoke'
@@ -258,9 +270,10 @@ if __name__ == '__main__':
     targets.add_argument('--gotek-boot', action='store_true', help='build the switch-and-reboot test and bootable target')
     targets.add_argument('--gotek-launcher', action='store_true', help='build the graphical Gotek launcher test for ALFBOOT.ADF')
     targets.add_argument('--game-catalog', type=Path, help='build ALFGAMES from a local JSON catalog of test ADFs')
+    targets.add_argument('--usb-catalog', action='store_true', help='build the launcher that reads ALFCAT.TXT from USB')
     args = parser.parse_args()
     try:
         build(args.toolchain.resolve(), args.smoke, args.gotek_test, args.gotek_swap, args.gotek_boot,
-              args.gotek_launcher, args.game_catalog)
+              args.gotek_launcher, args.game_catalog, args.usb_catalog)
     except (OSError, ValueError, subprocess.CalledProcessError) as error:
         parser.exit(1, f'build-ui: {error}\n')

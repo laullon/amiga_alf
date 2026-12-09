@@ -2,6 +2,9 @@
 #define ALF_DIRECT_READ_H
 
 #include "alf_da.h"
+#ifdef ALF_USB_CATALOG
+#include "alf_catalog.h"
+#endif
 
 struct IOStdReq;
 
@@ -33,6 +36,11 @@ enum probe_result alf_probe_df0(struct IOStdReq *boot_io, struct alf_da_status *
 #if defined(ALF_GOTEK_BOOT) || defined(ALF_GOTEK_LAUNCHER)
 void alf_reboot(void) __attribute__((noreturn));
 void alf_reboot_after_mount(void) __attribute__((noreturn));
+#endif
+
+#ifdef ALF_USB_CATALOG
+enum alf_catalog_read_result alf_df0_read_catalog(struct IOStdReq *boot_io, char *text,
+                                                 size_t capacity, size_t *length);
 #endif
 
 #ifdef ALF_GOTEK_BOOT

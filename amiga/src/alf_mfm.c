@@ -29,12 +29,11 @@ static uint16_t field_crc(const uint16_t *field, size_t count)
     return crc;
 }
 
-int alf_mfm_status(const uint16_t *words, size_t count, struct alf_da_status *out)
+static int read_sector(const uint16_t *words, size_t count, uint8_t sector,
+                       uint8_t *payload, struct alf_da_status *status)
 {
     size_t i = 0, after_id = 0;
-    uint8_t payload[ALF_DA_SECTOR_SIZE];
-
-    if (!words || !out)
+    if (!words || !payload)
         return -1;
     while (count - i >= 4) {
         uint8_t mark;
@@ -47,7 +46,7 @@ int alf_mfm_status(const uint16_t *words, size_t count, struct alf_da_status *ou
         if (mark == 0xfeu) {
             after_id = 0;
             if (count - i >= 7 && mfm_byte(words[i+1]) == 255u
-                && mfm_byte(words[i+2]) == 0 && mfm_byte(words[i+3]) == 0
+                && mfm_byte(words[i+2]) == 0 && mfm_byte(words[i+3]) == sector
                 && mfm_byte(words[i+4]) == 2 && field_crc(words + i, 7) == 0)
                 after_id = i + 7;
         } else if (mark == 0xfbu && after_id && i >= after_id && i - after_id <= 64
@@ -56,7 +55,7 @@ int alf_mfm_status(const uint16_t *words, size_t count, struct alf_da_status *ou
                 size_t j;
                 for (j = 0; j < ALF_DA_SECTOR_SIZE; j++)
                     payload[j] = mfm_byte(words[i+1+j]);
-                if (alf_da_decode(payload, sizeof(payload), out) == 0)
+                if (!status || alf_da_decode(payload, ALF_DA_SECTOR_SIZE, status) == 0)
                     return 0;
             }
             after_id = 0;
@@ -64,6 +63,19 @@ int alf_mfm_status(const uint16_t *words, size_t count, struct alf_da_status *ou
         i++;
     }
     return -1;
+}
+
+int alf_mfm_sector(const uint16_t *words, size_t count, uint8_t sector, uint8_t *payload)
+{
+    return read_sector(words, count, sector, payload, 0);
+}
+
+int alf_mfm_status(const uint16_t *words, size_t count, struct alf_da_status *out)
+{
+    uint8_t payload[ALF_DA_SECTOR_SIZE];
+    if (!out)
+        return -1;
+    return read_sector(words, count, 0, payload, out);
 }
 
 static uint16_t encode_mfm(uint8_t byte, unsigned int *previous)
