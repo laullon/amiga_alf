@@ -116,16 +116,28 @@ def prepare_game_catalog(path, output):
     for entry in games:
         if not isinstance(entry, dict):
             raise ValueError('game entry must contain title and image')
-        title, name = entry.get('title'), entry.get('image')
+        title = entry.get('title')
         if not isinstance(title, str) or not re.fullmatch(r'[ -~]{1,23}', title) or not title.strip():
             raise ValueError('game title must have 1 to 23 printable ASCII characters')
-        if not isinstance(name, str) or not re.fullmatch(r'[A-Z0-9_]{1,8}\.ADF', name):
-            raise ValueError('game image must have an uppercase 8.3 ADF name')
-        if name in names or name in ('ALFGAMES.ADF', 'ALFBOOT.ADF'):
-            raise ValueError(f'duplicate or reserved image name: {name}')
+        if 'image' in entry and 'disks' in entry:
+            raise ValueError('use image for one disk or disks for an ordered set')
+        images = entry.get('disks', [entry.get('image')])
+        if not isinstance(images, list) or not 1 <= len(images) <= 99:
+            raise ValueError('disks must be a non-empty list of up to 99 ADFs')
+        disk_names = set()
+        for filename in images:
+            if not isinstance(filename, str) or not re.fullmatch(r'[A-Z0-9_]{1,8}\.ADF', filename):
+                raise ValueError('game image must have an uppercase 8.3 ADF name')
+            if filename in disk_names or filename in ('ALFGAMES.ADF', 'ALFBOOT.ADF'):
+                raise ValueError(f'duplicate or reserved image name: {filename}')
+            if (directory / filename).stat().st_size != 901120:
+                raise ValueError(f'game image is not an 880 KiB ADF: {filename}')
+            disk_names.add(filename)
+
+        name = images[0]
+        if name in names:
+            raise ValueError(f'duplicate boot image: {name}')
         image = directory / name
-        if image.stat().st_size != 901120:
-            raise ValueError(f'game image is not an 880 KiB ADF: {name}')
         with image.open('rb') as disk:
             cylinder = disk.read(22 * 512)
         if len(cylinder) != 22 * 512 or checksum(cylinder[:1024]) != 0xffffffff:
@@ -135,7 +147,7 @@ def prepare_game_catalog(path, output):
             raise ValueError(f'duplicate cylinder-zero checksum: {name}')
         checksums.add(crc)
         names.add(name)
-        titles.append(f'    {{{json.dumps(title)}, "", "", 1, 0, 0}},')
+        titles.append(f'    {{{json.dumps(title)}, "", "", {len(images)}, 0, 0}},')
         targets.append(f'    {{"{name}", UINT32_C(0x{crc:08x})}},')
 
     output.write_text(

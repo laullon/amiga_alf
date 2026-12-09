@@ -66,3 +66,19 @@ class BootImageTests(unittest.TestCase):
             (directory / 'TWO.ADF').write_bytes(image)
             with self.assertRaisesRegex(ValueError, 'duplicate cylinder-zero checksum'):
                 build_ui.prepare_game_catalog(manifest, output)
+
+    def test_multidisk_catalog_only_requires_disk_one_to_boot(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            directory = Path(temporary)
+            (directory / 'DISK1.ADF').write_bytes(build_ui.disk_image(bytes(4), executable()))
+            (directory / 'DISK2.ADF').write_bytes(bytes(901120))
+            catalog = directory / 'catalog.json'
+            catalog.write_text(json.dumps({'games': [
+                {'title': 'Two disks', 'disks': ['DISK1.ADF', 'DISK2.ADF']},
+            ]}))
+            output = directory / 'catalog.inc'
+            self.assertEqual(build_ui.prepare_game_catalog(catalog, output), 1)
+            generated = output.read_text()
+            self.assertIn('{"Two disks", "", "", 2, 0, 0}', generated)
+            self.assertIn('{"DISK1.ADF", UINT32_C(', generated)
+            self.assertNotIn('DISK2.ADF', generated)

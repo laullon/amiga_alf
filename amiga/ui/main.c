@@ -272,6 +272,20 @@ static void launch_from_menu(unsigned char game)
 }
 #endif
 
+#ifdef ALF_GOTEK_GAMES
+static void draw_game_hint(void)
+{
+    unsigned char game = alf_ui_game(&ui);
+    box(8, 226, 228, 13, INK);
+    if (game != ALF_NO_GAME && alf_games[game].disks > 1) {
+        number(8, 236, WHITE, alf_games[game].disks);
+        label(25, 236, WHITE, "DISKS / SWAP ON GOTEK");
+    } else {
+        label(8, 236, WHITE, "ARROWS MOVE");
+    }
+}
+#endif
+
 static void draw_static(void)
 {
     box(0, 0, 320, 256, INK);
@@ -293,7 +307,7 @@ static void draw_static(void)
     box(8, 224, 304, 1, RULE);
 #ifdef ALF_GOTEK_LAUNCHER
 #ifdef ALF_GOTEK_GAMES
-    label(8, 236, WHITE, "ARROWS MOVE");
+    draw_game_hint();
 #else
     label(8, 236, WHITE, "TARGET " ALF_SWAP_TARGET);
 #endif
@@ -348,6 +362,9 @@ static void redraw(void)
         }
     }
     if ((!ui.count) != (!displayed.count)) draw_play();
+#ifdef ALF_GOTEK_GAMES
+    if (game != alf_ui_game(&displayed)) draw_game_hint();
+#endif
 #ifdef ALF_GOTEK_LAUNCHER
     if (ui.modal && !displayed.modal && game != ALF_NO_GAME) launch_from_menu(game);
 #else

@@ -126,6 +126,12 @@ The user requested the same USB handoff for future hardware builds: copy the req
 
 ## 2026-12-09 — Graphical launch pass and first real games
 
-The user confirmed `PASS: Booted ALFBOOT.ADF` after pressing Play in the graphical launcher on their Amiga. They requested a small real-game test folder. Copied three private ADFs from the stick's `top` directory to `ALFTEST`. Chose International Karate +, Lotus Turbo Challenge 2, and R-Type for three distinct genres and valid single-disk boot blocks.
+The user confirmed `PASS: Booted ALFBOOT.ADF` after launching from the graphical menu on their Amiga. They requested a small real-game test folder. Copied three private ADFs from the stick's `top` directory to `ALFTEST`. Chose International Karate +, Lotus Turbo Challenge 2, and R-Type for three distinct genres and valid single-disk boot blocks.
 
 Added the small local catalog input and cylinder-zero CRC-32 verification. Built `ALFGAMES.ADF` and linked it to the three copied filenames. The source library files were left in place. Host CRC vectors passed, and the graphical test selected a game and recovered from the expected no-reply condition on both Kickstarts. Verified all four deployed ADFs byte for byte and ejected `AMIGA_GOTEK`. The first physical launch of a real game is pending.
+
+## 2026-12-09 — Two-disk game trial
+
+The user reported that the real-game launcher worked and requested a multidisk test. Selected the two Turrican II images already paired in their `top` directory and copied them to `ALFMULTI` under short names in disk order. Built one launcher entry that verifies and starts disk 1. The test uses FlashFloppy's native controls for the in-game swap, matching the original interaction design.
+
+The catalog now accepts an explicit ordered set and only expects a boot block on the first disk. Added a 2-disk hint and the underscore glyph for the rendered filename. All 20 host tests passed. Both Kickstart smoke runs exercised the multidisk menu and recovered from the expected no-reply condition. Physical continuation after the disk-2 swap is the remaining check.
