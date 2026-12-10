@@ -8,7 +8,10 @@
 - **R4.** Restrict physical Gotek disk selection to the selected multidisk session where feasible.
 - **R5.** Return to menu after soft or hard restart. Distinguish launcher-triggered reboot from later player reboot.
 - **R6.** Preserve the existing USB collection; document steps, decisions, tests and unresolved assumptions. Ask only when blocked.
-- **R7.** Do not flash hardware or change external repositories within this phase.
+- **R7.** Initial phase-zero restriction: no hardware flashing or external repository changes without authorization. Later user-authorized firmware and GitHub work is recorded in the progress log.
+- **R8.** Favor agile game selection on 68000 hardware. Automatically create/reuse/refresh prepared records in the writable boot ADF; ordinary users do not need a compiler for catalog changes or caching.
+- **R9.** Normal cache reuse compares the host-generated source identifier and small metadata, retaining record bounds checks but omitting the whole-body CRC. The user accepts undetected structurally valid cache corruption and recovery by rebuild. Preserve fresh-source/transport/game validation.
+- **R10.** Provide a simple forced rebuild (F9 or startup left mouse button); failed cache saves must not block a validated current library.
 
 ## Tentative constraints
 

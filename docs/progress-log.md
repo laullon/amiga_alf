@@ -721,3 +721,48 @@ older results historical and updating the proposal, roadmap and emulator guide.
 The span still excludes ROM/executable/UI initialization, source-ID DA checks and
 cache writes/refresh parsing. This optimizes the read-only proof; automatic
 caching and real-Gotek persistence/speed remain next implementation/validation.
+
+## 2026-12-10 — Identifier-based automatic ADF cache
+
+The user accepted source-ID reuse without a whole-cache CRC, prioritizing agile
+68000 browsing and recovery by rebuilding. Implemented the portable C cache
+controller, explicit 74-byte record codec, versioned descriptors and two reserved
+banks. Added the ALZ2 source-ID header and FAT successful-prefix-stop: matches
+stop after the first catalog sector, mismatches continue the same source read.
+Only the current USB format is supported; JSON/ALF3 and independent LZ4 blocks
+remain. Fresh imports, MFM CRC16 and mounted-game fingerprints keep their checks.
+
+Integrated ordinary KS1.3 trackdisk reads/writes through a separate IOExtTD
+request, Chip buffer, disk-change pinning, launcher identity and reserved-write
+bounds. Saves invalidate/read back the inactive descriptor, write and compare
+all body bytes after flush/invalidation, then commit/verify the descriptor.
+Old bank and boot/program bytes remain intact. Failure leaves the validated
+list usable. Normal hits retain small metadata CRCs and record bounds checks;
+sane printable body corruption can pass by the accepted policy. Added F9 and
+startup left-mouse force rebuild, F10 cache outcomes and safe row-tile reuse.
+
+All 37 host tests passed, including ASan/UBSan recovery/write interruption,
+read-only failure, changed IDs, forced rebuild and explicitly accepted printable
+corruption. Three final KS1.3 PAL cycle-exact A500/512+512 KiB/100%-floppy runs
+loaded all 4,096 records in 20.675776 s, versus the prior strict-CRC 24.741696 s.
+Guest body CRC time is zero; host dumps independently matched all 303,104 bytes.
+Target bindings, guards, 1,123 post-timer native checks and both F10 pages pass;
+selection redraw is 31.296 ms. A native save created slot 1/generation 2, and
+host inspection confirmed only its descriptor/body changed. A separate process
+booted that written ADF in 20.775616 s and selected the new bank successfully.
+
+The ordinary UI smoke verified F9 restoration. A full 3,145-game ALZ2 probe
+passed record comparison, native MFM/ABI checks and expected no-DA failure.
+No KS2.04 or AROS run was made. These cache timings exclude the real Gotek
+source-ID query, initial ROM/program/screen/font startup and refresh/save work.
+No physical cache-write or complete cached-startup claim is made.
+
+Updated the current tutorial, architecture, requirements, source map and
+[ADR 0012](adr/0012-identifier-based-adf-cache.md), preserving historical results.
+The [implementation report](identifier-based-adf-cache.md) and
+[structured evidence](research-results/2026-12-10-identifier-cache.json) record
+layout, source/artifact hashes and limits. Built a local matched ADF/ALZ2 pair;
+no USB, games or firmware were changed. Updated future package metadata only;
+the existing starter ZIP remains byte-identical and is rebuilt only on release.
+Next: deploy the matched pair when requested, then qualify first save, reuse,
+changed catalog, F9, write protection and game launch/return on the real Gotek.

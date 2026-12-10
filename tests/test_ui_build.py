@@ -33,6 +33,16 @@ class BootImageTests(unittest.TestCase):
         self.assertEqual(image[build_ui.LAUNCHER_IDENTITY_OFFSET:512],
                          build_ui.LAUNCHER_IDENTITY)
 
+    def test_official_payload_must_preserve_cache_tracks(self):
+        words = build_ui.CACHE_DESCRIPTOR0 // 4
+        payload = struct.pack('>8I', 0x3f3, 0, 1, 0, 0, words, 0x3e9, words)
+        payload += bytes(words*4) + struct.pack('>I', 0x3f2)
+        with self.assertRaisesRegex(ValueError, 'reserved cache'):
+            build_ui.disk_image(bytes(4), payload)
+        # Read-only emulator diagnostics may embed a full source fixture;
+        # their payload size makes them ineligible for persistent-cache writes.
+        self.assertEqual(len(build_ui.disk_image(bytes(4), payload, reserve_cache=False)), 901120)
+
     def test_reject_oversized_boot_code(self):
         with self.assertRaises(ValueError):
             build_ui.disk_image(bytes(496), executable())
@@ -152,16 +162,19 @@ class AdfCacheBenchmarkTests(unittest.TestCase):
         seeded = cache_fixture.seed_benchmark(base)
         offset = cache_fixture.OFFSET
         self.assertEqual(len(seeded), 901120)
-        self.assertEqual(seeded[:offset], base[:offset])
+        desc = cache_fixture.DESCRIPTOR0
+        self.assertEqual(seeded[:desc], base[:desc])
         self.assertEqual(build_ui.checksum(seeded[:1024]), 0xffffffff)
-        header = seeded[offset:offset+512]
-        magic, version, width, count, size, crc, reserved = struct.unpack_from('>8s6I', header)
-        self.assertEqual((magic, version, width, count, size, reserved),
-                         (b'ALFCB001', 1, 74, 4096, 303104, 0))
-        records = seeded[offset+512:offset+512+size]
+        header = seeded[desc:desc+512]
+        magic, version, width, count, size = struct.unpack_from('>8s4I', header)
+        self.assertEqual((magic, version, width, count, size),
+                         (b'ALFCACH2', 2, 74, 4096, 303104))
+        self.assertEqual(header[24:56], cache_fixture.source_id())
         self.assertEqual(zlib.crc32(header[:508]), struct.unpack_from('>I', header, 508)[0])
-        self.assertEqual(zlib.crc32(records), crc)
-        self.assertEqual(seeded[offset+512+size:], base[offset+512+size:])
+        records = seeded[offset:offset+size]
+        self.assertEqual(records, cache_fixture.prepared_records())
+        self.assertEqual(seeded[desc+512:offset], base[desc+512:offset])
+        self.assertEqual(seeded[offset+size:], base[offset+size:])
         entries = list(cache_fixture.RECORD.iter_unpack(records))
         self.assertEqual(len(entries), 4096)
         for i, entry in enumerate(entries):
@@ -173,7 +186,7 @@ class AdfCacheBenchmarkTests(unittest.TestCase):
         base = bytearray(build_ui.disk_image(bytes(4), executable()))
         with self.assertRaises(ValueError):
             cache_fixture.seed_benchmark(base[:-1])
-        struct.pack_into('>I', base, 16, cache_fixture.OFFSET)
+        struct.pack_into('>I', base, 16, cache_fixture.DESCRIPTOR0)
         with self.assertRaisesRegex(ValueError, 'overlaps'):
             cache_fixture.seed_benchmark(base)
 

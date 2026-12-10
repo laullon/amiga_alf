@@ -13,6 +13,7 @@ import struct
 import subprocess
 import time
 import tempfile
+import zlib
 from decode_ui_capture import decode
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -50,7 +51,9 @@ def verify_frame_changes(out):
     print('Verified selection, dialog restoration and favourite frame differences', flush=True)
 
 
-def run(kickstart, out=None, probe=False, adf_cache_benchmark=False):
+def run(kickstart, out=None, probe=False, adf_cache_benchmark=False, adf_cache_write_test=False, image_override=None):
+    if adf_cache_write_test and not adf_cache_benchmark:
+        raise ValueError('write test requires --adf-cache-benchmark')
     if probe and adf_cache_benchmark:
         raise ValueError('cache benchmark cannot use --probe')
     mode = ('adf-cache-' if adf_cache_benchmark else 'probe-' if probe else '') + kickstart.stem
@@ -60,17 +63,27 @@ def run(kickstart, out=None, probe=False, adf_cache_benchmark=False):
     out.mkdir(parents=True, exist_ok=True)
     image = ROOT / 'build' / ('ALF-emulator-smoke-adf-cache.adf' if adf_cache_benchmark
         else 'ALF-emulator-probe-smoke.adf' if probe else 'ALF-emulator-smoke.adf')
+    if image_override: image = image_override.resolve()
     if not image.is_file():
         raise ValueError('build with --emulator --smoke'
             + (' --adf-cache-benchmark' if adf_cache_benchmark else ' --probe' if probe else ''))
+    original_image = image.read_bytes()
+    if adf_cache_write_test:
+        destination_image = out / 'writable-cache.adf'
+        if destination_image.resolve() == image.resolve():
+            raise ValueError('write tests need a separate output directory to preserve the input image')
+        image = destination_image
+        image.write_bytes(original_image)
     if not kickstart.is_file():
         raise ValueError('Kickstart file does not exist')
     rom = str(kickstart.resolve())
+    base = out / 'fs-uae' if (adf_cache_write_test or image_override) else ROOT / f'build/fs-uae-smoke-{mode}'
     command = [EMULATOR, str(ROOT / 'emulator/alf-ui.fs-uae'),
         f'--floppy_drive_0={image}', f'--kickstart_file={rom}',
-        f'--base-dir={ROOT / f"build/fs-uae-smoke-{mode}"}', '--fullscreen=0',
+        f'--base-dir={base}', '--fullscreen=0',
         '--automatic_input_grab=0', '--initial_input_grab=0', '--joystick_port_1=none',
         '--console_debugger=1', '--uae_boot_rom_uae=full', '--ntsc_mode=0', '--floppy_speed=100']
+    if adf_cache_write_test: command.append('--writable_floppy_images=1')
     process = subprocess.Popen(command, cwd=ROOT, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
                                stderr=subprocess.STDOUT)
     captures = tempfile.TemporaryDirectory(prefix='alf-capture-', dir='/tmp')
@@ -97,7 +110,7 @@ def run(kickstart, out=None, probe=False, adf_cache_benchmark=False):
                     raise RuntimeError(f'emulator exited before debugger prompt ({process.poll()})')
                 pending += block
                 transcript.extend(block)
-        raise TimeoutError('no debugger prompt within 40 seconds')
+        raise TimeoutError(f'no debugger prompt within {timeout} seconds')
 
     def send(command):
         command = command.replace(str(out) + '/', str(capture_dir) + '/')
@@ -117,22 +130,40 @@ def run(kickstart, out=None, probe=False, adf_cache_benchmark=False):
         stages.insert(stages.index('seek-idle'), 'mfm-idle')
         stages.insert(stages.index('mfm-idle'), 'parser')
         stages.insert(stages.index('timing-report'), 'profile-launch')
+    if adf_cache_write_test: stages.append('cache-write-report')
+    if not probe and not adf_cache_benchmark: stages.append('rebuild-menu')
     scanlines = {}
     codecs, profiles, parser_report = {}, {}, {}
     try:
         for stage in stages:
-            state = prompt(90 if stage in ('parser', 'adf-cache-report') else 40)
+            state = prompt(240 if stage == 'cache-write-report' else 90 if stage in ('parser', 'adf-cache-report') else 40)
             addresses = re.findall(r'A0\s+([0-9A-Fa-f]{8})', state)
             elapsed = re.findall(r'A1\s+([0-9A-Fa-f]{8})', state)
             if not addresses or not elapsed:
                 raise RuntimeError('debugger did not report bitmap pointer and timing')
+            if stage == 'cache-write-report':
+                destination = out / 'cache-write.bin'
+                names = ['magic','failure','verified_bytes','source_slot','generation','records',
+                         'read_calls','write_calls','read_bytes','write_bytes']
+                send(f'S {destination} {elapsed[-1]} {4*len(names):x}')
+                prompt()
+                values = struct.unpack(f'>{len(names)}I', destination.read_bytes())
+                written = dict(zip(names, values))
+                (out / 'cache-write.json').write_text(json.dumps(written, indent=2)+'\n')
+                if (written['magic'] != 0x41435732 or written['failure']
+                        or written['verified_bytes'] != 303104 or written['records'] != 4096
+                        or written['source_slot'] not in (0,1) or written['generation'] < 2):
+                    raise RuntimeError(f'cache write test failed: {written}')
+                print(f'Verified native cache write/readback: {written}', flush=True)
+                send('q')
+                continue
             if stage == 'adf-cache-report':
                 destination = out / 'adf-cache.bin'
                 names = ['magic', 'failure', 'records', 'payload_bytes', 'read_bytes', 'read_calls',
                     'read_lines', 'copy_lines', 'crc_lines', 'validate_lines', 'load_lines',
                     'bind_lines', 'model_lines', 'draw_lines', 'splash_lines', 'startup_lines',
-                    'expected_crc', 'actual_crc', 'free_chip', 'free_public', 'canaries',
-                    'verified_entries', 'allocation_lines', 'header_lines', 'targets_verified', 'records_address', 'check_cases', 'check_failure']
+                    'source_slot', 'source_generation', 'free_chip', 'free_public', 'canaries',
+                    'verified_entries', 'allocation_lines', 'header_lines', 'targets_verified', 'records_address', 'check_cases', 'check_failure', 'body_crc_checked', 'source_calls']
                 send(f'S {destination} {elapsed[-1]} {4*len(names):x}')
                 prompt()
                 values = struct.unpack(f'>{len(names)}I', destination.read_bytes())
@@ -144,9 +175,19 @@ def run(kickstart, out=None, probe=False, adf_cache_benchmark=False):
                         or report['records'] != 4096 or report['verified_entries'] != 4096
                         or report['targets_verified'] != 4096 or report['check_failure']
                         or report['check_cases'] < 1000
-                        or report['payload_bytes'] != 303104 or report['read_bytes'] != 303616
-                        or report['expected_crc'] != report['actual_crc'] or report['canaries'] != 1):
+                        or report['payload_bytes'] != 303104 or report['read_bytes'] != 304128
+                        or report['body_crc_checked'] or report['crc_lines']
+                        or report['source_calls'] != 1 or report['canaries'] != 1):
                     raise RuntimeError(f'ADF-cache benchmark failed: {report}')
+                # This independent fixture oracle runs on the HOST after the
+                # guest's menu timestamp. No whole-cache CRC runs on the 68000.
+                loaded = out / 'loaded-records.bin'
+                send(f"S {loaded} {report['records_address']:x} {report['payload_bytes']:x}")
+                prompt()
+                from adf_cache_fixture import prepared_records
+                if loaded.read_bytes() != prepared_records():
+                    raise RuntimeError('loaded ADF records differ from the independent host fixture')
+                report['loaded_crc32_host'] = f'{zlib.crc32(loaded.read_bytes()):08x}'
                 report['pal_ms'] = {name[:-6]: round(value * 0.064, 3)
                     for name, value in report.items() if name.endswith('_lines')}
                 report['scope'] = 'KS1.3 A500/1MB, 100% floppy speed, splash active, actual ADF sector reads; excludes external catalog-ID DA check and cache writes'
@@ -231,6 +272,30 @@ def run(kickstart, out=None, probe=False, adf_cache_benchmark=False):
         process.wait(timeout=15)
         if process.returncode:
             raise RuntimeError(f'emulator exit {process.returncode}')
+        if adf_cache_write_test:
+            from adf_cache_fixture import OFFSET, STRIDE, DESCRIPTOR0, DESCRIPTOR1, prepared_records, source_id
+            changed = image.read_bytes()
+            slot = written['source_slot']
+            header_offset = (DESCRIPTOR0, DESCRIPTOR1)[slot]
+            header = changed[header_offset:header_offset+512]
+            if (header[:8] != b'ALFCACH2' or zlib.crc32(header[:508]) != struct.unpack_from('>I',header,508)[0]
+                    or header[24:56] != source_id()
+                    or struct.unpack_from('>I',header,56)[0] != written['generation']
+                    or changed[OFFSET+slot*STRIDE:OFFSET+slot*STRIDE+303104] != prepared_records()):
+                raise RuntimeError('cache did not persist correctly in the actual ADF file')
+            for i, (before, after) in enumerate(zip(original_image, changed)):
+                if before != after and not (header_offset <= i < header_offset+512
+                        or OFFSET+slot*STRIDE <= i < OFFSET+slot*STRIDE+303104):
+                    raise RuntimeError(f'cache wrote outside its inactive reserved bank at {i}')
+            print('Verified actual ADF persistence and unchanged boot/code/active bank', flush=True)
+        if not probe and not adf_cache_benchmark:
+            rebuilt = scanlines.pop('rebuild-menu')
+            if not (rebuilt >> 16) or (rebuilt & 65535) != 0:
+                raise RuntimeError(f'F9 did not rebuild/reset the menu: {rebuilt:08x}')
+            for plane in range(3):
+                if (out / f'menu-p{plane}.bin').read_bytes() != (out / f'rebuild-menu-p{plane}.bin').read_bytes():
+                    raise RuntimeError('F9 rebuild did not restore the original library/menu')
+            print('Verified F9 reload and exact original-menu restoration', flush=True)
         last = scanlines.pop('catalog-last')
         if not (last >> 16) or (last & 65535) != (last >> 16) - 1:
             raise RuntimeError(f'catalog count/last ID mismatch: {last:08x}')
@@ -298,8 +363,10 @@ if __name__ == '__main__':
     parser.add_argument('--output', type=Path, help='directory for captures and timing')
     parser.add_argument('--probe', action='store_true', help='check expected no-DA failure and menu restoration')
     parser.add_argument('--adf-cache-benchmark', action='store_true', help='measure actual ADF prepared-record reads')
+    parser.add_argument('--adf-cache-write-test', action='store_true', help='write and verify an inactive bank in a COPY of the benchmark ADF')
+    parser.add_argument('--image', type=Path, help='optional emulator image, for persistence follow-up runs')
     args = parser.parse_args()
     try:
-        run(args.kickstart, args.output, args.probe, args.adf_cache_benchmark)
+        run(args.kickstart, args.output, args.probe, args.adf_cache_benchmark, args.adf_cache_write_test, args.image)
     except (OSError, ValueError, RuntimeError, TimeoutError) as error:
         raise SystemExit(f'ui-smoke: {error}')

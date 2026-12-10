@@ -1,4 +1,4 @@
-/* Bounded streaming ALZ1 container. CRC is checked before a decoded block
+/* Bounded streaming ALZ2 container. CRC is checked before a decoded block
  * reaches the parser. Earlier records are ignored if any later check fails. */
 #include "alf_packed.h"
 #include "alf_adf.h"
@@ -9,6 +9,22 @@ extern uint32_t alf_packed_crc32_68000(const uint8_t *, uint32_t);
 #endif
 static uint32_t be16(const uint8_t *p) { return ((uint32_t)p[0] << 8) | p[1]; }
 static uint32_t be32(const uint8_t *p) { return (be16(p) << 16) | be16(p+2); }
+/* Validate only the bounded source header. Its host-generated ID is a
+ * freshness label, not a claim that the source payload has been rehashed. */
+int alf_packed_identify(const uint8_t *p, size_t length, uint8_t id[ALF_CATALOG_ID_BYTES])
+{
+    if (length < ALF_PACK_HEADER || p[0]!='A' || p[1]!='L' || p[2]!='Z' || p[3]!='2') return -1;
+    uint32_t total = be32(p+4), blocks = be16(p+10);
+    if (!total || total > ALF_CATALOG_BYTES || be16(p+8) != ALF_PACK_BLOCK
+        || blocks != (total+ALF_PACK_BLOCK-1)/ALF_PACK_BLOCK
+        || alf_adf_crc(p,60) != be32(p+60)) return -1;
+    unsigned int nonzero = 0;
+    for (unsigned int i=12; i<44; i++) nonzero |= p[i];
+    if (!nonzero) return -1;
+    for (unsigned int i=44; i<60; i++) if (p[i]) return -1;
+    if (id) for (unsigned int i=0; i<ALF_CATALOG_ID_BYTES; i++) id[i]=p[12+i];
+    return 0;
+}
 void alf_packed_begin(struct alf_packed_stream *stream, struct alf_catalog_parser *parser)
 {
     stream->parser = parser;
@@ -51,7 +67,7 @@ int alf_packed_feed(void *context, const uint8_t *bytes, size_t length)
     if (s->failed) return -1;
     while (length) {
         if (s->state == 3) goto invalid;
-        unsigned int need = s->state == 0 ? 12 : s->state == 1 ? 8 : s->packed;
+        unsigned int need = s->state == 0 ? ALF_PACK_HEADER : s->state == 1 ? 8 : s->packed;
         size_t take = need - s->used;
         if (take > length) take = length;
         uint8_t *out = s->state == 2 ? s->input : s->header;
@@ -66,7 +82,7 @@ int alf_packed_feed(void *context, const uint8_t *bytes, size_t length)
         if (s->used != need) continue;
         s->used = 0;
         if (s->state == 0) {
-            if (s->header[0]!='A' || s->header[1]!='L' || s->header[2]!='Z' || s->header[3]!='1') goto invalid;
+            if (alf_packed_identify(s->header, ALF_PACK_HEADER, 0)) goto invalid;
             s->total = be32(s->header+4); s->blocks = be16(s->header+10);
             if (!s->total || s->total > ALF_CATALOG_BYTES || be16(s->header+8) != ALF_PACK_BLOCK
                 || s->blocks != (s->total+ALF_PACK_BLOCK-1)/ALF_PACK_BLOCK) goto invalid;

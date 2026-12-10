@@ -136,8 +136,9 @@ static enum alf_catalog_read_result read_file(alf_sector_reader reader, void *co
             size_t take = length < SECTOR ? length : SECTOR;
             if (read_counted(reader, context, first_sector(volume, cluster) + sector, block, ALF_C_FILE))
                 return ALF_CATALOG_IO;
-            if (consume_timed(consume, consumer_context, block, take))
-                return ALF_CATALOG_INVALID;
+            int consumed = consume_timed(consume, consumer_context, block, take);
+            if (consumed < 0) return ALF_CATALOG_INVALID;
+            if (consumed > 0) return ALF_CATALOG_READ;
             length -= take;
         }
         if (length && !next_cluster(reader, context, volume, block, &cluster))

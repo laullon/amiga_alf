@@ -29,6 +29,7 @@ static struct alf_launch_target alf_game_targets[ALF_GAME_COUNT];
  * oversized boot-loader BSS hunk or require a second full text buffer. */
 static struct alf_catalog_game *catalog_games;
 static const char *catalog_error;
+static int rebuild_requested;
 #if !defined(ALF_EMULATOR) || defined(ALF_EMULATOR_PROBE)
 static struct IOStdReq *launcher_disk;
 static const char *launch_error;
@@ -46,6 +47,7 @@ static struct Window *window;
 static struct RastPort *rp;
 static struct BitMap row_bitmap;
 static UBYTE *row_tiles;
+static ULONG row_tiles_bytes;
 static struct alf_ui displayed;
 static unsigned char displayed_favourites[ALF_GAME_COUNT];
 struct TextFont *alf_open_compact_font(void);
@@ -140,10 +142,12 @@ static void init_rows(void)
     struct RastPort tile_port;
     struct RastPort *screen_port = rp;
     unsigned int game, selected;
+    if (row_tiles) { FreeMem(row_tiles,row_tiles_bytes);row_tiles=0;row_tiles_bytes=0; }
     if (!alf_game_count || alf_game_count > 8)
         return;
     row_tiles = AllocMem(alf_game_count * 2 * ROW_BYTES, MEMF_CHIP | MEMF_CLEAR);
     if (!row_tiles) return;
+    row_tiles_bytes=alf_game_count*2*ROW_BYTES;
     InitBitMap(&row_bitmap, DEPTH, LIST_WIDTH, ROW_HEIGHT);
     InitRastPort(&tile_port);
     tile_port.BitMap = &row_bitmap;
@@ -307,7 +311,7 @@ static void draw_static(void)
     draw_list(1);
     box(8, 224, 304, 1, RULE);
     label(8, 236, WHITE, "ARROWS MOVE / SHIFT PAGE");
-    label(8, 249, GOLD, "F FAVOURITE / F10 TIMING");
+    label(8, 249, GOLD, "F FAV / F9 REBUILD / F10 TIMING");
     draw_play();
 }
 /* Development report: F10 cycles timings/counters/menu; Escape closes.
@@ -324,10 +328,10 @@ static void elapsed_label(int x, int y, uint32_t ticks)
 static int diagnostic_key(UWORD code)
 {
     static const char *const phases[ALF_P_COUNT] = {
-        "OTHER / REMAINDER", "SPLASH SETUP", "FRESH BOOT READ", "DISK OWNERSHIP",
+        "OTHER / REMAINDER", "SPLASH SETUP", "ADF READ / CACHE", "DISK OWNERSHIP",
         "MOTOR WAIT", "SEEK TO 255", "COMMAND ENCODE", "COMMAND DMA",
         "ACK SETTLE", "STATUS CAPTURE", "STATUS DECODE", "DATA CAPTURE",
-        "DATA DECODE", "PARSER", "SEEK TO ZERO", "RESTORE / VERIFY",
+        "DATA DECODE", "RECORDS / PARSER", "SEEK TO ZERO", "RESTORE / VERIFY",
         "MODEL / SPLASH END", "FIRST MENU DRAW", "LZ4 DECRUNCH", "BLOCK CRC32"
     };
     static const char *const counters[ALF_C_COUNT] = {
@@ -342,7 +346,15 @@ static int diagnostic_key(UWORD code)
     else return diagnostic_page != 0;
     if (!diagnostic_page) { draw_static(); return 1; }
     box(0, 0, 320, 256, INK);
-    label(8, 15, WHITE, alf_metrics.kind ? "LAST LAUNCH" : "LIBRARY STARTUP");
+    const char *report_title=alf_metrics.kind?"LAST LAUNCH":"LIBRARY STARTUP";
+#if !defined(ALF_EMULATOR) || defined(ALF_EMULATOR_PROBE) || defined(ALF_ADF_CACHE_BENCHMARK)
+    if (!alf_metrics.kind) {
+        if (alf_library_cache.outcome==ALF_CACHE_HIT) report_title="STARTUP / SAVED LIBRARY";
+        else if (alf_library_cache.outcome==ALF_CACHE_CREATED) report_title="STARTUP / CACHE SAVED";
+        else if (alf_library_cache.outcome==ALF_CACHE_UNSAVED) report_title="STARTUP / CACHE NOT SAVED";
+    }
+#endif
+    label(8,15,WHITE,report_title);
     label(8, 29, WHITE, diagnostic_page == 1 ? "EXCLUSIVE SECONDS / 20MS" : "TRANSPORT COUNTERS");
     for (unsigned int i = 0; i < (diagnostic_page == 1 ? ALF_P_COUNT : ALF_C_COUNT); i++) {
         int y = 44 + i * 9;
@@ -417,6 +429,7 @@ static void redraw(void)
 static int rawkey(UWORD code)
 {
     if (code & 0x80) return 0;
+    if (code==0x58 && !ui.modal && !diagnostic_page) { rebuild_requested=1;return 0; }
     if (diagnostic_key(code)) return 0;
     switch (code) {
     case 0x4c: return alf_ui_action(&ui, ALF_UP);
@@ -513,22 +526,31 @@ static void catalog_reading(void)
     alf_splash_status("READING GAME LIST");
 }
 #endif
-static void load_usb_catalog(struct IOStdReq *boot_io)
+static void load_library(struct IOStdReq *boot_io, int force)
 {
+#if defined(ALF_EMULATOR) && !defined(ALF_ADF_CACHE_BENCHMARK)
     struct alf_catalog_parser parser;
+#endif
     enum alf_catalog_read_result result;
-    int count, i;
+    int count=-1, i;
+#ifdef ALF_EMULATOR
+    (void)force;
+#endif
 #ifdef ALF_ADF_CACHE_BENCHMARK
     uint32_t allocation_start = scanlines();
+    if (!catalog_games) {
     /* Guards surround the complete maximum record array; no second copy. */
     uint8_t *allocation = AllocMem(ALF_GAME_COUNT * sizeof(*catalog_games) + 16, MEMF_PUBLIC);
     catalog_games = allocation ? (struct alf_catalog_game *)(allocation + 8) : 0;
+    }
     alf_cache_benchmark.allocation_lines = scanlines() - allocation_start;
 #else
-    catalog_games = AllocMem(ALF_GAME_COUNT * sizeof(*catalog_games), MEMF_PUBLIC);
+    if (!catalog_games) catalog_games = AllocMem(ALF_GAME_COUNT * sizeof(*catalog_games), MEMF_PUBLIC);
 #endif
     if (!catalog_games) { catalog_error = "NOT ENOUGH MEMORY FOR LIBRARY"; return; }
+#if defined(ALF_EMULATOR) && !defined(ALF_ADF_CACHE_BENCHMARK)
     alf_catalog_begin(&parser, catalog_games, ALF_GAME_COUNT);
+#endif
 #if defined(ALF_UI_SMOKE) && defined(ALF_EMULATOR_PROBE)
     if (!alf_smoke_catalog_memory()) { catalog_error = "NOT ENOUGH CHIP MEMORY"; return; }
 #endif
@@ -557,7 +579,9 @@ static void load_usb_catalog(struct IOStdReq *boot_io)
 #endif
     (void)boot_io;
 #else
-    result = alf_df0_read_catalog(boot_io, &parser, catalog_reading);
+    size_t loaded=0;
+    result=alf_df0_load_library(boot_io,catalog_games,ALF_GAME_COUNT,&loaded,force,catalog_reading);
+    count=(int)loaded;
 #endif
     switch (result) {
     case ALF_CATALOG_READ: break;
@@ -573,7 +597,7 @@ static void load_usb_catalog(struct IOStdReq *boot_io)
     unsigned int parent = alf_profile_enter(ALF_P_MODEL);
 #ifdef ALF_ADF_CACHE_BENCHMARK
     uint32_t bind_start = scanlines();
-#else
+#elif defined(ALF_EMULATOR)
     count = alf_catalog_finish(&parser);
 #endif
     if (count < 0) {
@@ -683,7 +707,10 @@ void ui_main(struct IOStdReq *boot_io)
     }
 #endif
 #endif
-    load_usb_catalog(boot_io);
+    catalog_error=0;
+    /* Hold the left mouse button during startup, or press F9 later, to
+     * deliberately bypass a saved cache. No encoder navigation is required. */
+    load_library(boot_io,!(*(volatile UBYTE *)0xbfe001 & 0x40));
 #ifdef ALF_ADF_CACHE_BENCHMARK
     model_start = scanlines();
 #endif
@@ -782,6 +809,13 @@ void ui_main(struct IOStdReq *boot_io)
         start = scanlines(); rawkey(0x45); capture_frame(start);
     }
 #endif
+#if defined(ALF_UI_SMOKE) && defined(ALF_EMULATOR) && !defined(ALF_EMULATOR_PROBE) && !defined(ALF_ADF_CACHE_BENCHMARK)
+    rawkey(0x58); /* The ordinary smoke runner resumes into an F9 rebuild. */
+#endif
+#ifdef ALF_ADF_CACHE_BENCHMARK
+    alf_benchmark_write_adf(boot_io,catalog_games,scanlines);
+    alf_smoke_break(rp->BitMap,(ULONG)&alf_cache_write_report);
+#endif
     for (;;) {
         int dirty = 0;
         ULONG signals = 0;
@@ -801,6 +835,19 @@ void ui_main(struct IOStdReq *boot_io)
                 else dirty |= rawkey(code);
             }
             if (type == IDCMP_MOUSEBUTTONS && code == SELECTDOWN) dirty |= mouse(x, y);
+        }
+        if (rebuild_requested) {
+            rebuild_requested=0;catalog_error=0;alf_game_count=0;diagnostic_page=0;
+            alf_profile_begin(profile_clock,0);
+            alf_splash_begin(screen,rp);
+            load_library(boot_io,1);
+            alf_ui_init(&ui);init_rows();alf_splash_end();
+            LoadRGB4(&screen->ViewPort,palette,1<<DEPTH);
+            draw_static();WaitBlit();remember_display();alf_profile_end();
+            previous=held=0;dirty=0;
+#if defined(ALF_UI_SMOKE) && defined(ALF_EMULATOR) && !defined(ALF_EMULATOR_PROBE) && !defined(ALF_ADF_CACHE_BENCHMARK)
+            alf_smoke_break(rp->BitMap,(ULONG)alf_game_count<<16 | alf_ui_game(&ui));
+#endif
         }
         if ((!vblank.mask || (signals & vblank.mask)) && !diagnostic_page) {
             /* Port 2 digital joystick runs at video cadence. */

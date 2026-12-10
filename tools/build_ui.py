@@ -20,6 +20,8 @@ ADF_SECTOR_BYTES = 512
 ADF_CYLINDER_SECTORS = 22
 ADF_CYLINDER_BYTES = ADF_SECTOR_BYTES * ADF_CYLINDER_SECTORS
 ADF_SECTORS = 1760
+# Two descriptor tracks precede two cache banks; see alf_catalog_cache.h.
+CACHE_DESCRIPTOR0 = 6 * ADF_CYLINDER_BYTES
 
 # FlashFloppy v3.44 src/image/image.c, TARGET_shugart.
 FLASHFLOPPY_IMAGES = frozenset(
@@ -94,11 +96,13 @@ def checksum(data):
     return total
 
 
-def disk_image(boot, payload):
+def disk_image(boot, payload, reserve_cache=True):
     """Pack the native loader and HUNK payload into a raw bootable DD ADF.
 
     Sector zero holds the header, code and launcher identity marker. Payload
     starts at sector one; the Amiga boot checksum covers both first sectors.
+    Official/cache images reserve descriptor tracks; read-only emulator fixtures
+    can use the full image and cannot pass the cache writer identity/layout gate.
     """
     validate_hunks(payload)
     if len(boot) > LAUNCHER_IDENTITY_OFFSET - 20 or len(boot) % 4:
@@ -106,6 +110,8 @@ def disk_image(boot, payload):
     padded = payload + bytes((-len(payload)) % 512)
     if len(padded) + 512 > 901120:
         raise ValueError('payload does not fit an 880 KiB ADF')
+    if reserve_cache and len(padded) + 512 > CACHE_DESCRIPTOR0:
+        raise ValueError('payload overlaps the reserved cache descriptor tracks')
     header = struct.pack('>4s4I', b'DOS\0', 0, 880, 0x60060000, len(padded))
     image = bytearray((header + boot).ljust(512, b'\0') + padded)
     image.extend(bytes(901120 - len(image)))
@@ -303,14 +309,16 @@ def build(toolchain, emulator=False, smoke=False, probe=False,
               f'-DALF_CATALOG_FAT_NAME="{catalog_name.split(".")[0].ljust(8)}BIN"']
     sources = ['amiga/ui/model.c', 'amiga/ui/main.c', 'amiga/ui/compact_font.c', 'amiga/ui/splash.c',
                'amiga/src/alf_catalog.c', 'amiga/src/alf_profile.c', 'amiga/asm/catalog_68000.S', 'amiga/asm/lz4_68000.S',
-               'amiga/src/alf_lz4.c', 'amiga/src/alf_packed.c', 'amiga/src/alf_adf.c']
+               'amiga/src/alf_lz4.c', 'amiga/src/alf_packed.c', 'amiga/src/alf_adf.c',
+               'amiga/src/alf_cache_checks.c', 'amiga/src/alf_catalog_cache.c']
     if emulator:
         target += '-emulator'
         common.extend(['-DALF_EMULATOR', '-iquote', str(out)])
         if adf_cache_benchmark:
             common.append('-DALF_ADF_CACHE_BENCHMARK')
-            sources.extend(['amiga/tests/adf_cache_benchmark.c', 'amiga/src/alf_cache_checks.c',
-                            'amiga/tests/cache_checks_vectors.c'])
+            sources.extend(['amiga/tests/adf_cache_benchmark.c', 'amiga/tests/cache_checks_vectors.c'])
+            from adf_cache_fixture import source_id
+            (out / 'alf_adf_cache_id.inc').write_text(','.join(str(b) for b in source_id())+'\n')
         else:
             fixture = (catalog_fixture or ROOT / 'emulator/catalog.txt').read_text(encoding='ascii')
             if len(fixture) > USB_CATALOG_BYTES:
@@ -325,7 +333,8 @@ def build(toolchain, emulator=False, smoke=False, probe=False,
     if not emulator or probe or adf_cache_benchmark:
         sources.extend(['amiga/flashfloppy/transport.c', 'amiga/flashfloppy/reboot.S',
                         'amiga/src/alf_mfm.c', 'amiga/src/alf_da.c',
-                        'amiga/src/alf_fat32.c', 'amiga/asm/mfm_68000.S'])
+                        'amiga/src/alf_fat32.c', 'amiga/asm/mfm_68000.S',
+                        'amiga/flashfloppy/cache_disk.c', 'amiga/flashfloppy/catalog_cache.c'])
         common.extend(['-DALF_MFM_68000', '-DALF_PROFILE_ENABLED'])
     if probe:
         common.append('-DALF_EMULATOR_PROBE')
@@ -360,7 +369,8 @@ def build(toolchain, emulator=False, smoke=False, probe=False,
     subprocess.run([str(objcopy), '-O', 'binary', 'build/bootblock.o', 'build/bootblock.bin'],
                    cwd=ROOT, check=True)
     payload = executable.read_bytes()
-    image = disk_image((out / 'bootblock.bin').read_bytes(), payload)
+    image = disk_image((out / 'bootblock.bin').read_bytes(), payload,
+                       reserve_cache=not emulator or adf_cache_benchmark)
     if adf_cache_benchmark:
         from adf_cache_fixture import seed_benchmark
         image = seed_benchmark(image)

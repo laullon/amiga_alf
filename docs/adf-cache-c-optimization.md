@@ -1,5 +1,7 @@
 # C checksum and record-validation optimization — 2026-12-10
 
+Historical stage: the [identifier-based automatic cache](identifier-based-adf-cache.md) is now implemented and emulator checked. Its ALZ2 format and no-body-CRC reuse policy supersede the corresponding proposal/baseline below. Measurements below retain their original scope; physical cache qualification remains pending.
+
 Status: implemented and benchmarked in the read-only prepared-ADF emulator path.
 Persistent caching, source-ID checks and writes remain a separate implementation.
 The user requested C optimization followed by the same 4,096-game benchmark.

@@ -11,7 +11,8 @@ There is one official runtime and an emulator variant using the same UI. Build `
 5. `flashfloppy/transport.c` owns the raw disk-controller handoff, Direct Access window and verified game selection. `flashfloppy/reboot.S` restarts only after the mount check passes.
 6. `src/alf_mfm.c` bounds and validates raw IBM MFM fields; `asm/mfm_68000.S` scans sync/ID fields, checks ID CRC, fuses data extraction/CRC/copy and encodes whole commands. Portable C remains a test oracle. `src/alf_da.c` encodes SET_LBA/name commands and decodes status. Logical selection is distinct from mounted media.
 7. `src/alf_fat32.c` follows a bounded FAT32 root/file chain through a sector-reader callback. `src/alf_catalog.c` drives the ALF3 grammar and streaming state; `asm/catalog_68000.S` handles bounded newline/field/numeric loops.
-8. `tools/write_catalog.py` calls manifest/disk verification helpers in `tools/build_ui.py`. The build tool also packs the bootblock and executable into the final ADF.
+8. `src/alf_catalog_cache.c` owns identifier matching, bounded cache reads, one-shot recovery and two-bank verified saves. `flashfloppy/catalog_cache.c` connects that policy to the source transport; `flashfloppy/cache_disk.c` restricts ordinary KS1.3 trackdisk writes to reserved launcher sectors, pins disk changes and supplies Chip buffers. F9 and the startup mouse override force a refresh.
+9. `tools/write_catalog.py` calls manifest/disk verification helpers in `tools/build_ui.py`. The build tool also packs the bootblock and executable into the final ADF.
 
 ## Memory and errors
 
@@ -37,7 +38,7 @@ format. Test-only references and corpus data never enter the official ADF.
 
 ## Compressed USB catalog
 
-`src/alf_packed.c` streams ALZ1 into the existing ALF3 grammar; `src/alf_lz4.c`
+`src/alf_packed.c` streams ALZ2 into the existing ALF3 grammar; `src/alf_lz4.c`
 is the checked codec bridge/portable test path. `asm/lz4_68000.S` supplies the
 native decrunch/copy/block-CRC loops. The runtime reads root `ALFCAT.BIN` only.
-See the [format, validation and deployment report](../docs/compressed-catalog.md).
+The host writes the source ID in the 64-byte header; the source callback can stop after a matching header. See the [current cache/ALZ2 format](../docs/identifier-based-adf-cache.md) and [historical compression report](../docs/compressed-catalog.md).

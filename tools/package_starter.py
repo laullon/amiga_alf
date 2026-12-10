@@ -107,7 +107,7 @@ def package(upstream, output):
     add('BUILD-INFO.json', json.dumps({'preview': 'starter-preview-2', 'alf_revision': revision,
         'flashfloppy_revision': FF_REV, 'firmware_target': 'STM32F105/Shugart',
         'launcher_sha256': digest(launcher), 'firmware_sha256': digest(firmware),
-        'catalog': 'ALFCAT.BIN/ALZ1', 'hardware_retest': 'pending for latest launcher changes'}, indent=2) + '\n')
+        'catalog': 'ALFCAT.BIN/ALZ2', 'hardware_retest': 'pending for latest launcher changes'}, indent=2) + '\n')
     add('SHA256SUMS.txt', ''.join(f'{digest(data)}  {name}\n' for name, data in sorted(files.items())))
     output.parent.mkdir(parents=True, exist_ok=True)
     with zipfile.ZipFile(output, 'w', compression=zipfile.ZIP_DEFLATED) as archive:

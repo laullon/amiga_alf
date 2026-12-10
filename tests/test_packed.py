@@ -1,9 +1,11 @@
-"""ALZ1 and raw-LZ4 round trips, malformed inputs and independent decoding."""
+"""ALZ2 and raw-LZ4 round trips, malformed inputs and independent decoding."""
 from pathlib import Path
 import ctypes, ctypes.util, random, shutil, struct, subprocess, sys, tempfile, unittest
+import hashlib
+import zlib
 ROOT=Path(__file__).resolve().parents[1]
 sys.path.insert(0,str(ROOT/'tools'))
-from packed_catalog import BLOCK, compress_block, decompress_block, pack_catalog, unpack_catalog
+from packed_catalog import BLOCK, HEADER_BYTES, catalog_header, compress_block, decompress_block, pack_catalog, unpack_catalog
 
 @unittest.skipUnless(shutil.which('cc'),'host C compiler unavailable')
 class PackedTests(unittest.TestCase):
@@ -32,6 +34,21 @@ class PackedTests(unittest.TestCase):
         source=ctypes.create_string_buffer(data); parsed=ctypes.c_uint()
         status=self.lib.alf_test_packed(source,len(data),chunk,capacity,ctypes.byref(parsed))
         return status,parsed.value
+    def test_catalog_identifier_is_host_generated_and_header_is_bounded(self):
+        a = b'ALF3\n'
+        b = b'ALF3\n\n'
+        packed = pack_catalog(a)
+        self.assertEqual(catalog_header(packed)[2], hashlib.sha256(a).digest())
+        self.assertNotEqual(catalog_header(packed)[2], catalog_header(pack_catalog(b))[2])
+        self.assertEqual(catalog_header(packed[:HEADER_BYTES]), catalog_header(packed))
+        with self.assertRaises(ValueError): catalog_header(packed[:HEADER_BYTES-1])
+        changed = bytearray(packed)
+        changed[12] ^= 1
+        with self.assertRaises(ValueError): catalog_header(changed)
+        changed[:4] = b'ALZ1'
+        struct.pack_into('>I', changed, 60, zlib.crc32(changed[:60]))
+        with self.assertRaises(ValueError): catalog_header(changed)
+
     def test_roundtrip_overlap_alignment_and_extensions(self):
         rng=random.Random(582)
         cases=[b'',b'A',b'ABCDE',bytes(range(256))*64,rng.randbytes(BLOCK)]
@@ -52,14 +69,14 @@ class PackedTests(unittest.TestCase):
         line=b'Game|GAME|DISK1.ADF|1|12345678|22|abcdef01|ACTION|1991|0\n'
         raw=b'ALF3\n'+line*700;packed=pack_catalog(raw)
         self.assertEqual(unpack_catalog(packed),raw)
-        for chunk in [1,2,7,11,12,13,31,511,512,513,16384]: self.assertEqual(self.stream(packed,chunk),(700,700))
+        for chunk in [1,2,7,11,12,13,31,63,64,65,511,512,513,16384]: self.assertEqual(self.stream(packed,chunk),(700,700))
         self.assertEqual(self.stream(packed,capacity=699)[0],-1)
         self.assertEqual(self.stream(raw)[0],-1)
-        bad=bytearray(packed);bad[16]^=1
+        bad=bytearray(packed);bad[HEADER_BYTES+4]^=1
         self.assertEqual(self.stream(bytes(bad)),(-1,0)) # bad first CRC never feeds parser
         for data in [packed[:-1],packed+b'X',b'',packed[:12],packed[:19]]:
             self.assertEqual(self.stream(data)[0],-1)
-        for offset in [0,4,8,10,12,14]:
+        for offset in [0,4,8,10,12,44,60,HEADER_BYTES,HEADER_BYTES+2]:
             bad=bytearray(packed);bad[offset]^=0xff;self.assertEqual(self.stream(bytes(bad))[0],-1)
     def test_decoder_random_malformed_input_and_bounds(self):
         rng=random.Random(93)

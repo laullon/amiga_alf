@@ -2,11 +2,13 @@
 
 ## Official runtime
 
-`python3 tools/build_ui.py` builds `build/ALF.adf`, the only official launcher. It boots without Workbench, reads a bounded USB catalog through FlashFloppy Direct Access and renders the original 320×256 library UI. The desktop catalog tool validates real ADFs and emits ALZ1 compressed `ALFCAT.BIN`. Its decoded payload uses the ALF3 record grammar; the runtime accepts only the current compressed USB format.
+`python3 tools/build_ui.py` builds `build/ALF.adf`, the only official launcher. It boots without Workbench, reads a bounded USB catalog through FlashFloppy Direct Access and renders the original 320×256 library UI. The desktop catalog tool validates real ADFs and emits ALZ2 compressed `ALFCAT.BIN`. Its decoded payload uses the ALF3 record grammar; the runtime accepts only the current compressed USB format.
+
+The launcher reads two small versioned descriptors from reserved ADF sectors, then checks the host-generated source ID in the USB catalog header. A match stops the FAT stream after the header and loads prepared records through trackdisk; no whole-body CRC runs. A mismatch continues the same source transfer, validates/decrunches/parses it and saves to the inactive ADF bank with full readback before publishing the descriptor. Save failure preserves the usable in-memory list. F9 or holding the left mouse button at startup forces a refresh. The [cache contract](identifier-based-adf-cache.md) defines the byte layout, accepted corruption tradeoff and pending hardware checks.
 
 The UI model owns filtered list positions and favourites. The renderer compares the current model with the last displayed state and redraws only changed rows, unless scrolling, filtering or closing a modal requires a list restore. Genre and year come from the catalog. Unknown metadata stays visible as placeholders. Favourites are session state; they are not written to USB.
 
-`amiga/flashfloppy/transport.c` reads USB sectors at virtual cylinder 255, selects the game's relative folder/name and returns controller ownership to trackdisk. Command acknowledgement means queued selection, so the launcher also reads and verifies the actual mounted ADF before reboot. Failed switches require A.L.F. to be mounted again before another relative selection. The transport does not write USB sectors, but FlashFloppy may persist its current selection through its own normal configuration handling.
+`amiga/flashfloppy/transport.c` reads USB sectors at virtual cylinder 255, selects the game's relative folder/name and returns controller ownership to trackdisk. Command acknowledgement means queued selection, so the launcher also reads and verifies the actual mounted ADF before reboot. Failed switches require A.L.F. to be mounted again before another relative selection. The raw Direct Access transport does not write USB sectors. Cache writes use ordinary trackdisk operations limited to the mounted launcher ADF; but FlashFloppy may persist its current selection through its own normal configuration handling.
 
 The firmware Load Startup patch provides an explicit return action; Ctrl–Amiga–Amiga then resets the Amiga. Keyboard-reset detection is not implemented. See the [boot and return guide](boot-and-return.md).
 
@@ -18,7 +20,7 @@ There are no standalone hardware diagnostics, boot-marker target disks, embedded
 
 ## Boundaries
 
-The target remains PAL A500/68000 with 1 MB RAM, no HDD and a Gotek as DF0. The framebuffer uses 30,720 bytes. Small catalogs can cache row tiles in Chip RAM; larger catalogs draw directly. The catalog is bounded to 4,096 records and 512 KiB of input text. The FAT reader streams sectors into a bounded ALZ1 decoder. A 16 KiB raw buffer and a 16,464-byte packed buffer feed the 128-byte line parser after CRC validation. The runtime keeps parsed records without a full expanded-text buffer. IDs and list positions are 16-bit. Cursor redraw snapshots only visible rows, so its work does not grow with catalog size. Shift+Up/Down pages through the list; the scrollbar retains a visible minimum thumb. No game data, ROMs or artwork is compiled into the official launcher.
+The target remains PAL A500/68000 with 1 MB RAM, no HDD and a Gotek as DF0. The framebuffer uses 30,720 bytes. Small catalogs can cache row tiles in Chip RAM; larger catalogs draw directly. The catalog is bounded to 4,096 records and 512 KiB of input text. The FAT reader streams sectors into a bounded ALZ2 decoder. A 16 KiB raw buffer and a 16,464-byte packed buffer feed the 128-byte line parser after CRC validation. The runtime keeps parsed records without a full expanded-text buffer. IDs and list positions are 16-bit. Cursor redraw snapshots only visible rows, so its work does not grow with catalog size. Shift+Up/Down pages through the list; the scrollbar retains a visible minimum thumb. No game data, ROMs or artwork is compiled into the official launcher.
 
 ## Loading splash
 

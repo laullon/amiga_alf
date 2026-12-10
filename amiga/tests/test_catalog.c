@@ -16,6 +16,11 @@ struct scan_disk {
     unsigned int catalog_sector;
 };
 
+static int accept_prefix(void *context, const uint8_t *bytes, size_t length)
+{
+    unsigned int *calls=context;(void)bytes;
+    assert(length==512);(*calls)++;return 1;
+}
 static void put16(uint8_t *p, uint16_t value)
 {
     p[0] = (uint8_t)value;
@@ -231,6 +236,11 @@ int main(void)
     assert(alf_catalog_read(read_sector, &disk, "ALFCAT  TXT", file, 512, &length) == ALF_CATALOG_SIZE);
     put32(disk.fat + 5 * 4, 0x0fffffffu);
     assert(alf_catalog_read(read_sector, &disk, "ALFCAT  TXT", file, sizeof(file), &length) == ALF_CATALOG_FAT);
+    /* Even with a broken later FAT link, a successful header-only consumer
+     * must stop after the first sector and never request the payload tail. */
+    unsigned int prefix_calls=0;
+    assert(alf_catalog_read_stream(read_sector,&disk,"ALFCAT  TXT",sizeof(file),
+        accept_prefix,&prefix_calls)==ALF_CATALOG_READ && prefix_calls==1);
     memcpy(disk.tail, "ALFSPEEDTXT", 11);
     put32(disk.fat + 5 * 4, 9);
     assert(alf_catalog_read(read_sector, &disk, "ALFSPEEDTXT", file, sizeof(file), &length) == ALF_CATALOG_READ);

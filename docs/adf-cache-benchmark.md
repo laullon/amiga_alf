@@ -1,5 +1,7 @@
 # Prepared ADF catalog benchmark — 2026-12-10
 
+Historical stage: the [identifier-based automatic cache](identifier-based-adf-cache.md) is now implemented and emulator checked. Its ALZ2 format and no-body-CRC reuse policy supersede the corresponding proposal/baseline below. Measurements below retain their original scope; physical cache qualification remains pending.
+
 Status: a read-only emulator proof, not integrated persistent caching. The user
 requested loading 4,096 prepared games from the ADF before committing to the
 [cache design](adf-catalog-cache-proposal.md). Desktop pre-filling remains an

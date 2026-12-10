@@ -1,5 +1,7 @@
 # Compressed catalog implementation — 2026-12-10
 
+Historical stage: the [identifier-based automatic cache](identifier-based-adf-cache.md) is now implemented and emulator checked. Its ALZ2 format and no-body-CRC reuse policy supersede the corresponding proposal/baseline below. Measurements below retain their original scope; physical cache qualification remains pending.
+
 Status: implemented and checked on host/native builds. The first compressed
 real-Amiga startup reports **49.76 seconds**, down from
 [64.46 seconds](scanner-parser-optimization.md#real-amiga-result-6446-seconds).

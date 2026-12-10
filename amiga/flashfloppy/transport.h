@@ -4,6 +4,7 @@
 #include "alf_da.h"
 #include <exec/types.h>
 #include "alf_catalog.h"
+#include "alf_catalog_cache.h"
 
 struct IOStdReq;
 
@@ -44,6 +45,13 @@ void alf_reboot_after_mount(void) __attribute__((noreturn));
 
 enum alf_catalog_read_result alf_df0_read_catalog(struct IOStdReq *boot_io, struct alf_catalog_parser *parser,
                                                  void (*on_reading)(void));
+
+struct alf_catalog_source_context { struct IOStdReq *boot_io; void (*on_reading)(void); };
+enum alf_catalog_read_result alf_df0_catalog_source(void *, const struct alf_cache_descriptor *,
+    struct alf_catalog_game *, size_t, size_t *, uint8_t[ALF_CACHE_ID_BYTES], int *);
+enum alf_catalog_read_result alf_df0_load_library(struct IOStdReq *, struct alf_catalog_game *, size_t,
+    size_t *, int force, void (*on_reading)(void));
+extern struct alf_cache_report alf_library_cache;
 
 #ifdef ALF_UI_SMOKE
 int alf_smoke_catalog_memory(void);

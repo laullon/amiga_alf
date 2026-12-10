@@ -102,8 +102,8 @@ int alf_catalog_smoke(struct alf_catalog_parser *parser, const uint8_t *bytes, s
     clear_records(parser);
     alf_reference_catalog_begin(&old, parser->games, parser->capacity);
     result.before = 0;
-    size_t position = 12;
-    if (length < 12) { result.failure = __LINE__; goto done; }
+    size_t position = ALF_PACK_HEADER;
+    if (length < ALF_PACK_HEADER) { result.failure = __LINE__; goto done; }
     /* Decode each reference block outside the old-parser timer. This is a
      * parser baseline, not a prior compressed product. No full text copy. */
     for (unsigned int block = 0; block < be16(bytes+10); block++) {

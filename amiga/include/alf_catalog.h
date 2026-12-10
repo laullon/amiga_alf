@@ -26,7 +26,7 @@ int alf_catalog_parse(const char *text, size_t length, struct alf_catalog_game *
 
 enum alf_catalog_read_result {
     ALF_CATALOG_NOT_READ, ALF_CATALOG_READ, ALF_CATALOG_IO,
-    ALF_CATALOG_FAT, ALF_CATALOG_MISSING, ALF_CATALOG_SIZE, ALF_CATALOG_SCAN_LIMIT, ALF_CATALOG_INVALID, ALF_CATALOG_MEMORY
+    ALF_CATALOG_FAT, ALF_CATALOG_MISSING, ALF_CATALOG_SIZE, ALF_CATALOG_SCAN_LIMIT, ALF_CATALOG_INVALID, ALF_CATALOG_MEMORY, ALF_CATALOG_CACHED
 };
 
 /* Incremental parser: bounded line storage, no whole-library text copy.
@@ -51,7 +51,8 @@ typedef int (*alf_sector_reader)(void *context, uint32_t lba, uint8_t *sector);
 enum alf_catalog_read_result alf_catalog_read(alf_sector_reader read_sector, void *context,
                                                const char name[11], char *text, size_t capacity, size_t *length);
 
-/* Stream a bounded root file to a consumer, returning INVALID on rejection. */
+/* Consumer: zero continues, negative rejects, positive accepts a prefix and
+ * stops successfully. This lets a cache hit read only the source header. */
 typedef int (*alf_catalog_consumer)(void *context, const uint8_t *bytes, size_t length);
 enum alf_catalog_read_result alf_catalog_read_stream(alf_sector_reader read_sector, void *context,
     const char name[11], size_t capacity, alf_catalog_consumer consume, void *consumer_context);

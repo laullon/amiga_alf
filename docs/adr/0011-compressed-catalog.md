@@ -1,6 +1,7 @@
 # ADR 0011 — Compressed catalog with bounded 68000 decoding
 
 Status: implemented; first hardware startup recorded. Date: 2026-12-10.
+The ALZ1 header/repeated-load policy is superseded by [ADR 0012](0012-identifier-based-adf-cache.md). The LZ4 block/ALF3 and fresh-import checks remain in use. The measurements below are historical.
 
 ## Context
 

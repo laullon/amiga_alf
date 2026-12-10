@@ -11,7 +11,7 @@ This guide sets up a game library on a USB, boots the native A.L.F. launcher, an
 - A test USB with a FAT32 filesystem and 512-byte sectors. The reader supports a FAT32 volume directly or in an MBR partition. exFAT, NTFS and GPT-only layouts are outside this guide. Formatting erases data; prepare spare media and back up first.
 - Standard 880 KiB ADFs, exactly 901,120 bytes each. Disk one must have a valid Amiga boot-block checksum. Other disks may be data disks. IPF, HFE and WHDLoad packages are not inputs to this catalog tool.
 - Python 3.10+ and a checkout of this repository on your computer. The catalog generator needs no third-party Python packages.
-- An Amiga compiler to build the launcher. The supplied compiler installer supports Apple Silicon macOS; other hosts need a compatible toolchain supplied separately.
+- A matching current launcher ADF. Building it from source requires an Amiga compiler; the supplied installer supports Apple Silicon macOS. Automatic caching and catalog updates do not require a compiler or a collection-specific ADF.
 
 Real Kickstart ROM files are needed only for local emulator testing. Nothing in this installation requires copying a ROM to the USB or publishing one.
 
@@ -81,7 +81,7 @@ Optional JSON fields restore the original menu metadata:
 }
 ```
 
-This object is one entry inside the `games` array, not a separate manifest. Genre is 1–9 uppercase letters/spaces; ACTION and RACING select those tabs, while other genres appear in ALL and optionally FAVS. Year is four digits or omitted; favourite is a JSON boolean and defaults to false. F toggles favourites in memory only; reset reloads the catalog's initial choices. The generator emits the single supported USB format: ALZ1 compressed blocks in `ALFCAT.BIN`.
+This object is one entry inside the `games` array, not a separate manifest. Genre is 1–9 uppercase letters/spaces; ACTION and RACING select those tabs, while other genres appear in ALL and optionally FAVS. Year is four digits or omitted; favourite is a JSON boolean and defaults to false. F toggles favourites in memory only; reset reloads the catalog's initial choices. The generator emits the single supported USB format: ALZ2 compressed blocks in `ALFCAT.BIN`.
 
 Titles allow up to 23 printable ASCII characters. Do not use the `|` character. Use `image` for one disk or `disks` for an ordered set, never both. The launcher accepts up to 4,096 entries; the expanded catalog must fit 512 KiB. It reads compressed blocks into about 33 KiB of scratch memory and parses one block at a time. Keeping the manifest under ignored `build/` prevents private paths and library details from being committed accidentally.
 
@@ -99,7 +99,7 @@ Inside the compressed file, decoded ALF3 records have this shape; let the genera
 title|folder|boot-image|disk-count|cylinder-crc32|sample-sector|sample-crc32|genre|year|initial-favourite
 ```
 
-The JSON is your editable source list; the binary file is what the Amiga reads. Add games, change titles/order or replace disks by editing the JSON, rerunning the generator and replacing `ALFCAT.BIN`. Do not edit the binary file. Regenerate after replacing an ADF. Keep the matching ADF and catalog together; older text catalogs require their older launcher.
+The JSON is your editable source list; the binary file is what the Amiga reads. Add games, change titles/order or replace disks by editing the JSON, rerunning the generator and replacing `ALFCAT.BIN`. Do not edit the binary file. Regenerate after replacing an ADF. Keep the matching ADF and catalog together; older text/ALZ1 catalogs require their older launcher. For this identifier-cache build, regenerate `ALFCAT.BIN` and install the new ADF together.
 
 If validation fails, fix the reported image, name or folder before continuing. In particular, two disks with identical or insufficiently distinguishable content cannot form a safe boot selection with this preview's fingerprint scheme.
 
@@ -119,7 +119,9 @@ The first command scans only; `--stage` creates host symlinks for validation. Th
 
 Keep `build/library-plan.manifest.json` as the editable manifest pointing at the installed USB folders. For future updates, rerun `write_catalog.py` against that manifest after adding/removing games. Keep the report, manifest and journal locally; copy only `ALFCAT.BIN` to the USB root, then install the normal launcher as described below.
 
-## 4. Build and copy the runtime ADF
+## 4. Prepare and copy the runtime ADF
+
+Use the matching current `ALF.adf` if supplied with this revision. It works with any supported catalog and creates its cache automatically on the Amiga; normal users do not compile a private library into it. If building from source, follow these commands.
 
 On Apple Silicon macOS, install the pinned project-local compiler once:
 
@@ -135,7 +137,7 @@ Build the launcher:
 python3 tools/build_ui.py
 ```
 
-This produces `build/ALF.adf`, which reads root `ALFCAT.BIN`. Copy it to the USB as **`ALF/ALF.ADF`**. Renaming the ADF file does not change the catalog name compiled into it. Keep the build's reported SHA-256 if you want to compare the copied file.
+This produces `build/ALF.adf`, which reads root `ALFCAT.BIN`. Copy it to the USB as **`ALF/ALF.ADF`**. Renaming the ADF file does not change the catalog name compiled into it. Keep the build's reported SHA-256 to compare the initial copy. ALF writes its cache into the ADF later, so a successful cache save changes that whole-file hash. Keep an untouched backup.
 
 There is one official runtime build, `ALF.adf`, using the previously hardware-tested seek interval. Use its default root catalog name `ALFCAT.BIN` for the layout in this guide.
 
@@ -158,6 +160,8 @@ autoselect-file-secs = 2
 autoselect-folder-secs = 2
 ```
 
+The launcher ADF must be writable for caching. If your active configuration forces `write-protect = yes`, change that key to `write-protect = no`; also clear the FAT read-only attribute on `ALF/ALF.ADF`. Preserve protection you want on individual game images. An unwritable launcher still loads the catalog but cannot save its prepared list.
+
 Native directory entry and two-second auto-insert are part of this setup. Use `folder-sort = small`: the game folders are sorted, while a large library folder can fall back to unsorted enumeration. `always` may truncate a large directory when its sort arena fills. The catalog checks names but cannot inspect these firmware settings. Different sorting or disabled auto-insert can prevent disk one from mounting.
 
 Create `INIT_A.CFG` in the same config directory with this single line and a final newline:
@@ -168,7 +172,9 @@ ALF/ALF.ADF
 
 The path starts at the USB root with no leading slash. The [startup example](../examples/flashfloppy/INIT_A.CFG) uses the same standard path.
 
-Safely eject the USB from your computer. Insert it into the Gotek and power on the Amiga. The Gotek should select `ALF.ADF`; A.L.F. then reads `ALFCAT.BIN` and displays your games. Initial catalog loading involves seeks to virtual cylinder 255 and back. The preceding uncompressed 3,145-game build measured 64.46 seconds from its splash. Compressed hardware timing is awaiting validation; collection size and USB layout affect loading time.
+Safely eject the USB from your computer. Insert it into the Gotek and power on the Amiga. The Gotek should select `ALF.ADF`. On first boot ALF reads and validates `ALFCAT.BIN`, saves its prepared library in the ADF, and displays your games. Wait for SAVING GAME LIST to finish. On later unchanged boots it checks the small source identifier and loads the saved records. This still involves Direct Access seeks to cylinder 255 and back; it avoids the full source transfer, decrunch and parse. The actual cached hardware time remains to be measured.
+
+Press **F10** after startup: CACHE SAVED means the refresh was stored, SAVED LIBRARY means reuse, and CACHE NOT SAVED means the list is usable but will be read again next boot. Press **F9** to force a full reread and rebuild, or hold the **left mouse button** while ALF starts. Regenerating a changed catalog automatically causes one refresh; replacing the launcher ADF starts with an empty cache. Session favourites reset on reload. See the [cache guide](identifier-based-adf-cache.md) for the accepted integrity policy and emulator measurements.
 
 ## 6. Optional: install the Load Startup firmware
 
@@ -207,7 +213,9 @@ With the custom firmware, open the Gotek eject menu, choose **Load Startup**, wa
 | --- | --- |
 | No A.L.F. on power-on | Select `ALF.ADF` manually first. Check DF0 setup, the active config directory and the exact `INIT_A.CFG` path. |
 | Catalog missing | Put `ALFCAT.BIN` at the USB root and confirm the ADF was built for that filename. |
-| Invalid catalog | Check ASCII titles, field separators and file size; regenerate from JSON. |
+| Invalid catalog | Regenerate `ALFCAT.BIN` from JSON with the current tool and install its matching ADF. This build requires ALZ2. |
+| Wrong/stale saved list | Press F9, or hold the left mouse button during startup, to reread the source and rebuild. Regenerate the source if its contents are wrong. |
+| CACHE NOT SAVED or full load every boot | Check that `ALF.ADF` is writable in FlashFloppy and on FAT. A failed save does not prevent use of the current list. |
 | Root search limit reached | The bounded FAT32 root scan ended early. Try a spare test USB with fewer root entries; the file may exist beyond the scan limit. |
 | FlashFloppy did not reply | Confirm compatible firmware and Gotek DF0 setup. An ordinary emulator ADF does not supply Direct Access. |
 | Mounted disk does not match | Check disk order, folder contents, alphabetical sorting and auto-insert settings. Regenerate after changing ADFs. |
@@ -222,6 +230,8 @@ To undo the setup, restore your original configuration and startup files from ba
 Record your Amiga model, Kickstart version, memory, PAL/NTSC, Gotek MCU, firmware version, A.L.F. revision and catalog size. Then report these checks separately:
 
 - Power-on reaches the menu after a game was previously selected.
+- First refresh reports CACHE SAVED; the next boot reports SAVED LIBRARY with the correct count. Record F10 for each separately.
+- Changing/regenerating one catalog entry causes one refresh, then reuse; F9 forces another rebuild.
 - A single-disk game launches and reaches its startup screen.
 - A multidisk game launches, accepts disk two and continues.
 - Stock manual return or Load Startup followed by Ctrl–Amiga–Amiga returns to A.L.F.

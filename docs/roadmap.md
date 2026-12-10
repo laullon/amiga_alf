@@ -83,7 +83,9 @@ has no matching phase ledger. Follow the [assembly and hardware measurement plan
 - [ ] Qualify a preprocessed binary payload and compare complete native/hardware loading time.
 - [x] Benchmark 4,096 prepared records from actual ADF sectors on KS1.3/1 MB (read-only proof: 28.797 s baseline, 24.742 s after C optimization).
 - [x] Optimize cache CRC and bounded validation in C; preserve behavior with independent host/native checks.
-- [ ] Integrate and physically qualify automatic ADF cache refresh, source IDs and interrupted-write recovery.
+- [x] Integrate identifier-based reuse, automatic two-bank ADF saves and F9 rebuild; pass 37 host tests plus native writes and fresh-process reload.
+- [x] Measure the no-body-CRC 4,096-game cache segment on KS1.3/1 MB (20.676 s; real DA header query excluded).
+- [ ] Physically qualify automatic ADF cache reuse/refresh, source IDs, game launch/return and recovery on the Gotek.
 - [ ] Benchmark further MFM/block CRC loop optimizations.
 - [ ] Investigate larger DA windows with rotation, bounds and memory checks before hardware testing.
 

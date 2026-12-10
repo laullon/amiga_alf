@@ -7,13 +7,10 @@
 - [0005: Native UI boot and rendering](0005-native-ui-boot.md)
 - [0006: Full-width library and separate Gotek diagnostic](0006-list-and-read-only-probe.md)
 - [0007: Static startup and explicit warm return](0007-startup-and-warm-return.md)
-
 - [0008: One runtime and a shared emulator UI](0008-runtime-and-emulator.md)
+- [0009: Full-library import and normal USB layout](0009-full-library-import.md)
+- [0010: 68000 assembly for loading hot paths](0010-68000-hot-paths.md)
+- [0011: Compressed catalog with bounded 68000 decoding](0011-compressed-catalog.md)
+- [0012: Automatic ADF cache with identifier-based reuse](0012-identifier-based-adf-cache.md)
 
 Add a dated ADR for meaningful changes; supersede rather than silently erase old decisions.
-
-- [0009 — Full-library import and normal USB layout](0009-full-library-import.md)
-
-- [0010 — 68000 assembly for loading hot paths](0010-68000-hot-paths.md)
-
-- [0011 — Compressed catalog with bounded 68000 decoding](0011-compressed-catalog.md)

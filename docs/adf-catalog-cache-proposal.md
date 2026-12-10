@@ -1,5 +1,7 @@
 # Prepared catalog cache in the boot ADF — proposal, 2026-12-10
 
+Historical stage: the [identifier-based automatic cache](identifier-based-adf-cache.md) is now implemented and emulator checked. Its ALZ2 format and no-body-CRC reuse policy supersede the corresponding proposal/baseline below. Measurements below retain their original scope; physical cache qualification remains pending.
+
 Status: proposed in response to the user's idea. A read-only emulator benchmark
 is implemented; persistent caching and its format remain unaccepted/unimplemented. The deployed runtime remains the compressed USB loader measured
 at 49.76 seconds. This proposal takes priority for evaluation over more assembly

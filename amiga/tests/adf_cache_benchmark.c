@@ -1,117 +1,75 @@
-/* Read prepared records from actual virtual floppy sectors using KS1.3 I/O.
- * No embedded catalog, Direct Access, raw controller driver or new assembly.
- * The host serializes explicit big-endian fields. Static layout checks permit
- * a bulk copy into inline native records without pointers or ABI padding.
- */
+/* The benchmark now exercises the SAME ID-only cache controller and KS1.3
+ * disk adapter as production. The source ID is a tiny emulator-only fixture;
+ * successful Gotek DA/FAT freshness lookup remains a hardware measurement.
+ * No body CRC is executed by the guest during a normal cache-hit load. */
 #include "adf_cache_benchmark.h"
-#include "alf_cache_checks.h"
+#include "alf_catalog_cache.h"
+#include "../flashfloppy/cache_disk.h"
 #include "../flashfloppy/transport.h"
-#include <stddef.h>
 #include <exec/memory.h>
-#include <devices/trackdisk.h>
 #include <proto/exec.h>
 
-enum { CACHE_OFFSET = 8 * 22 * 512, RECORD_BYTES = 74, RECORDS = 4096,
-       CHUNK_BYTES = 22 * 512, GUARD_BYTES = 8 };
-typedef char check_record_size[sizeof(struct alf_catalog_game) == RECORD_BYTES ? 1 : -1];
-typedef char check_crc_offset[offsetof(struct alf_catalog_game, crc) == 46 ? 1 : -1];
-typedef char check_sample_offset[offsetof(struct alf_catalog_game, sample_crc) == 50 ? 1 : -1];
-typedef char check_sector_offset[offsetof(struct alf_catalog_game, sample_sector) == 54 ? 1 : -1];
-typedef char check_genre_offset[offsetof(struct alf_catalog_game, genre) == 57 ? 1 : -1];
-typedef char check_favourite_offset[offsetof(struct alf_catalog_game, favourite) == 73 ? 1 : -1];
-struct alf_cache_benchmark_report alf_cache_benchmark = { .magic = 0x41444331 };
-
-static uint32_t be32(const uint8_t *p)
+struct alf_cache_benchmark_report alf_cache_benchmark={.magic=0x41444331};
+struct alf_cache_write_report alf_cache_write_report={.magic=0x41435732};
+static const uint8_t fixture_id[ALF_CACHE_ID_BYTES]={
+#include "alf_adf_cache_id.inc"
+};
+static enum alf_catalog_read_result source(void *context,const struct alf_cache_descriptor *slots,
+    struct alf_catalog_game *games,size_t capacity,size_t *count,uint8_t id[32],int *slot)
 {
-    return ((uint32_t)p[0] << 24) | ((uint32_t)p[1] << 16)
-        | ((uint32_t)p[2] << 8) | p[3];
+    (void)context;(void)games;(void)capacity;(void)count;
+    for (unsigned int i=0;i<32;i++) id[i]=fixture_id[i];
+    *slot=alf_cache_match(slots,id);
+    return *slot>=0?ALF_CATALOG_CACHED:ALF_CATALOG_MISSING;
 }
-static int read_chip(struct IOStdReq *io, uint8_t *buffer, uint32_t offset,
-                       uint32_t size, uint32_t (*clock)(void))
-{
-    uint32_t start = clock();
-    io->io_Command = CMD_READ;
-    io->io_Data = buffer;
-    io->io_Offset = offset;
-    io->io_Length = size;
-    int error = DoIO((struct IORequest *)io);
-    alf_cache_benchmark.read_lines += clock() - start;
-    alf_cache_benchmark.read_calls++;
-    alf_cache_benchmark.read_bytes += io->io_Actual;
-    return error || io->io_Actual != size;
-}
-
-int alf_benchmark_read_adf(struct IOStdReq *io, struct alf_catalog_game *games,
+int alf_benchmark_read_adf(struct IOStdReq *boot,struct alf_catalog_game *games,
                            uint32_t (*clock)(void))
 {
-    struct alf_cache_benchmark_report *r = &alf_cache_benchmark;
-    uint32_t start = clock(), measured, position = 0;
-    uint8_t *bytes = (uint8_t *)games;
-    r->records_address = (uint32_t)games;
-    uint8_t *chip = AllocMem(CHUNK_BYTES, MEMF_CHIP);
-    if (!chip) { r->failure = __LINE__; return -1; }
-    /* The caller allocated eight extra bytes before/after the record array. */
-    for (unsigned int i = 0; i < GUARD_BYTES; i++) {
-        bytes[(int)i-GUARD_BYTES] = 0xa5;
-        bytes[RECORDS * RECORD_BYTES + i] = 0x5a;
+    struct alf_cache_benchmark_report *r=&alf_cache_benchmark;
+    struct alf_cache_disk disk;struct alf_cache_io io;struct alf_cache_report cache;
+    uint32_t start=clock();uint8_t *bytes=(uint8_t *)games;
+    r->records_address=(uint32_t)games;
+    for (unsigned int i=0;i<8;i++) { bytes[(int)i-8]=0xa5;bytes[4096*74+i]=0x5a; }
+    if (alf_cache_disk_open(&disk,boot,clock)) { r->failure=__LINE__;return -1; }
+    alf_cache_disk_io(&disk,&io);io.clock=clock;io.validation_ticks=&r->validate_lines;
+    enum alf_catalog_read_result result=alf_cache_library(&io,source,0,games,4096,0,&cache);
+    r->records=cache.count;r->payload_bytes=cache.count*74;r->verified_entries=cache.count;
+    r->source_calls=cache.source_calls;
+    alf_library_cache.outcome=cache.outcome;
+    r->source_slot=cache.slot;r->source_generation=cache.generation;
+    r->read_calls=disk.read_calls;r->read_bytes=disk.read_bytes;
+    r->read_lines=disk.read_ticks;r->copy_lines=disk.copy_ticks;
+    r->body_crc_checked=0;r->crc_lines=0;
+    if (result!=ALF_CATALOG_READ || cache.outcome!=ALF_CACHE_HIT || cache.count!=4096)
+        r->failure=__LINE__;
+    r->canaries=1;
+    for (unsigned int i=0;i<8;i++) if (bytes[(int)i-8]!=0xa5 || bytes[4096*74+i]!=0x5a) {
+        r->canaries=0;r->failure=__LINE__;
     }
-    measured = clock();
-    io->io_Command = CMD_CLEAR;
-    if (DoIO((struct IORequest *)io) || read_chip(io, chip, CACHE_OFFSET, 512, clock)) {
-        r->failure = __LINE__; goto done;
-    }
-    static const char magic[] = "ALFCB001";
-    for (unsigned int i = 0; i < 8; i++) if (chip[i] != magic[i]) {
-        r->failure = __LINE__; goto done;
-    }
-    if (be32(chip+8) != 1 || be32(chip+12) != RECORD_BYTES
-        || be32(chip+16) != RECORDS || be32(chip+20) != RECORDS * RECORD_BYTES
-        || be32(chip+28) || alf_cache_crc32(chip, 508) != be32(chip+508)) {
-        r->failure = __LINE__; goto done;
-    }
-    r->records = be32(chip+16);
-    r->payload_bytes = be32(chip+20);
-    r->expected_crc = be32(chip+24);
-    r->header_lines = clock() - measured;
-    while (position < r->payload_bytes) {
-        uint32_t take = r->payload_bytes - position;
-        if (take > CHUNK_BYTES) take = CHUNK_BYTES;
-        /* The complete raw payload is exactly 592 sectors. Preserve the OS
-         * track cache between adjacent requests; clear only before this run. */
-        if (read_chip(io, chip, CACHE_OFFSET + 512 + position, take, clock)) {
-            r->failure = __LINE__; goto done;
-        }
-        measured = clock();
-        CopyMem(chip, bytes + position, take);
-        r->copy_lines += clock() - measured;
-        position += take;
-    }
-    measured = clock();
-    r->actual_crc = alf_cache_crc32(bytes, r->payload_bytes); /* Four-byte plain-C table loop. */
-    r->crc_lines = clock() - measured;
-    if (r->actual_crc != r->expected_crc) { r->failure = __LINE__; goto done; }
-    measured = clock();
-    r->verified_entries = alf_cache_valid_prefix(games, RECORDS);
-    if (r->verified_entries != RECORDS) { r->failure = __LINE__; goto done; }
-    for (unsigned int i = 0; i < GUARD_BYTES; i++) {
-        if (bytes[(int)i-GUARD_BYTES] != 0xa5 || bytes[RECORDS * RECORD_BYTES+i] != 0x5a) {
-            r->failure = __LINE__; goto done;
-        }
-    }
-    r->canaries = 1;
-    r->validate_lines = clock() - measured;
+    alf_cache_disk_close(&disk);r->load_lines=clock()-start;
+    r->free_chip=AvailMem(MEMF_CHIP);r->free_public=AvailMem(MEMF_PUBLIC);
+    return r->failure?-1:(int)cache.count;
+}
+
+/* Invoked only after the final standard UI debugger checkpoint. The host
+ * resumes into this extra test only with --adf-cache-write-test, using a COPY
+ * of the generated image and writable_floppy_images=1. Normal smoke quits. */
+void alf_benchmark_write_adf(struct IOStdReq *boot,struct alf_catalog_game *games,
+                             uint32_t (*clock)(void))
+{
+    struct alf_cache_write_report *r=&alf_cache_write_report;
+    struct alf_cache_disk disk;struct alf_cache_io io;struct alf_cache_descriptor slots[2];
+    if (alf_cache_disk_open(&disk,boot,clock)) { r->failure=__LINE__;return; }
+    alf_cache_disk_io(&disk,&io);
+    if (alf_cache_scan(&io,slots) || alf_cache_store(&io,slots,fixture_id,games,4096,4096,&r->verified_bytes)
+        || alf_cache_scan(&io,slots)) { r->failure=__LINE__;goto done; }
+    int slot=alf_cache_match(slots,fixture_id);
+    if (slot<0 || alf_cache_load(&io,&slots[slot],games,4096)) { r->failure=__LINE__;goto done; }
+    r->source_slot=(uint32_t)slot;r->generation=slots[slot].generation;r->records=slots[slot].count;
 done:
-    /* Stop the motor after the completed read, retaining CRC/check results.
-     * This is a read-only experiment: neither CMD_WRITE nor UPDATE is issued. */
-    io->io_Command = TD_MOTOR;
-    io->io_Length = 0;
-    DoIO((struct IORequest *)io);
-    io->io_Data = 0;
-    FreeMem(chip, CHUNK_BYTES);
-    r->load_lines = clock() - start;
-    r->free_chip = AvailMem(MEMF_CHIP);
-    r->free_public = AvailMem(MEMF_PUBLIC);
-    return r->failure ? -1 : (int)r->records;
+    r->read_calls=disk.read_calls;r->write_calls=disk.write_calls;
+    r->read_bytes=disk.read_bytes;r->write_bytes=disk.write_bytes;
+    alf_cache_disk_close(&disk);
 }
 
 /* Verify every prepared record's actual UI-to-launch mapping after timing.
@@ -121,12 +79,13 @@ done:
 int alf_benchmark_targets_ok(const struct alf_launch_target *targets,
                              const struct alf_catalog_game *games)
 {
-    for (unsigned int i = 0; i < RECORDS; i++) {
+    if (!targets || !games) return 0;
+    for (unsigned int i = 0; i < 4096; i++) {
         if (targets[i].name != games[i].image || targets[i].folder != games[i].folder
             || targets[i].cylinder_crc != games[i].crc
             || targets[i].sample_sector != games[i].sample_sector
             || targets[i].sample_crc != games[i].sample_crc) return 0;
     }
-    alf_cache_benchmark.targets_verified = RECORDS;
+    alf_cache_benchmark.targets_verified = 4096;
     return 1;
 }

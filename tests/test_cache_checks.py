@@ -46,6 +46,16 @@ class CacheChecksTests(unittest.TestCase):
                     'amiga/tests/cache_checks_vectors.c', '-o', str(binary)], cwd=ROOT, check=True)
                 subprocess.run([str(binary)], check=True)
 
+    def test_persistent_cache_policy_and_interrupted_writes(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            binary = Path(temporary) / 'cache-policy'
+            subprocess.run(['cc', '-O2', '-fsanitize=address,undefined',
+                '-fno-omit-frame-pointer', '-std=c99', '-Wall', '-Wextra', '-Werror',
+                '-pedantic', '-I', 'amiga/include', *SOURCES,
+                'amiga/src/alf_catalog_cache.c', 'amiga/tests/test_catalog_cache.c',
+                '-o', str(binary)], cwd=ROOT, check=True)
+            subprocess.run([str(binary)], check=True)
+
     def test_committed_crc_tables_match_generator(self):
         subprocess.run([sys.executable, 'tools/generate_cache_crc_tables.py', '--check'],
                        cwd=ROOT, check=True)

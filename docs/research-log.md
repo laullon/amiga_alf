@@ -157,3 +157,22 @@ Os/O2/ASan/UBSan tests and actual-image rejection cases preserve semantics.
 34 host tests and 1,123 independent native cases per sample passed. Source IDs,
 writes and hardware persistence remain outside the experiment; no external
 source, firmware or library changes were required.
+
+## 2026-12-10 — Source-ID cache policy and persistence checks
+
+Accepted the user's no-body-CRC normal-boot policy. Implemented
+[ADR 0012](adr/0012-identifier-based-adf-cache.md) in C, with a host SHA-256 source
+label in ALZ2, bounded prefix-stop and ordinary trackdisk two-bank saves. Read
+KS1.3 IOExtTD definitions and the CMD_WRITE/CMD_UPDATE documentation; flush and
+invalidate precede readback. These interfaces and upstream ADF write support
+do not establish physical power-loss durability.
+
+The [report](identifier-based-adf-cache.md) and [evidence](research-results/2026-12-10-identifier-cache.json)
+record 37 passing host tests, three 20.675776-second native cache segments,
+actual emulator save/readback and a separate-process 20.775616-second reload
+from the newly committed bank. The host independently compares every loaded
+byte; the guest does no body CRC. Ordinary F9 and the full 3,145-game ALZ2/native
+probe pass. Exact source/artifact hashes and previous strict-CRC results are
+preserved. Real Gotek freshness-query overhead, persistence and complete startup
+remain hypotheses until hardware tests. No USB/firmware/game changes or new
+KS2.04/AROS tests; the starter ZIP is unchanged.

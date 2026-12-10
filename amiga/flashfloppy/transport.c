@@ -190,7 +190,25 @@ struct catalog_request {
     struct alf_packed_stream *stream;
     enum alf_catalog_read_result result;
     void (*on_reading)(void);
+    const struct alf_cache_descriptor *candidates;
+    unsigned int header_seen;
+    int cached_slot;
+    uint8_t id[ALF_CACHE_ID_BYTES];
 };
+/* FAT provides the first file sector before any cluster traversal. A matching
+ * host ID accepts that prefix and stops the SAME DA request successfully. */
+static int catalog_consume(void *context, const uint8_t *bytes, size_t length)
+{
+    struct catalog_request *request=context;
+    if (!request->header_seen) {
+        if (alf_packed_identify(bytes,length,request->id)) return -1;
+        request->header_seen=1;
+        request->cached_slot=alf_cache_match(request->candidates,request->id);
+        if (request->cached_slot>=0) return 1;
+        if (request->on_reading) request->on_reading();
+    }
+    return alf_packed_feed(request->stream,bytes,length);
+}
 
 struct da_window {
     uint16_t *words;
@@ -291,9 +309,8 @@ static enum probe_result read_status(uint16_t *words, struct alf_da_status *stat
                     result = PROBE_OK;
                     if (catalog) {
                         struct da_window window = {words, 0, status->command_count, 0, 0};
-                        if (catalog->on_reading) catalog->on_reading();
                         catalog->result = alf_catalog_read_stream(read_usb_sector, &window, ALF_CATALOG_FAT_NAME,
-                            ALF_PACK_FILE_BYTES, alf_packed_feed, catalog->stream);
+                            ALF_PACK_FILE_BYTES, catalog_consume, catalog);
                         break;
                     }
                     const char *name = target->folder ? target->folder : target->name;
@@ -537,13 +554,16 @@ enum probe_result alf_probe_df0(struct IOStdReq *boot_io, struct alf_da_status *
     return run_df0(boot_io, status, remount, swap, target, 0);
 }
 
-enum alf_catalog_read_result alf_df0_read_catalog(struct IOStdReq *boot_io, struct alf_catalog_parser *parser,
-                                                 void (*on_reading)(void))
+static enum alf_catalog_read_result read_catalog_source(struct IOStdReq *boot_io,
+    struct alf_catalog_parser *parser, void (*on_reading)(void),
+    const struct alf_cache_descriptor *candidates, uint8_t *id, int *slot)
 {
     struct alf_packed_stream *stream = AllocMem(sizeof(*stream), MEMF_PUBLIC);
     if (!stream) return ALF_CATALOG_MEMORY;
     alf_packed_begin(stream, parser);
-    struct catalog_request request = {stream, ALF_CATALOG_NOT_READ, on_reading};
+    struct catalog_request request;
+    request.stream=stream;request.result=ALF_CATALOG_NOT_READ;request.on_reading=on_reading;
+    request.candidates=candidates;request.header_seen=0;request.cached_slot=-1;
     struct alf_da_status status;
     enum remount_result remount;
     enum swap_result swap;
@@ -552,7 +572,36 @@ enum alf_catalog_read_result alf_df0_read_catalog(struct IOStdReq *boot_io, stru
     enum alf_catalog_read_result result = request.result;
     if (probe != PROBE_OK) result = ALF_CATALOG_NOT_READ;
     else if (remount != REMOUNT_OK) result = ALF_CATALOG_IO;
-    else if (result == ALF_CATALOG_READ && alf_packed_finish(stream)) result = ALF_CATALOG_INVALID;
+    else if (result == ALF_CATALOG_READ) {
+        if (request.cached_slot>=0) result=ALF_CATALOG_CACHED;
+        else if (alf_packed_finish(stream)) result=ALF_CATALOG_INVALID;
+        if (result==ALF_CATALOG_READ || result==ALF_CATALOG_CACHED) {
+            if (id) for (unsigned int i=0;i<ALF_CACHE_ID_BYTES;i++) id[i]=request.id[i];
+            if (slot) *slot=request.cached_slot;
+        }
+    }
     FreeMem(stream, sizeof(*stream));
+    return result;
+}
+
+enum alf_catalog_read_result alf_df0_read_catalog(struct IOStdReq *boot_io,
+    struct alf_catalog_parser *parser, void (*on_reading)(void))
+{
+    return read_catalog_source(boot_io,parser,on_reading,0,0,0);
+}
+enum alf_catalog_read_result alf_df0_catalog_source(void *context,
+    const struct alf_cache_descriptor *candidates, struct alf_catalog_game *games, size_t capacity,
+    size_t *count, uint8_t id[ALF_CACHE_ID_BYTES], int *slot)
+{
+    struct alf_catalog_source_context *source=context;
+    struct alf_catalog_parser parser;
+    alf_catalog_begin(&parser,games,capacity);
+    enum alf_catalog_read_result result=read_catalog_source(source->boot_io,&parser,
+        source->on_reading,candidates,id,slot);
+    if (result==ALF_CATALOG_READ) {
+        int parsed=alf_catalog_finish(&parser);
+        if (parsed<0) return ALF_CATALOG_INVALID;
+        *count=(size_t)parsed;
+    }
     return result;
 }

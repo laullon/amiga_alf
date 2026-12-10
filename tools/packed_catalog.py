@@ -1,15 +1,17 @@
-"""Portable ALZ1 writer: independent 16 KiB raw-LZ4 blocks, CRC-32 per block.
+"""Portable ALZ2 writer: independent 16 KiB raw-LZ4 blocks, CRC-32 per block.
 
 No third-party Python package or native library is needed. The match-chain
 search is deterministic; output is compatible with the LZ4 block specification.
 """
 from collections import defaultdict, deque
 import struct
+import hashlib
 import zlib
 BLOCK = 16384
 PACKED_MAX = BLOCK + BLOCK // 255 + 16
 RAW_MAX = 512 * 1024
-FILE_MAX = 12 + 32 * (8 + PACKED_MAX)
+HEADER_BYTES = 64
+FILE_MAX = HEADER_BYTES + 32 * (8 + PACKED_MAX)
 
 def _compress_block(data, minimum):
     out, chains = bytearray(), defaultdict(lambda: deque(maxlen=256))
@@ -82,7 +84,10 @@ def decompress_block(data, expected):
 def pack_catalog(raw):
     if not 1 <= len(raw) <= RAW_MAX: raise ValueError('catalog size outside limit')
     count = (len(raw) + BLOCK - 1) // BLOCK
-    out = bytearray(struct.pack('>4sIHH', b'ALZ1', len(raw), BLOCK, count))
+    out = bytearray(HEADER_BYTES)
+    struct.pack_into('>4sIHH', out, 0, b'ALZ2', len(raw), BLOCK, count)
+    out[12:44] = hashlib.sha256(raw).digest()
+    struct.pack_into('>I', out, 60, zlib.crc32(out[:60]))
     for start in range(0, len(raw), BLOCK):
         block = raw[start:start+BLOCK]
         packed = compress_block(block)
@@ -91,19 +96,28 @@ def pack_catalog(raw):
         out.extend(packed)
     return bytes(out)
 
-def unpack_catalog(data):
-    if len(data) < 12: raise ValueError('truncated ALZ1 header')
+def catalog_header(data):
+    """Validate the cheap fixed header; ID labels canonical source content."""
+    if len(data) < HEADER_BYTES: raise ValueError('truncated ALZ2 header')
     magic, size, block, count = struct.unpack_from('>4sIHH', data)
-    if (magic != b'ALZ1' or not 1 <= size <= RAW_MAX or block != BLOCK
-            or count != (size+BLOCK-1)//BLOCK): raise ValueError('invalid ALZ1 header')
-    out, position = bytearray(), 12
+    if (magic != b'ALZ2' or not 1 <= size <= RAW_MAX or block != BLOCK
+            or count != (size+BLOCK-1)//BLOCK or any(data[44:60])
+            or zlib.crc32(data[:60]) != struct.unpack_from('>I', data, 60)[0]
+            or not any(data[12:44])):
+        raise ValueError('invalid ALZ2 header')
+    return size, count, bytes(data[12:44])
+
+def unpack_catalog(data):
+    size, count, source_id = catalog_header(data)
+    out, position = bytearray(), HEADER_BYTES
     for _ in range(count):
-        if len(data)-position < 8: raise ValueError('truncated ALZ1 block header')
+        if len(data)-position < 8: raise ValueError('truncated ALZ2 block header')
         raw, packed, crc = struct.unpack_from('>HHI', data, position); position += 8
         if raw != min(BLOCK, size-len(out)) or not 1 <= packed <= PACKED_MAX or packed > len(data)-position:
-            raise ValueError('invalid ALZ1 block lengths')
+            raise ValueError('invalid ALZ2 block lengths')
         block = decompress_block(data[position:position+packed], raw); position += packed
-        if zlib.crc32(block) != crc: raise ValueError('ALZ1 block CRC mismatch')
+        if zlib.crc32(block) != crc: raise ValueError('ALZ2 block CRC mismatch')
         out.extend(block)
-    if position != len(data) or len(out) != size: raise ValueError('ALZ1 trailing/missing bytes')
+    if position != len(data) or len(out) != size: raise ValueError('ALZ2 trailing/missing bytes')
+    if hashlib.sha256(out).digest() != source_id: raise ValueError('ALZ2 source ID mismatch')
     return bytes(out)

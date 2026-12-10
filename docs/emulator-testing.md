@@ -84,7 +84,7 @@ results and hardware copy. No new KS2.04 run was made for this update.
 
 The fixture argument remains an ALF3 authoring text file, but the builder now
 packs it before embedding it. Normal and probe emulator images use the same
-ALZ1 consumer/decruncher as hardware. Probe smoke runs native LZ4 overlap,
+ALZ2 consumer/decruncher as hardware. Probe smoke runs native LZ4 overlap,
 alignment, corruption, CRC and ABI cases, then compares every populated record
 checksum against the reference parser. `parser.json` identifies the distinct
 timing scopes: old plain parser only versus the complete new packed pipeline.
@@ -96,19 +96,28 @@ startup TOTAL as a predicted physical load time.
 
 ```sh
 python3 tools/build_ui.py --emulator --smoke --adf-cache-benchmark
-python3 tools/smoke_ui.py --adf-cache-benchmark --output build/adf-cache-4096-ks13
+python3 tools/smoke_ui.py --adf-cache-benchmark --output build/cache-hit-ks13
+python3 tools/smoke_ui.py --adf-cache-benchmark --adf-cache-write-test --output build/cache-write-ks13
+python3 tools/smoke_ui.py --adf-cache-benchmark --image build/cache-write-ks13/writable-cache.adf --output build/cache-written-cold-ks13
 ```
 
-This emulator-only experiment seeds 4,096 synthetic prepared records outside the
-executable and reads them using real KS1.3 trackdisk sector requests, rather than
-an embedded fixture. Normal floppy speed is explicitly 100%. The artificial
-six-second read delay is omitted. It retains the production target arrays,
-checks all records/CRC/guards and exercises the shared UI smoke sequence. It
-cannot be combined with --probe, a text fixture or the held splash preview.
-No physical USB writing, source-ID check or persistent-cache update is modeled.
-The [benchmark report](adf-cache-benchmark.md) preserves the 28.797-second baseline.
-The [optimized C helpers](adf-cache-c-optimization.md) now reach 24.742 seconds
-with the same 4,096 records and checks. Each run also verifies 1,123 independent
-CRC/validator vectors after the menu timestamp; these are outside startup timing.
-The reports define clock boundaries, memory placement, rejection tests and
-reproduction details.
+This emulator-only mode seeds 4,096 synthetic prepared records outside the
+executable. It uses the official cache controller and KS1.3 trackdisk adapter,
+100% floppy speed, normal splash and no artificial read delay. The source
+callback supplies the fixture identifier; it does not emulate positive Gotek
+Direct Access or its real source-ID lookup time. Every loaded byte is dumped
+and independently compared on the host. A host checksum is outside guest timing;
+normal cache hits execute no whole-body CRC in the guest. All native target
+bindings, canaries and 1,123 post-timer helper checks must pass.
+
+The optional write test resumes after UI checks, writes/verifies the inactive
+bank and inspects actual ADF changes on the host. It enables FS-UAE writable
+images only on a disposable output copy. The next command starts a separate
+process with that written image; the newest committed bank must load correctly.
+These are emulator persistence checks, not physical Gotek power-loss tests.
+
+See the [current implementation and measured 20.676-second cache segment](identifier-based-adf-cache.md),
+[original 28.797-second proof](adf-cache-benchmark.md) and
+[strict-CRC 24.742-second C optimization](adf-cache-c-optimization.md).
+The ordinary eight-entry UI smoke also forces F9 reload and verifies the
+restored initial menu. No new KS2.04/AROS run is required for these checks.
