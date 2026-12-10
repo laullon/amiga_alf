@@ -42,3 +42,7 @@ A further host-only experiment with fixed binary records plus LZ4 produced 100,1
 Chunked LZ4 is a useful candidate: 45% fewer minimum data windows with a measured, bounded CPU and RAM cost. Integrating a packed reader/writer must preserve one supported external catalog format, data bounds, transport CRCs, game verification and the existing launch/return path. Reusing or advancing through decoded data can separately remove repeated raw scans. Actual improvement must then be measured on the Gotek; these experiments do not promise a new total startup time.
 
 The investigation ran in an isolated source snapshot under `/private/tmp`. Raw timings, codec fixture/source snapshots, a proposed packed byte stream and its summary are retained privately under ignored `build/catalog-performance/`. The official ADF, USB contents and starter ZIP were not changed during these experiments. ROMs and library contents remain local.
+
+## Assembly follow-up
+
+The user requested assembly planning after reviewing the unresolved 160-second result. The [68000 plan](68000-assembly-plan.md) starts with complete hardware accounting and then fused MFM/CRC and bulk command kernels. [ADR 0010](adr/0010-68000-hot-paths.md) records the direction; compression and protocol changes remain separate comparisons.

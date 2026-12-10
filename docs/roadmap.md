@@ -64,3 +64,16 @@ Known MCU matrix, reproducible builds, recovery instructions, game compatibility
 - [x] Add mouse/joystick handling, empty favourites and a full-width list.
 - [ ] Test physical controller delivery, large/error catalogs and graphical performance.
 - [ ] Repeat on target hardware; keep Gotek integration evidence separate.
+
+## Loading performance and 68000 assembly — ADR 0010
+
+The 160-second splash-to-menu report remains unresolved. Follow the [assembly and hardware measurement plan](68000-assembly-plan.md).
+
+- [x] Inspect the actual `-m68000 -Os` codec output and document helper-call/stack overhead.
+- [x] Define assembly scope, ABI/memory constraints, evidence gates and review map.
+- [ ] Account for the complete hardware load with phase timings and transaction/retry/cache counters.
+- [ ] Add the native C/assembly ABI and differential harness.
+- [ ] Implement fused MFM decode/CRC/copy and bulk command encoding in 68000 assembly.
+- [ ] Validate KS1.3/2.04, 1 MB, realistic memory placement and interrupt behavior.
+- [ ] Compare one controlled real-Gotek workload and reconcile the timing ledger.
+- [ ] Optimize separately measured CRC-32/decrunch/parser costs and integrate the selected packed catalog.

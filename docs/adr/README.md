@@ -13,3 +13,5 @@
 Add a dated ADR for meaningful changes; supersede rather than silently erase old decisions.
 
 - [0009 — Full-library import and normal USB layout](0009-full-library-import.md)
+
+- [0010 — 68000 assembly for loading hot paths](0010-68000-hot-paths.md)
