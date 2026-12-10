@@ -81,7 +81,7 @@ Optional JSON fields restore the original menu metadata:
 }
 ```
 
-This object is one entry inside the `games` array, not a separate manifest. Genre is 1–9 uppercase letters/spaces; ACTION and RACING select those tabs, while other genres appear in ALL and optionally FAVS. Year is four digits or omitted; favourite is a JSON boolean and defaults to false. F toggles favourites in memory only; reset reloads the catalog's initial choices. Existing ALF2 catalogs remain readable with placeholder genre/year fields. ALF1 still needs regeneration for its missing disk fingerprint.
+This object is one entry inside the `games` array, not a separate manifest. Genre is 1–9 uppercase letters/spaces; ACTION and RACING select those tabs, while other genres appear in ALL and optionally FAVS. Year is four digits or omitted; favourite is a JSON boolean and defaults to false. F toggles favourites in memory only; reset reloads the catalog's initial choices. The generator always emits the single supported ALF3 format.
 
 Titles allow up to 23 printable ASCII characters. Do not use the `|` character. Use `image` for one disk or `disks` for an ordered set, never both. This preview accepts up to 64 games; the generated catalog must fit 8,192 bytes. Keeping the manifest under ignored `build/` prevents private paths and library details from being committed accidentally.
 
@@ -99,7 +99,7 @@ The generated ALF3 records have this shape; let the generator calculate the veri
 title|folder|boot-image|disk-count|cylinder-crc32|sample-sector|sample-crc32|genre|year|initial-favourite
 ```
 
-The JSON is your editable source list; the text file is what the Amiga reads. Add games or change disks by editing the JSON, rerunning the generator and replacing the text file. Titles and record order can be edited in the generated text, but keep its field separators and verification values intact. Regenerate after replacing an ADF. Older `ALF1` text files need regeneration; changing the header alone is insufficient.
+The JSON is your editable source list; the text file is what the Amiga reads. Add games or change disks by editing the JSON, rerunning the generator and replacing the text file. Titles and record order can be edited in the generated text, but keep its field separators and verification values intact. Regenerate after replacing an ADF.
 
 If validation fails, fix the reported image, name or folder before continuing. In particular, two disks with identical or insufficiently distinguishable content cannot form a safe boot selection with this preview's fingerprint scheme.
 
@@ -190,7 +190,6 @@ With the custom firmware, open the Gotek eject menu, choose **Load Startup**, wa
 | --- | --- |
 | No A.L.F. on power-on | Select `ALF.ADF` manually first. Check DF0 setup, the active config directory and the exact `INIT_A.CFG` path. |
 | Catalog missing | Put `ALFCAT.TXT` at the USB root and confirm the ADF was built for that filename. |
-| Rebuild catalog message | Regenerate an ALF3 file with the current tool and real ADF files. |
 | Invalid catalog | Check ASCII titles, field separators and file size; regenerate from JSON. |
 | Root search limit reached | The bounded FAT32 root scan ended early. Try a spare test USB with fewer root entries; the file may exist beyond the scan limit. |
 | FlashFloppy did not reply | Confirm compatible firmware and Gotek DF0 setup. An ordinary emulator ADF does not supply Direct Access. |

@@ -10,7 +10,7 @@ There is one official runtime and an emulator variant using the same UI. Build `
 4. `ui/model.c` maps filtered list positions to game IDs. ALL, ACTION, RACING and FAVS share this model in runtime and emulator builds. Favourites live in memory.
 5. `flashfloppy/transport.c` owns the raw disk-controller handoff, Direct Access window and verified game selection. `flashfloppy/reboot.S` restarts only after the mount check passes.
 6. `src/alf_mfm.c` validates raw IBM MFM fields; `src/alf_da.c` encodes SET_LBA/name commands and decodes status. Logical selection is distinct from mounted media.
-7. `src/alf_fat32.c` follows a bounded FAT32 root/file chain through a sector-reader callback. `src/alf_catalog.c` parses ALF2 launch fields and optional ALF3 UI metadata into caller-owned records.
+7. `src/alf_fat32.c` follows a bounded FAT32 root/file chain through a sector-reader callback. `src/alf_catalog.c` parses ALF3 launch fields and UI metadata into caller-owned records.
 8. `tools/write_catalog.py` calls manifest/disk verification helpers in `tools/build_ui.py`. The build tool also packs the bootblock and executable into the final ADF.
 
 ## Memory and errors

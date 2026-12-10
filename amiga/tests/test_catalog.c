@@ -46,7 +46,7 @@ static int read_scan_sector(void *context, uint32_t lba, uint8_t *out)
 {
     struct scan_disk *disk = context;
     unsigned int index;
-    static const char contents[] = "ALF1\nGame|GAME|DISK1.ADF|1|12345678\n";
+    static const char contents[] = "ALF3\nGame|GAME|DISK1.ADF|1|12345678|22|abcdef01|UNKNOWN||0\n";
     if (lba == 0)
         memcpy(out, disk->mbr, 512);
     else if (lba == PARTITION)
@@ -99,13 +99,12 @@ static void init_scan_disk(struct scan_disk *disk, unsigned int catalog_sector)
     set_fat_entry(disk, 130, 0x0fffffffu);
 }
 
-/* ALF3 keeps launch verification while adding the original UI's metadata. */
+/* The single catalog format requires disk verification and UI fields. */
 static void test_metadata(void)
 {
     static const char *valid[] = {
         "ALF3\nGame|GAME|DISK1.ADF|2|12345678|22|abcdef01|ACTION|1991|1\n",
         "ALF3\nGame|GAME|DISK1.ADF|1|12345678|22|abcdef01|RACING||0\n",
-        "ALF2\nGame|GAME|DISK1.ADF|1|12345678|22|abcdef01\n"
     };
     static const char *invalid[] = {
         "ALF3\nGame|GAME|DISK1.ADF|1|12345678|22|abcdef01||1991|0\n",
@@ -121,16 +120,14 @@ static void test_metadata(void)
     assert(game.category == 1 && game.favourite == 1 && game.sample_sector == 22);
     assert(alf_catalog_parse(valid[1], strlen(valid[1]), &game, 1) == 1);
     assert(game.category == 2 && !game.favourite && !strcmp(game.year, "-"));
-    assert(alf_catalog_parse(valid[2], strlen(valid[2]), &game, 1) == 1);
-    assert(!game.category && !game.favourite && !strcmp(game.genre, "-"));
     for (i = 0; i < sizeof(invalid)/sizeof(invalid[0]); i++)
         assert(alf_catalog_parse(invalid[i], strlen(invalid[i]), &game, 1) == -1);
 }
 
 int main(void)
 {
-    static const char header[] = "ALF1\r\nAnother World|AWORLD|DISK1.ADF|2|4c3fbb82\r\n";
-    static const char next[] = "R-Type||RTYPE.ADF|1|3aae9ebe";
+    static const char header[] = "ALF3\r\nAnother World|AWORLD|DISK1.ADF|2|4c3fbb82|22|abcdef01|ADVENTURE|1991|0\r\n";
+    static const char next[] = "R-Type||RTYPE.ADF|1|3aae9ebe|22|abcdef01|ACTION|1989|0";
     struct disk disk = {0};
     struct alf_catalog_game games[2];
     char file[1024];
@@ -170,11 +167,11 @@ int main(void)
     assert(strcmp(games[1].image, "RTYPE.ADF") == 0 && !games[1].folder[0]);
     assert(alf_catalog_parse(file, length, games, 1) == -1);
     {
-        static const char sampled[] = "ALF2\nGame|GAME|DISK1.ADF|2|12345678|22|abcdef01\n";
+        static const char sampled[] = "ALF3\nGame|GAME|DISK1.ADF|2|12345678|22|abcdef01|ACTION|1991|0\n";
         assert(alf_catalog_parse(sampled, sizeof(sampled) - 1, games, 2) == 1);
         assert(games[0].sample_sector == 22 && games[0].sample_crc == 0xabcdef01u);
-        assert(alf_catalog_parse("ALF2\nGame|GAME|DISK1.ADF|2|12345678|1760|abcdef01\n",
-                                 sizeof("ALF2\nGame|GAME|DISK1.ADF|2|12345678|1760|abcdef01\n") - 1,
+        assert(alf_catalog_parse("ALF3\nGame|GAME|DISK1.ADF|2|12345678|1760|abcdef01|ACTION|1991|0\n",
+                                 sizeof("ALF3\nGame|GAME|DISK1.ADF|2|12345678|1760|abcdef01|ACTION|1991|0\n") - 1,
                                  games, 2) == -1);
     }
     file[0] = 'B';

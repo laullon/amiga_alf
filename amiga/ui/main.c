@@ -465,12 +465,6 @@ static void load_usb_catalog(struct IOStdReq *boot_io)
         return;
     }
     for (i = 0; i < count; i++) {
-        if (!catalog_games[i].sample_sector) {
-            catalog_error = "REBUILD " ALF_CATALOG_NAME " WITH NEW TOOL";
-            return;
-        }
-    }
-    for (i = 0; i < count; i++) {
         struct alf_catalog_game *entry = &catalog_games[i];
         alf_games[i].title = entry->title;
         alf_games[i].disks = entry->disks;

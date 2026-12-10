@@ -269,3 +269,9 @@ Both original-layout emulator runs passed eight native bitplane checkpoints and 
 
 
 On the connected AMIGA_GOTEK test stick, validated all 50 existing game entries and generated a 3,244-byte ALF3 catalog. Optional genre/year metadata was not invented; these entries use UNKNOWN and no year. Backed up the old launcher and ALF1 catalog locally, copied the catalog-specific official build to ALFSPEED/ALF.ADF and the new catalog to root ALFSPEED.TXT, compared both copies byte for byte, and safely ejected disk16. The deployed ADF SHA-256 is 3119c2e2c771df2d760bab09c2a96f4ceaeb49d85b6445750f648f2c04340579; no firmware update was copied. Restored the default ALFCAT.TXT build locally for the updated starter ZIP.
+
+## 2026-12-10 — Keep a single pre-release catalog format
+
+Removed ALF1/ALF2 compatibility at the user's request: no public release exists, so there is no installed-format contract to preserve. ALF3 is now the sole accepted header and record layout, with mandatory disk fingerprints and UI fields. Removed version dispatch, legacy placeholder initialization and the UI's obsolete missing-sample migration message. Updated fixtures and current documentation. Earlier progress entries retain the historical decisions they recorded.
+
+All 12 host regressions passed, the official and emulator builds compiled, and the Kickstart 1.3 bitplane smoke passed all eight checkpoints. The runtime now always checks both mandatory disk fingerprints. Refreshed the starter preview archive with the single-format build. The USB remains ejected; no additional hardware copy was performed.

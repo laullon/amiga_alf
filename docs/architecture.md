@@ -2,7 +2,7 @@
 
 ## Official runtime
 
-`python3 tools/build_ui.py` builds `build/ALF.adf`, the only official launcher. It boots without Workbench, reads a bounded USB catalog through FlashFloppy Direct Access and renders the original 320×256 library UI. The desktop catalog tool validates real ADFs and emits ALF3 metadata and fingerprints. ALF2 remains readable; ALF1 is parsed for diagnostics but cannot launch without a new fingerprint.
+`python3 tools/build_ui.py` builds `build/ALF.adf`, the only official launcher. It boots without Workbench, reads a bounded USB catalog through FlashFloppy Direct Access and renders the original 320×256 library UI. The desktop catalog tool validates real ADFs and emits ALF3 metadata and fingerprints. ALF3 is the only supported catalog format.
 
 The UI model owns filtered list positions and favourites. The renderer compares the current model with the last displayed state and redraws only changed rows, unless scrolling, filtering or closing a modal requires a list restore. Genre and year come from the catalog. Unknown metadata stays visible as placeholders. Favourites are session state; they are not written to USB.
 

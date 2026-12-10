@@ -28,7 +28,7 @@ The tutorial includes a complete USB layout, copyable examples, troubleshooting,
 | Area | Current status |
 | --- | --- |
 | Native menu | Boots without Workbench; keyboard, mouse and joystick navigation with the original library layout |
-| Runtime catalog | Up to 64 games in a 8 KiB ALF3 text file generated from your ADFs |
+| Runtime catalog | Up to 64 games in an 8 KiB ALF3 text file generated from your ADFs |
 | Launch | Selects a game folder, verifies its boot disk, then restarts the Amiga |
 | Multiple disks | Use the Gotek controls within the selected game's folder |
 | Power-on | FlashFloppy static startup can mount the launcher |
@@ -41,7 +41,7 @@ The target is an A500/68000 with 1 MB RAM, PAL display, no HDD and a Gotek as DF
 
 ![A.L.F. development UI in FS-UAE](docs/screenshots/alf-library.png)
 
-The official runtime uses this layout: ALL, ACTION, RACING and FAVS tabs, with genre, year and disk count columns. Press F to toggle a favourite for the current session. Optional catalog metadata supplies genre, year and initial favourites; older ALF2 files show placeholders. No artwork or timing/debug panels appear in the runtime UI.
+The official runtime uses this layout: ALL, ACTION, RACING and FAVS tabs, with genre, year and disk count columns. Press F to toggle a favourite for the current session. Optional catalog metadata supplies genre, year and initial favourites; omitted metadata is filled by the generator. No artwork or timing/debug panels appear in the runtime UI.
 
 ## For developers
 

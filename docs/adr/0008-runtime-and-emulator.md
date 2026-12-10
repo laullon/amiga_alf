@@ -6,4 +6,4 @@ Keep one official `ALF.adf` with the original library layout. Remove standalone 
 
 Retain `--emulator` for the same parser/model/renderer with explicit local fixtures, `--smoke` for scripted bitplane checks and `--probe` for the real no-DA failure path. Keep small host regressions for the retained production components. No emulator fixture, debugger trap or simulated launch enters the official build.
 
-Add ALF3 genre/year/initial-favourite fields, preserving ALF2 compatibility with placeholders. Keep favourites in memory; persistence needs a separate reviewed USB write design. Use per-game bytes instead of a 32-bit favourite bitmap for the 64-game limit. Remove top-of-screen transport timing so runtime and emulator use the reference layout.
+Use one ALF3 format with genre/year/initial-favourite fields. Pre-release format compatibility is not required. Keep favourites in memory; persistence needs a separate reviewed USB write design. Use per-game bytes instead of a 32-bit favourite bitmap for the 64-game limit. Remove top-of-screen transport timing so runtime and emulator use the reference layout.

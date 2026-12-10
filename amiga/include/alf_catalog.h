@@ -6,11 +6,9 @@
 
 #define ALF_CATALOG_BYTES 8192
 
-/* Parsed ASCII record. crc covers cylinder zero; sample_crc covers the
- * 512-byte sector at the zero-based sample_sector. ALF1 sets the sample to
- * zero for legacy parsing; the runtime launcher requires an ALF2/ALF3 sample.
- * ALF3 adds genre, year and initial favourite;
- * ALF2 uses placeholder metadata. */
+/* ALF3 record. crc covers cylinder zero; sample_crc covers the mandatory
+ * 512-byte sector at sample_sector. UI metadata and initial favourite are
+ * present in every record; an omitted year is displayed as '-'. */
 struct alf_catalog_game {
     char title[24], folder[9], image[13];
     uint32_t crc, sample_crc;

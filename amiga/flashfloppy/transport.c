@@ -303,13 +303,12 @@ static enum remount_result verify_game_disk(struct IOStdReq *io, uint8_t *buffer
         return REMOUNT_READ_ERROR;
     if (alf_adf_crc(buffer, ALF_ADF_CYLINDER_BYTES) != target->cylinder_crc)
         return REMOUNT_WRONG_DISK;
-    if (target->sample_sector) {
-        ULONG offset = (ULONG)target->sample_sector * ALF_ADF_SECTOR_BYTES;
-        if (!read_disk(io, buffer, offset, ALF_ADF_SECTOR_BYTES))
-            return REMOUNT_READ_ERROR;
-        if (alf_adf_crc(buffer, ALF_ADF_SECTOR_BYTES) != target->sample_crc)
-            return REMOUNT_WRONG_DISK;
-    }
+    /* Every accepted catalog record carries this second fingerprint. */
+    ULONG offset = (ULONG)target->sample_sector * ALF_ADF_SECTOR_BYTES;
+    if (!read_disk(io, buffer, offset, ALF_ADF_SECTOR_BYTES))
+        return REMOUNT_READ_ERROR;
+    if (alf_adf_crc(buffer, ALF_ADF_SECTOR_BYTES) != target->sample_crc)
+        return REMOUNT_WRONG_DISK;
     return REMOUNT_OK;
 }
 
