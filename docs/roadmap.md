@@ -28,7 +28,7 @@
 - [x] Prepare a per-game native folder layout and launch by folder.
 - [ ] Verify folder entry and the isolated disk list on the physical Gotek.
 - [x] Load a separate game catalog from the USB at runtime.
-- [ ] Verify runtime catalog loading over Direct Access on the physical Gotek.
+- [x] Verify runtime catalog loading over Direct Access on the physical Gotek (plain and compressed startup F10 records).
 - [ ] Discover and index game files without a prebuilt catalog.
 - [ ] Validate image selection and recoverable config updates on disposable media.
 - [x] Prepare stock FlashFloppy static startup configuration for A.L.F.
@@ -67,7 +67,9 @@ Known MCU matrix, reproducible builds, recovery instructions, game compatibility
 
 ## Loading performance and 68000 assembly — ADR 0010
 
-The 160-second splash-to-menu report remains unresolved. Follow the [assembly and hardware measurement plan](68000-assembly-plan.md).
+Startup accounting is now complete for reported 79.24-, 64.46- and 49.76-second
+runs; further speed improvements remain open. The old 160-second stopwatch run
+has no matching phase ledger. Follow the [assembly and hardware measurement plan](68000-assembly-plan.md).
 
 - [x] Inspect the actual `-m68000 -Os` codec output and document helper-call/stack overhead.
 - [x] Define assembly scope, ABI/memory constraints, evidence gates and review map.
@@ -76,7 +78,11 @@ The 160-second splash-to-menu report remains unresolved. Follow the [assembly an
 - [x] Implement fused MFM decode/CRC/copy and bulk command encoding in 68000 assembly.
 - [ ] Validate KS1.3/2.04, 1 MB, realistic memory placement and interrupt behavior.
 - [x] Record the first real-Gotek catalog workload and reconcile the timing ledger.
-- [x] Integrate the bounded compressed catalog and assembler decrunch/CRC path; physical acceptance remains pending.
+- [x] Integrate the bounded compressed catalog and assembler decrunch/CRC path.
+- [x] Reconcile the first compressed physical startup (49.76 s, 14 verified blocks, zero transport failures).
+- [ ] Qualify a preprocessed binary payload and compare complete native/hardware loading time.
+- [ ] Benchmark further MFM/block CRC loop optimizations.
+- [ ] Investigate larger DA windows with rotation, bounds and memory checks before hardware testing.
 
 The first implementation and KS1.3 full-catalog results are in the
 [MFM timing report](mfm-timing-results.md). Phase/counter collection is
@@ -94,11 +100,15 @@ The [completed scanner/parser update](scanner-parser-optimization.md) is now
 implemented and natively checked on KS1.3: 23 host tests, complete-record
 comparison, malformed helper inputs, ABI gates and full-library UI. It is
 now measured at 64.46 seconds on the real Amiga against 79.24 seconds, with
-unchanged counters and no recorded transport errors. Compression, additional
-ROM/memory coverage and hardware game-launch/return confirmation remain open.
+unchanged counters and no recorded transport errors. The next compressed run
+is recorded below; additional ROM/memory coverage and hardware game-launch/return
+confirmation remain open. KS2.04 testing remains stopped at the user's request.
 
 The [compressed catalog implementation](compressed-catalog.md) is now checked
-and deployed with its matching ADF for the next physical test. The generator,
-current tutorial and future packager use `ALFCAT.BIN`; historical starter ZIPs
-remain unchanged. Real compressed loading time, game launch and return remain
-open until the user's next report.
+and deployed with its matching ADF. The first physical report is 49.76 seconds,
+with expected expanded/packed byte counts, 14 verified blocks and no recorded
+transport failures. The generator, current tutorial and future packager use
+`ALFCAT.BIN`; historical starter ZIPs remain unchanged. Menu count and game
+launch/return with this build are not established by the timing screens.
+The [follow-up analysis](compression-followup-analysis.md) ranks the next work
+and separates host-only binary size experiments from native/hardware results.

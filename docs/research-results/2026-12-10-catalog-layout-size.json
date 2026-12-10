@@ -1,0 +1,74 @@
+{
+  "scope": "host-only size experiments; current launcher rejects ALB1/ALB2 payloads",
+  "source_expanded_sha256": "f52b360d01e14cbe883c1393d24fc89fa5d35ed55df72bc2e650e79033d4b2d4",
+  "records": 3145,
+  "variants": {
+    "current-text": {
+      "expanded_bytes": 224021,
+      "python_16k_bytes": 126977,
+      "python_16k_min_windows": 32,
+      "hc_16k_bytes": 122182,
+      "hc_16k_min_windows": 30,
+      "hc_32k_bytes": 117529,
+      "hc_32k_min_windows": 29
+    },
+    "fixed-records": {
+      "expanded_bytes": 232738,
+      "python_16k_bytes": 103375,
+      "python_16k_min_windows": 26,
+      "hc_16k_bytes": 100017,
+      "hc_16k_min_windows": 25,
+      "hc_32k_bytes": 96853,
+      "hc_32k_min_windows": 24
+    },
+    "column-fields": {
+      "expanded_bytes": 232738,
+      "python_16k_bytes": 91531,
+      "python_16k_min_windows": 23,
+      "hc_16k_bytes": 88780,
+      "hc_16k_min_windows": 22,
+      "hc_32k_bytes": 86780,
+      "hc_32k_min_windows": 22
+    }
+  },
+  "fixed_record_body_crc32": "b07f6134",
+  "matches_native_record_crc": true,
+  "date": "2026-12-10",
+  "source_commit": "ec70957",
+  "current_catalog_sha256": "31e29114dc5b0d7af2b46a26ed6610cd52be7b310d6f96c33d2f34b372904e4a",
+  "compression": {
+    "python_16k": "tools/packed_catalog.py, deterministic minimum-match strategies 4/5/6",
+    "hc": "liblz4 1.10.0, LZ4_compress_HC level 12",
+    "container_overhead": "12 bytes plus 8 bytes per independent block"
+  },
+  "record_layout": {
+    "integer_endian": "big",
+    "header_bytes": 8,
+    "record_bytes": 74,
+    "field_widths": [
+      24,
+      9,
+      13,
+      4,
+      4,
+      2,
+      1,
+      10,
+      5,
+      1,
+      1
+    ]
+  },
+  "checks": [
+    "Every candidate LZ4 block independently decoded back to its input.",
+    "Column-field payload transposed back to fixed records matches every byte.",
+    "CRC-32 over all fixed record bodies is b07f6134, matching the prior native populated-record comparison."
+  ],
+  "limits": [
+    "Host-only sizes, not native loading or hardware timings.",
+    "Current runtime rejects the ALB1/ALB2 experimental decoded payloads.",
+    "Minimum windows are ceil(file bytes / 4096), excluding misalignment, metadata and repeated window selections.",
+    "32 KiB blocks require changed bounds and more RAM; the current runtime accepts only 16 KiB blocks.",
+    "Expanded binary payload is 232738 bytes / 15 blocks versus current 224021 bytes / 14 blocks; less packed data does not imply less block CRC work."
+  ]
+}

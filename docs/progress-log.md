@@ -571,3 +571,41 @@ rebuilt. Safely ejected disk16 and confirmed the mount disappeared. Rollback
 restores the prior ADF and TXT together. Next: capture both F10 pages before
 Play, confirm 3,145 games, 14 verified blocks, matching expanded bytes and fewer
 transfers, then test a familiar game and Load Startup/reset return.
+
+## 2026-12-10 — Analyze the compressed build's hardware result
+
+The user supplied both new F10 pages and requested comparison with 64.46 s.
+Created local PNG previews/crops without committing source photos or metadata.
+Confirmed the faint status-decode row is 0.96 s and all 20 exclusive phases
+sum to 49.76 s / 2,488 PAL ticks. Preserved the complete
+[hardware record](hardware-results/2026-12-10-compressed-startup.json), deployment
+hash attribution and one-run/unknown ROM/RAM/menu/game-test limits.
+
+Compression saves 14.70 s / 22.8% overall. Captures save 14.90 s and MFM decode
+3.30 s; decrunch plus block CRC add 6.04 s. Other phases save 1.82 s and measured
+parsing saves 0.72 s without another parser implementation change. Requests
+fall 448 to 256, LBA selections 64 to 38, and captures 129 to 77. All 14 blocks
+are verified, recovered parser bytes remain 224,021, and transport failures
+remain zero. Counts, sector rounding, two-frame ACK waits and both seeks agree.
+
+Investigated next steps using actual source and host-only private fixtures.
+Explicit 74-byte binary records packed to 103,375 bytes, or 91,531 bytes when
+organized by field, using current Python compression and 16 KiB blocks. Decoded
+blocks and reconstructed every record; populated-record CRC remains b07f6134.
+Also measured stronger HC compression and larger blocks to bound their smaller
+size gains. Current native code rejects these experimental binary payloads;
+no new native speed or hardware result is claimed. Kept fixtures ignored and
+committed only the sanitized [size evidence](research-results/2026-12-10-catalog-layout-size.json).
+
+The [next-work analysis](compression-followup-analysis.md) recommends a qualified
+binary payload first, then CRC hot-loop benchmarks, with larger DA windows as
+a separate protocol experiment. Verified explicit sector-count support in
+pinned v3.44 source and calculated the longer track/capture requirement. Kept
+CRC/freshness checks and proven seek pacing. Updated compression status, ADR,
+research log, performance history and roadmap while preserving earlier evidence.
+
+This turn changes documentation only. Runtime source, ADF, firmware, USB and
+starter ZIP are unchanged. No further emulator/KS2.04 run was needed for this
+analysis. Documentation checks cover JSON ledger/count identities, host fixture
+record equivalence and Markdown/local links; native checks belong to the next
+implementation, not to this evidence-recording step.

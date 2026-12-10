@@ -1,11 +1,11 @@
 # ADR 0011 — Compressed catalog with bounded 68000 decoding
 
-Status: implemented for hardware testing. Date: 2026-12-10.
+Status: implemented; first hardware startup recorded. Date: 2026-12-10.
 
 ## Context
 
-The latest real-Amiga load is 64.46 seconds. Status/data captures consume
-36.92 seconds, with 64 window selections and 129 captures. The user requested
+At decision time, the latest real-Amiga load was 64.46 seconds. Status/data
+captures consumed 36.92 seconds, with 64 window selections and 129 captures. The user requested
 compressed loading and a fast assembler decruncher. Earlier C compression
 experiments are not a production implementation or an end-to-end result.
 
@@ -39,3 +39,13 @@ alignment, malformed input, exact bounds, CRCs, ABI and memory headroom.
 
 The [implementation report](../compressed-catalog.md) defines the byte format,
 measurements, test evidence, deployment hashes and rollback.
+
+## First hardware outcome
+
+The [compressed startup](../compressed-catalog.md#real-amiga-result-4976-seconds)
+reports 49.76 seconds versus 64.46 seconds, with 14 verified blocks and zero
+recorded transport failures. All phases and counts reconcile. This supports
+compressed startup on the tested setup; game launch/return, repeatability and
+broader compatibility remain separate checks. Host-only binary payload size
+experiments are [follow-up research](../compression-followup-analysis.md), not
+a change to this implemented ALZ1/ALF3 decision.

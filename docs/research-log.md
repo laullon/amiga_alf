@@ -98,3 +98,28 @@ In the same pinned v3.44 source, `cfg.slot_nr` and `cfg.max_slot_nr` are 16-bit.
 ## 2026-12-10 — Catalog compression feasibility
 
 Benchmarked a bounded chunked compression prototype on the actual catalog. The [performance investigation](catalog-loading-performance.md) records the data, native timings and limits. Consulted the upstream LZ4 block specification, locally installed LZ4 1.10.0, and a read-only tinf checkout pinned at `57ffa1f1d5e3dde19011b2127bd26d01689b694b`. Tinf's tiny C DEFLATE decoder saved more bytes but consumed much more CPU in this experiment; LZ4 was the useful tested candidate. This comparison does not cover every Amiga assembly decruncher. No compressed catalog reader was added to the official runtime, and no new hardware loading time is claimed.
+
+## 2026-12-10 — Compressed startup and remaining costs
+
+The user's F10 photos now report 49.76 seconds, 14 verified blocks and expected
+224,021 expanded / 126,977 compressed bytes. Recorded all phases/counters in the
+[hardware result](hardware-results/2026-12-10-compressed-startup.json) and reconciled
+the [64.46-second comparison](compressed-catalog.md#real-amiga-result-4976-seconds).
+Capture cost remains 22.02 seconds; no retry or decode failures are recorded.
+
+Inspected the current MFM/CRC assembly and pinned FlashFloppy v3.44
+[`da.c`](https://github.com/keirf/flashfloppy/blob/830edcda740a1582d3dc76e0ee774b71ad400053/src/image/da.c).
+Verified `SET_LBA` accepts explicit `param[5]` data-sector count; ALF currently
+uses the default eight. A larger window also enlarges the encoded track and
+cannot reuse the current capture bound unchanged. Kept source support separate
+from untested ALF integration and hardware interoperability.
+
+Ran host-only size experiments on explicitly serialized fixed records and
+column-organized fields with production Python compression and installed
+liblz4 1.10.0 HC level 12. Decoded every block, compared reconstructed records
+and matched the prior native populated-record CRC. Columns packed to 91,531
+bytes with existing 16 KiB settings versus 126,977 currently. They still need a
+bounded native loader and complete pipeline timing. The [analysis](compression-followup-analysis.md)
+and [size record](research-results/2026-12-10-catalog-layout-size.json) preserve
+method, bounds, alternatives and next validation gates. No production format,
+source, ADF, USB or starter ZIP change resulted from this investigation.

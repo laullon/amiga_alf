@@ -1,6 +1,10 @@
 # Catalog loading investigation — 2026-12-10
 
-Status: compression prototypes remain separate; the [first MFM assembler kernels and timing ledger](mfm-timing-results.md) are implemented. The first real-Amiga run reported 79.24 seconds; the completed scanner/parser update now reports 64.46 seconds, with unchanged counters and zero recorded transport failures.
+Status: the [first MFM assembler kernels and timing ledger](mfm-timing-results.md),
+completed scanner/parser and bounded compressed runtime are implemented. Physical
+startup progressed from 79.24 to 64.46 to **49.76 seconds**. The latest compressed
+run has 38 LBA selections instead of 64, 77 captures instead of 129 and zero
+recorded transport failures. Earlier experiments below remain historical.
 
 The user measured **160 seconds from the Copper Dreams splash to the library** with the full catalog. This excludes the initial Gotek directory scan before the Amiga launcher starts. That earlier deployed source was `69b9076`; its catalog is 224,021 bytes, 3,145 records and at least 55 aligned 4 KiB Direct Access windows. No game images are fingerprinted during this load: the mounted game is checked only after Play.
 
@@ -94,6 +98,16 @@ implementation, bounded 68000 decruncher and full-library checks. This replaces
 the earlier prototype-only status for LZ4 integration. The deployed compressed
 file is 126,977 bytes versus 224,021 expanded, with 14 independent blocks. A
 pure-Python compressor removes a native host dependency; the native packed
-pipeline measures 13.362 seconds including block CRC and parsing. Its physical
-transfer/total comparison against 64.46 seconds remains pending. Earlier
-prototype measurements remain historical and describe different workloads.
+pipeline measures 13.362 seconds including block CRC and parsing. Its first
+[physical startup](compressed-catalog.md#real-amiga-result-4976-seconds) is now
+49.76 seconds, 14.70 seconds / 22.8% below the plain-catalog 64.46-second run.
+Captures fall 36.92 to 22.02 s, scan/decode 8.58 to 5.28 s and parsing 7.56
+to 6.84 s, while decrunch/CRC add 6.04 s. All phases and counters reconcile.
+Earlier prototype measurements remain historical and describe different workloads.
+
+The [next-step analysis](compression-followup-analysis.md) records host-only
+binary layout experiments: column-organized fields pack to 91,531 bytes with
+the existing compressor/16 KiB blocks, compared with 126,977 bytes for current
+text. Native loading/validation performance remains unmeasured. CRC hot loops
+and a separately validated larger DA window are further candidates. No runtime
+or USB change was made while analyzing the new photos.

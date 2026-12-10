@@ -1,8 +1,11 @@
 # Compressed catalog implementation — 2026-12-10
 
-Status: implemented, host/native checks passed, and the matched ADF/catalog
-are copied and safely ejected for the real Amiga. Physical timing is pending.
-Compare against the [64.46-second hardware run](scanner-parser-optimization.md#real-amiga-result-6446-seconds).
+Status: implemented and checked on host/native builds. The first compressed
+real-Amiga startup reports **49.76 seconds**, down from
+[64.46 seconds](scanner-parser-optimization.md#real-amiga-result-6446-seconds).
+The two supplied F10 photos show 14 verified blocks, matching input byte counts
+and zero recorded transport failures. Game launch/return with this build remains
+a separate check.
 [ADR 0011](adr/0011-compressed-catalog.md) records the format/backend decision.
 
 ## USB and generator
@@ -129,7 +132,8 @@ under ignored `build/compressed-catalog-ks13/`.
 | Records | 3,145 |
 
 Metadata windows, file alignment, captures and CPU cost still affect real
-loading time. No new total is promised before the hardware report.
+loading time. The measured result below includes them; ideal window counts
+are not observed transaction counts.
 
 Installed the matching files on UUID `4136CF10-6524-349A-93CC-620E4DF85F29`:
 
@@ -148,10 +152,66 @@ and firmware were not changed. The starter ZIP retains its prior hash and was
 not rebuilt. Safe eject succeeded and the mount disappeared. Copy metadata
 is in ignored `build/hardware-compressed-catalog/deployment.json`.
 
+## Real-Amiga result: 49.76 seconds
+
+The user's two new F10 photographs show **49.76 seconds / 2,488 PAL ticks**.
+The [complete structured record](hardware-results/2026-12-10-compressed-startup.json)
+contains all 20 phases and counters. The faint STATUS DECODE row reads 0.96 s;
+an original-resolution crop confirms it. All exclusive phases sum exactly.
+
+| Work | Plain catalog / 64.46 s run | Compressed catalog / new run | Time saved |
+| --- | ---: | ---: | ---: |
+| Status + data capture | 36.92 s | 22.02 s | 14.90 s |
+| Status + data scan/decode/CRC/copy | 8.58 s | 5.28 s | 3.30 s |
+| Text parser | 7.56 s | 6.84 s | 0.72 s |
+| LZ4 decrunch | 0.00 s | 2.46 s | -2.46 s |
+| Block CRC-32 | 0.00 s | 3.58 s | -3.58 s |
+| Other phases | 11.40 s | 9.58 s | 1.82 s |
+| **Total** | **64.46 s** | **49.76 s** | **14.70 s** |
+
+This is **22.8% less elapsed time**. Reduced captures and decode work account
+for most of the gain; the new decrunch/CRC phases cost 6.04 seconds. Parser
+input remains identical. The 0.72 s parser difference is one measured workload
+result, not a new parser implementation or a promised repeatable saving.
+
+| Counter | Previous | New |
+| --- | ---: | ---: |
+| File sectors | 438 | 249 |
+| FAT sectors | 6 | 3 |
+| Total sector requests | 448 | 256 |
+| SET_LBA commands / cache misses | 64 | 38 |
+| Capture-cache hits | 384 | 218 |
+| Status captures | 65 | 39 |
+| Fresh data captures | 64 | 38 |
+| Total captures | 129 | 77 |
+| Parser input bytes | 224,021 | 224,021 |
+| Compressed input bytes | Not applicable | 126,977 |
+| Verified blocks | Not applicable | 14 |
+| DMA timeouts / ACK retries / decode failures | 0 / 0 / 0 | 0 / 0 / 0 |
+
+Request reconciliation is 1 MBR + 1 BPB + 2 root + 3 FAT + 249 file = 256.
+Cache hits plus misses are 218 + 38 = 256. There are exactly 38 commands and
+38 fresh data captures; 39 status captures include the initial probe. The
+1.52-second ACK settle equals 38 commands times two PAL frames. Both seeks
+still count 255 pulses. File sectors equal ceil(126,977 / 512).
+
+Captures remain **22.02 s / 44.3%** of total. MFM decode, parsing, decrunch
+and block CRC consume another 18.16 s; all other phases consume 9.58 s. There
+is no missing ledger time or recorded retry storm. This does not isolate USB
+bulk speed: captures include the emulated floppy bitstream and synchronization.
+Decrunch/CRC costs are close to their prior native 2.52/3.52-second measurements.
+
+This is one reported startup, not repeatability or broad compatibility evidence.
+The hashes above are attributed from the preceding verified deployment; photos
+do not display them. The physical ROM/RAM configuration, menu count, game launch,
+disk swaps and return behavior are not established by these screens. Original
+photos and their metadata stay local. The [follow-up analysis](compression-followup-analysis.md)
+ranks remaining work and separates host-only size experiments from hardware facts.
+
 ## Real-Amiga test and rollback
 
-1. Cold boot and confirm the full library opens with 3,145 games.
-2. Before Play, capture both F10 pages and compare TOTAL against 64.46 seconds.
+1. On a further run, confirm the full library opens with 3,145 games.
+2. Before Play, capture both F10 pages and compare against this 49.76-second run.
 3. Expect 224,021 PARSER INPUT BYTES, 126,977 COMPRESSED INPUT BYTES, 14 VERIFIED
    BLOCKS and zero transport failures. Record actual window/capture counts and
    the new decrunch/CRC phases; metadata/alignment prevent assuming a fixed total.
