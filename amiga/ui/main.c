@@ -16,6 +16,9 @@
 #include "splash.h"
 #include "alf_profile.h"
 #include "alf_packed.h"
+#ifdef ALF_ADF_CACHE_BENCHMARK
+#include "../tests/adf_cache_benchmark.h"
+#endif
 static uint32_t profile_clock(void);
 static int diagnostic_key(UWORD code);
 static unsigned int diagnostic_page;
@@ -515,14 +518,26 @@ static void load_usb_catalog(struct IOStdReq *boot_io)
     struct alf_catalog_parser parser;
     enum alf_catalog_read_result result;
     int count, i;
+#ifdef ALF_ADF_CACHE_BENCHMARK
+    uint32_t allocation_start = scanlines();
+    /* Guards surround the complete maximum record array; no second copy. */
+    uint8_t *allocation = AllocMem(ALF_GAME_COUNT * sizeof(*catalog_games) + 16, MEMF_PUBLIC);
+    catalog_games = allocation ? (struct alf_catalog_game *)(allocation + 8) : 0;
+    alf_cache_benchmark.allocation_lines = scanlines() - allocation_start;
+#else
     catalog_games = AllocMem(ALF_GAME_COUNT * sizeof(*catalog_games), MEMF_PUBLIC);
+#endif
     if (!catalog_games) { catalog_error = "NOT ENOUGH MEMORY FOR LIBRARY"; return; }
     alf_catalog_begin(&parser, catalog_games, ALF_GAME_COUNT);
 #if defined(ALF_UI_SMOKE) && defined(ALF_EMULATOR_PROBE)
     if (!alf_smoke_catalog_memory()) { catalog_error = "NOT ENOUGH CHIP MEMORY"; return; }
 #endif
 
-#ifdef ALF_EMULATOR
+#ifdef ALF_ADF_CACHE_BENCHMARK
+    count = alf_benchmark_read_adf(boot_io, catalog_games, scanlines);
+    if (count < 0) { catalog_error = "ADF CACHE BENCHMARK FAILED"; return; }
+    result = ALF_CATALOG_READ;
+#elif defined(ALF_EMULATOR)
 #include "alf_catalog_emulator.inc"
 #if defined(ALF_UI_SMOKE) && defined(ALF_EMULATOR_PROBE)
     result = alf_catalog_smoke(&parser, fixture, sizeof(fixture),
@@ -556,7 +571,11 @@ static void load_usb_catalog(struct IOStdReq *boot_io)
     default: catalog_error = "USB READ FAILED"; return;
     }
     unsigned int parent = alf_profile_enter(ALF_P_MODEL);
+#ifdef ALF_ADF_CACHE_BENCHMARK
+    uint32_t bind_start = scanlines();
+#else
     count = alf_catalog_finish(&parser);
+#endif
     if (count < 0) {
         catalog_error = "INVALID " ALF_CATALOG_NAME;
         alf_profile_leave(parent);
@@ -577,6 +596,9 @@ static void load_usb_catalog(struct IOStdReq *boot_io)
         alf_game_targets[i].sample_crc = entry->sample_crc;
     }
     alf_game_count = count;
+#ifdef ALF_ADF_CACHE_BENCHMARK
+    alf_cache_benchmark.bind_lines = scanlines() - bind_start;
+#endif
     alf_profile_leave(parent);
 }
 
@@ -587,6 +609,9 @@ void ui_main(struct IOStdReq *boot_io)
     ULONG input_mask;
 #ifdef ALF_UI_SMOKE
     ULONG start;
+#ifdef ALF_ADF_CACHE_BENCHMARK
+    uint32_t benchmark_start, model_start, draw_start;
+#endif
 #endif
     unsigned int previous = 0, held = 0;
 #if !defined(ALF_EMULATOR) || defined(ALF_EMULATOR_PROBE)
@@ -609,14 +634,20 @@ void ui_main(struct IOStdReq *boot_io)
 #ifdef ALF_UI_SMOKE
     start = scanlines();
 #endif
+#ifdef ALF_ADF_CACHE_BENCHMARK
+    benchmark_start = scanlines();
+#endif
     alf_profile_begin(profile_clock, 0);
     unsigned int profile_parent = alf_profile_enter(ALF_P_SPLASH);
     alf_splash_begin(screen, rp);
     alf_profile_leave(profile_parent);
 #ifdef ALF_UI_SMOKE
     ULONG splash_setup = scanlines() - start;
+#ifdef ALF_ADF_CACHE_BENCHMARK
+    alf_cache_benchmark.splash_lines = splash_setup;
 #endif
-#ifdef ALF_EMULATOR
+#endif
+#if defined(ALF_EMULATOR) && !defined(ALF_ADF_CACHE_BENCHMARK)
 #ifdef ALF_SPLASH_PREVIEW
     /* Explicit visual preview only: Enter/click dismisses, with no ROM key
      * injection. The runtime has no artificial minimum splash duration. */
@@ -653,6 +684,9 @@ void ui_main(struct IOStdReq *boot_io)
 #endif
 #endif
     load_usb_catalog(boot_io);
+#ifdef ALF_ADF_CACHE_BENCHMARK
+    model_start = scanlines();
+#endif
     profile_parent = alf_profile_enter(ALF_P_MODEL);
     alf_splash_status("PREPARING LIBRARY");
     alf_ui_init(&ui);
@@ -664,6 +698,9 @@ void ui_main(struct IOStdReq *boot_io)
     init_rows();
     alf_splash_end();
     LoadRGB4(&screen->ViewPort, palette, 1 << DEPTH);
+#ifdef ALF_ADF_CACHE_BENCHMARK
+    alf_cache_benchmark.model_lines = scanlines() - model_start;
+#endif
     alf_profile_leave(profile_parent);
 #if defined(ALF_UI_SMOKE) && defined(ALF_EMULATOR_PROBE)
     alf_mfm_smoke(rp->BitMap, scanlines, 0);
@@ -675,11 +712,23 @@ void ui_main(struct IOStdReq *boot_io)
     alf_smoke_break(rp->BitMap, crc == UINT32_C(0xe32b3905) ? scanlines() - start : ~0UL);
     start = scanlines();
 #endif
+#ifdef ALF_ADF_CACHE_BENCHMARK
+    draw_start = scanlines();
+#endif
     profile_parent = alf_profile_enter(ALF_P_DRAW);
     draw_static();
     WaitBlit();
     alf_profile_leave(profile_parent);
     alf_profile_end();
+#ifdef ALF_ADF_CACHE_BENCHMARK
+    alf_cache_benchmark.draw_lines = scanlines() - draw_start;
+    alf_cache_benchmark.startup_lines = scanlines() - benchmark_start;
+    /* Independent mapping check is outside the completed-menu timer. */
+    if (!alf_cache_benchmark.failure
+        && !alf_benchmark_targets_ok(alf_game_targets, catalog_games))
+        alf_cache_benchmark.failure = __LINE__;
+    alf_smoke_break(rp->BitMap, (ULONG)&alf_cache_benchmark);
+#endif
 #ifdef ALF_UI_SMOKE
     /* Test-only scripted calls use the same input adapters and renderer.
      * Break after completed frames so the host can read actual chip planes. */

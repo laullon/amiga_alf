@@ -1,7 +1,7 @@
 # Prepared catalog cache in the boot ADF — proposal, 2026-12-10
 
-Status: proposed in response to the user's idea. Not implemented or an accepted
-format change. The deployed runtime remains the compressed USB loader measured
+Status: proposed in response to the user's idea. A read-only emulator benchmark
+is implemented; persistent caching and its format remain unaccepted/unimplemented. The deployed runtime remains the compressed USB loader measured
 at 49.76 seconds. This proposal takes priority for evaluation over more assembly
 tuning because it can avoid repeating most catalog work on unchanged boots.
 
@@ -144,3 +144,13 @@ This evaluation wrote documentation only. No new emulator run, runtime change,
 USB write, firmware update or starter ZIP rebuild was made. Source inspection,
 artifact arithmetic and published device contracts establish feasibility; they
 do not yet establish cache performance, durability or implementation correctness.
+
+## Follow-up: maximum-size read benchmark
+
+The user requested benchmarking 4,096 prepared games from the ADF. The
+[read-only proof](adf-cache-benchmark.md) now measures 28.797 seconds from splash
+setup to first completed menu on KS1.3/1 MB at normal emulated floppy speed.
+All records, target bindings, CRC and guards passed. Source-ID checks, cache
+writes and automatic refresh remain outside that result. The ordinary workflow
+should create/refresh caches automatically; desktop pre-filling remains optional
+for advanced users and could patch data into an existing ADF without a compiler.

@@ -280,7 +280,7 @@ def read_game_catalog(path, maximum):
 
 
 def build(toolchain, emulator=False, smoke=False, probe=False,
-          catalog_name='ALFCAT.BIN', catalog_fixture=None, splash_preview=False):
+          catalog_name='ALFCAT.BIN', catalog_fixture=None, splash_preview=False, adf_cache_benchmark=False):
     """Build the official launcher, or the same UI with emulator-only fixtures.
 
     Hardware always reads USB metadata and uses the verified game launch path.
@@ -289,6 +289,8 @@ def build(toolchain, emulator=False, smoke=False, probe=False,
     """
     if (smoke or probe or catalog_fixture or splash_preview) and not emulator:
         raise ValueError('--smoke, --probe and --catalog-fixture require --emulator')
+    if adf_cache_benchmark and (not emulator or not smoke or probe or splash_preview or catalog_fixture):
+        raise ValueError('--adf-cache-benchmark requires --emulator --smoke without other fixtures/probes')
     if not re.fullmatch(r'[A-Z0-9_]{1,8}\.BIN', catalog_name):
         raise ValueError('catalog name must be an uppercase 8.3 BIN name')
     out = ROOT / 'build'
@@ -305,17 +307,21 @@ def build(toolchain, emulator=False, smoke=False, probe=False,
     if emulator:
         target += '-emulator'
         common.extend(['-DALF_EMULATOR', '-iquote', str(out)])
-        fixture = (catalog_fixture or ROOT / 'emulator/catalog.txt').read_text(encoding='ascii')
-        if len(fixture) > USB_CATALOG_BYTES:
-            raise ValueError('emulator catalog exceeds the runtime buffer')
-        # Keep a large fixture in its own DATA hunk. Read-only constants join
-        # CODE on this toolchain, which can exceed the boot loader's per-hunk
-        # bound when the native MFM test corpus and full library coexist.
-        from packed_catalog import pack_catalog
-        packed = pack_catalog(fixture.encode('ascii'))
-        (out / 'alf_catalog_emulator.inc').write_text(
-            'static uint8_t fixture[] = {' + ','.join(str(byte) for byte in packed) + '};\n')
-    if not emulator or probe:
+        if adf_cache_benchmark:
+            common.append('-DALF_ADF_CACHE_BENCHMARK')
+            sources.append('amiga/tests/adf_cache_benchmark.c')
+        else:
+            fixture = (catalog_fixture or ROOT / 'emulator/catalog.txt').read_text(encoding='ascii')
+            if len(fixture) > USB_CATALOG_BYTES:
+                raise ValueError('emulator catalog exceeds the runtime buffer')
+            # Keep a large fixture in its own DATA hunk. Read-only constants join
+            # CODE on this toolchain, which can exceed the boot loader's per-hunk
+            # bound when the native MFM test corpus and full library coexist.
+            from packed_catalog import pack_catalog
+            packed = pack_catalog(fixture.encode('ascii'))
+            (out / 'alf_catalog_emulator.inc').write_text(
+                'static uint8_t fixture[] = {' + ','.join(str(byte) for byte in packed) + '};\n')
+    if not emulator or probe or adf_cache_benchmark:
         sources.extend(['amiga/flashfloppy/transport.c', 'amiga/flashfloppy/reboot.S',
                         'amiga/src/alf_mfm.c', 'amiga/src/alf_da.c',
                         'amiga/src/alf_fat32.c', 'amiga/asm/mfm_68000.S'])
@@ -340,6 +346,8 @@ def build(toolchain, emulator=False, smoke=False, probe=False,
     if smoke:
         common.append('-DALF_UI_SMOKE')
         target += '-smoke'
+    if adf_cache_benchmark:
+        target += '-adf-cache'
     executable = out / (target + '.hunk')
     subprocess.run(common + ['-Os', '-fomit-frame-pointer', '-fno-builtin', '-nostdlib',
         '-Wall', '-Wextra', '-Werror', '-I', 'amiga/include', '-I', 'amiga/ui',
@@ -352,11 +360,14 @@ def build(toolchain, emulator=False, smoke=False, probe=False,
                    cwd=ROOT, check=True)
     payload = executable.read_bytes()
     image = disk_image((out / 'bootblock.bin').read_bytes(), payload)
+    if adf_cache_benchmark:
+        from adf_cache_fixture import seed_benchmark
+        image = seed_benchmark(image)
     (out / (target + '.adf')).write_bytes(image)
     version = subprocess.run([str(compiler), '--version'], check=True, capture_output=True,
                              text=True).stdout.splitlines()[0]
     result = {'compiler': version, 'target': target, 'emulator': emulator, 'smoke': smoke,
-              'catalog_name': catalog_name, 'payload_bytes': len(payload), 'adf_bytes': len(image),
+              'catalog_name': catalog_name, 'adf_cache_benchmark': adf_cache_benchmark, 'payload_bytes': len(payload), 'adf_bytes': len(image),
               'sha256': hashlib.sha256(image).hexdigest(), **validate_hunks(payload)}
     (out / (target + '-build.json')).write_text(json.dumps(result, indent=2) + '\n')
     print(json.dumps(result, indent=2))
@@ -372,9 +383,11 @@ if __name__ == '__main__':
     parser.add_argument('--probe', action='store_true', help='exercise real no-DA launch failure in emulator')
     parser.add_argument('--catalog-name', default='ALFCAT.BIN', help='USB root catalog filename')
     parser.add_argument('--catalog-fixture', type=Path, help='emulator-only catalog text fixture')
+    parser.add_argument('--adf-cache-benchmark', action='store_true',
+                        help='emulator smoke only: read 4096 prepared records from ADF sectors')
     args = parser.parse_args()
     try:
         build(args.toolchain.resolve(), args.emulator, args.smoke, args.probe,
-              args.catalog_name, args.catalog_fixture, args.splash_preview)
+              args.catalog_name, args.catalog_fixture, args.splash_preview, args.adf_cache_benchmark)
     except (OSError, ValueError, subprocess.CalledProcessError) as error:
         parser.exit(1, f'build-ui: {error}\n')

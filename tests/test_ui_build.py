@@ -6,10 +6,15 @@ import struct
 import sys
 import tempfile
 import unittest
+import zlib
 
 spec = importlib.util.spec_from_file_location('build_ui', Path(__file__).parents[1] / 'tools/build_ui.py')
 build_ui = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(build_ui)
+fixture_spec = importlib.util.spec_from_file_location('adf_cache_fixture',
+    Path(__file__).parents[1] / 'tools/adf_cache_fixture.py')
+cache_fixture = importlib.util.module_from_spec(fixture_spec)
+fixture_spec.loader.exec_module(cache_fixture)
 
 
 def executable():
@@ -139,3 +144,42 @@ class BootImageTests(unittest.TestCase):
             ]}))
             with self.assertRaisesRegex(ValueError, 'indistinguishable'):
                 build_ui.read_game_catalog(catalog, maximum=64)
+
+
+class AdfCacheBenchmarkTests(unittest.TestCase):
+    def test_prepared_cache_is_in_sectors_outside_boot_and_executable(self):
+        base = build_ui.disk_image(bytes(4), executable())
+        seeded = cache_fixture.seed_benchmark(base)
+        offset = cache_fixture.OFFSET
+        self.assertEqual(len(seeded), 901120)
+        self.assertEqual(seeded[:offset], base[:offset])
+        self.assertEqual(build_ui.checksum(seeded[:1024]), 0xffffffff)
+        header = seeded[offset:offset+512]
+        magic, version, width, count, size, crc, reserved = struct.unpack_from('>8s6I', header)
+        self.assertEqual((magic, version, width, count, size, reserved),
+                         (b'ALFCB001', 1, 74, 4096, 303104, 0))
+        records = seeded[offset+512:offset+512+size]
+        self.assertEqual(zlib.crc32(header[:508]), struct.unpack_from('>I', header, 508)[0])
+        self.assertEqual(zlib.crc32(records), crc)
+        self.assertEqual(seeded[offset+512+size:], base[offset+512+size:])
+        entries = list(cache_fixture.RECORD.iter_unpack(records))
+        self.assertEqual(len(entries), 4096)
+        for i, entry in enumerate(entries):
+            self.assertEqual(entry[0].rstrip(b'\0'), f'Cache Test {i:04d}'.encode())
+            self.assertEqual(entry[1].rstrip(b'\0'), f'G{i:07d}'.encode())
+            self.assertTrue(22 <= entry[5] < 1760)
+
+    def test_reject_executable_overlap_and_wrong_image_size(self):
+        base = bytearray(build_ui.disk_image(bytes(4), executable()))
+        with self.assertRaises(ValueError):
+            cache_fixture.seed_benchmark(base[:-1])
+        struct.pack_into('>I', base, 16, cache_fixture.OFFSET)
+        with self.assertRaisesRegex(ValueError, 'overlaps'):
+            cache_fixture.seed_benchmark(base)
+
+    def test_benchmark_cannot_enter_the_official_or_probe_build(self):
+        for emulator, smoke, probe in [(False, False, False), (True, False, False), (True, True, True)]:
+            with self.subTest(emulator=emulator, smoke=smoke, probe=probe):
+                with self.assertRaisesRegex(ValueError, 'requires --emulator --smoke'):
+                    build_ui.build(Path('/unused'), emulator=emulator, smoke=smoke,
+                                   probe=probe, adf_cache_benchmark=True)

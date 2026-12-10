@@ -50,15 +50,19 @@ def verify_frame_changes(out):
     print('Verified selection, dialog restoration and favourite frame differences', flush=True)
 
 
-def run(kickstart, out=None, probe=False):
-    mode = ('probe-' if probe else '') + kickstart.stem
+def run(kickstart, out=None, probe=False, adf_cache_benchmark=False):
+    if probe and adf_cache_benchmark:
+        raise ValueError('cache benchmark cannot use --probe')
+    mode = ('adf-cache-' if adf_cache_benchmark else 'probe-' if probe else '') + kickstart.stem
     out = (out or ROOT / 'build' / f'screenshots-{mode}').resolve()
     if any(char.isspace() for char in str(out)):
         raise ValueError('the emulator debugger requires an output path without spaces')
     out.mkdir(parents=True, exist_ok=True)
-    image = ROOT / 'build' / ('ALF-emulator-probe-smoke.adf' if probe else 'ALF-emulator-smoke.adf')
+    image = ROOT / 'build' / ('ALF-emulator-smoke-adf-cache.adf' if adf_cache_benchmark
+        else 'ALF-emulator-probe-smoke.adf' if probe else 'ALF-emulator-smoke.adf')
     if not image.is_file():
-        raise ValueError('build with --emulator --smoke' + (' --probe' if probe else ''))
+        raise ValueError('build with --emulator --smoke'
+            + (' --adf-cache-benchmark' if adf_cache_benchmark else ' --probe' if probe else ''))
     if not kickstart.is_file():
         raise ValueError('Kickstart file does not exist')
     rom = str(kickstart.resolve())
@@ -66,7 +70,7 @@ def run(kickstart, out=None, probe=False):
         f'--floppy_drive_0={image}', f'--kickstart_file={rom}',
         f'--base-dir={ROOT / f"build/fs-uae-smoke-{mode}"}', '--fullscreen=0',
         '--automatic_input_grab=0', '--initial_input_grab=0', '--joystick_port_1=none',
-        '--console_debugger=1', '--uae_boot_rom_uae=full', '--ntsc_mode=0']
+        '--console_debugger=1', '--uae_boot_rom_uae=full', '--ntsc_mode=0', '--floppy_speed=100']
     process = subprocess.Popen(command, cwd=ROOT, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
                                stderr=subprocess.STDOUT)
     captures = tempfile.TemporaryDirectory(prefix='alf-capture-', dir='/tmp')
@@ -101,6 +105,8 @@ def run(kickstart, out=None, probe=False):
         process.stdin.flush()
 
     stages = ['splash-early', 'splash-late', 'menu', 'selected', 'launch', 'dismiss', 'favourite', 'empty', 'mouse', 'scroll', 'catalog-last', 'timing-report', 'counter-report', 'report-closed']
+    if adf_cache_benchmark:
+        stages = ['adf-cache-report'] + stages[2:]
     if probe:
         stages.insert(1, 'splash-seek')
         stages[3:3] = ['seek-idle', 'cylinder-crc']
@@ -115,11 +121,38 @@ def run(kickstart, out=None, probe=False):
     codecs, profiles, parser_report = {}, {}, {}
     try:
         for stage in stages:
-            state = prompt(90 if stage == 'parser' else 40)
+            state = prompt(90 if stage in ('parser', 'adf-cache-report') else 40)
             addresses = re.findall(r'A0\s+([0-9A-Fa-f]{8})', state)
             elapsed = re.findall(r'A1\s+([0-9A-Fa-f]{8})', state)
             if not addresses or not elapsed:
                 raise RuntimeError('debugger did not report bitmap pointer and timing')
+            if stage == 'adf-cache-report':
+                destination = out / 'adf-cache.bin'
+                names = ['magic', 'failure', 'records', 'payload_bytes', 'read_bytes', 'read_calls',
+                    'read_lines', 'copy_lines', 'crc_lines', 'validate_lines', 'load_lines',
+                    'bind_lines', 'model_lines', 'draw_lines', 'splash_lines', 'startup_lines',
+                    'expected_crc', 'actual_crc', 'free_chip', 'free_public', 'canaries',
+                    'verified_entries', 'allocation_lines', 'header_lines', 'targets_verified', 'records_address']
+                send(f'S {destination} {elapsed[-1]} {4*len(names):x}')
+                prompt()
+                values = struct.unpack(f'>{len(names)}I', destination.read_bytes())
+                report = dict(zip(names, values))
+                # Preserve a failed report too, so corruption tests retain the
+                # original native rejection line and observed byte counts.
+                (out / 'adf-cache.json').write_text(json.dumps(report, indent=2) + '\n')
+                if (report['magic'] != 0x41444331 or report['failure']
+                        or report['records'] != 4096 or report['verified_entries'] != 4096
+                        or report['targets_verified'] != 4096
+                        or report['payload_bytes'] != 303104 or report['read_bytes'] != 303616
+                        or report['expected_crc'] != report['actual_crc'] or report['canaries'] != 1):
+                    raise RuntimeError(f'ADF-cache benchmark failed: {report}')
+                report['pal_ms'] = {name[:-6]: round(value * 0.064, 3)
+                    for name, value in report.items() if name.endswith('_lines')}
+                report['scope'] = 'KS1.3 A500/1MB, 100% floppy speed, splash active, actual ADF sector reads; excludes external catalog-ID DA check and cache writes'
+                (out / 'adf-cache.json').write_text(json.dumps(report, indent=2) + '\n')
+                print(f'Verified prepared ADF load: {report}', flush=True)
+                send('g')
+                continue
             if stage == 'parser':
                 destination = out / 'parser.bin'
                 send(f'S {destination} {elapsed[-1]} 1c')
@@ -208,13 +241,14 @@ def run(kickstart, out=None, probe=False):
             if outcome >> 16 or (outcome & 255) not in (6, 7) or ((outcome >> 8) & 255) != 1:
                 raise RuntimeError(f'unexpected no-DA launch result: {outcome:08x}')
             print('Verified no-DA failure, fresh boot read and no disk selection', flush=True)
-        if (out / 'splash-early-palette.bin').read_bytes() == (out / 'splash-late-palette.bin').read_bytes():
+        if not adf_cache_benchmark and (out / 'splash-early-palette.bin').read_bytes() == (out / 'splash-late-palette.bin').read_bytes():
             raise RuntimeError('Copper colours did not animate')
-        if (out / 'splash-early-p1.bin').read_bytes() == (out / 'splash-late-p1.bin').read_bytes():
+        if not adf_cache_benchmark and (out / 'splash-early-p1.bin').read_bytes() == (out / 'splash-late-p1.bin').read_bytes():
             raise RuntimeError('greetings scroller did not move')
-        print('Verified animated Copper colours and moving scroller', flush=True)
-        scanlines['splash-setup'] = scanlines.pop('splash-early')
-        scanlines.pop('splash-late')
+        if not adf_cache_benchmark:
+            print('Verified animated Copper colours and moving scroller', flush=True)
+            scanlines['splash-setup'] = scanlines.pop('splash-early')
+            scanlines.pop('splash-late')
         verify_frame_changes(out)
         for plane in range(3):
             if (out / f'catalog-last-p{plane}.bin').read_bytes() != (out / f'report-closed-p{plane}.bin').read_bytes():
@@ -262,8 +296,9 @@ if __name__ == '__main__':
                         help='path to the local Kickstart ROM')
     parser.add_argument('--output', type=Path, help='directory for captures and timing')
     parser.add_argument('--probe', action='store_true', help='check expected no-DA failure and menu restoration')
+    parser.add_argument('--adf-cache-benchmark', action='store_true', help='measure actual ADF prepared-record reads')
     args = parser.parse_args()
     try:
-        run(args.kickstart, args.output, args.probe)
+        run(args.kickstart, args.output, args.probe, args.adf_cache_benchmark)
     except (OSError, ValueError, RuntimeError, TimeoutError) as error:
         raise SystemExit(f'ui-smoke: {error}')

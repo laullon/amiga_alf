@@ -91,3 +91,20 @@ timing scopes: old plain parser only versus the complete new packed pipeline.
 Ledger version 2 separates unpack/CRC/parser time and expanded/compressed bytes.
 See the [compression report](compressed-catalog.md); do not interpret diagnostic
 startup TOTAL as a predicted physical load time.
+
+## Prepared records read from ADF sectors
+
+```sh
+python3 tools/build_ui.py --emulator --smoke --adf-cache-benchmark
+python3 tools/smoke_ui.py --adf-cache-benchmark --output build/adf-cache-4096-ks13
+```
+
+This emulator-only experiment seeds 4,096 synthetic prepared records outside the
+executable and reads them using real KS1.3 trackdisk sector requests, rather than
+an embedded fixture. Normal floppy speed is explicitly 100%. The artificial
+six-second read delay is omitted. It retains the production target arrays,
+checks all records/CRC/guards and exercises the shared UI smoke sequence. It
+cannot be combined with --probe, a text fixture or the held splash preview.
+No physical USB writing, source-ID check or persistent-cache update is modeled.
+The [benchmark report](adf-cache-benchmark.md) records the 28.797-second result,
+clock boundaries, memory placement, negative tests and reproduction details.

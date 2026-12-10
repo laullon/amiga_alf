@@ -627,3 +627,53 @@ whole-source rehashing on each boot is essential. Remaining normal-floppy reads
 and the DA freshness round trip prevent claiming an instant menu. Current code,
 ADF, catalog, firmware, USB and starter archive are unchanged. Implementation
 and its acceptance decision remain a subsequent task.
+
+## 2026-12-10 — Benchmark 4,096 prepared records loaded from the ADF
+
+The user requested the maximum-size read benchmark and preferred desktop
+pre-filling to remain optional for advanced users. Clarified the conceptual
+pre-fill tool can patch data into an existing ADF without a compiler; ordinary
+users should get automatic cache creation/refresh. Implemented an emulator-only,
+read-only proof inside the existing smoke build/runner. No persistent-cache
+format, source ID or writer has been integrated into the official launcher.
+
+Explicit Python serialization places 303,104 prepared bytes plus a checked
+512-byte header in reserved test sectors at byte 90,112, outside the HUNK/boot
+checksum. C reads them with trackdisk, using 11 KiB Chip scratch, then checks
+whole-body CRC, bounded fields/scalars and allocation guards. Body bytes are
+copied into inline native records under compile-time layout assertions, with
+no pointer serialization or second full record allocation. Added no assembly.
+
+An initial stripped emulator trial exposed optimized-away launch-target stores.
+Retained every actual target by comparing all mappings across translation units,
+and linked the official transport. Final allocated hunks are 203,648 bytes;
+maximum records land in Chip RAM and still fit with splash/UI/scratch on the
+512 KiB Chip + 512 KiB slow profile. This correction was made before collecting
+the reported sample set; the stripped trial is not used as the result.
+
+Three fresh KS1.3 PAL/68000/cycle-exact/100%-floppy runs each measured 28.797120 s
+from splash setup through the completed menu. Disk reads are 16.284032 s, copies
+0.253760 s, plain-C body CRC 7.040448 s and bounded validation 3.902976 s. The
+inclusive loader is 27.503360 s. All 4,096 entries/target mappings and guards
+passed; UI reached ID 4,095, selection took 31.296 ms, and modal/favourite/F10
+pixel checks passed. Effective emulator settings were inspected. Normal fake
+read delay is omitted and no benchmark records are embedded in the executable.
+
+All 31 host tests passed, including fixture bytes, all entries, image/overlap
+bounds and build-mode isolation. Rebuilt official ADF byte-identically and
+compiled the ordinary emulator smoke build. Native negative cases reject a
+rechecksummed header count of 4,095 after one sector and a corrupted body CRC
+after the full read. Restored/rehashed the benchmark ADF after those mutations.
+
+Recorded the [report](adf-cache-benchmark.md) and
+[complete structured evidence](research-results/2026-12-10-adf-cache-4096.json),
+updated emulator instructions, proposal and roadmap. Timings exclude initial
+ROM/executable boot, screen/font creation, external USB/DA source-ID freshness,
+cache saves and refresh parsing. Identical deterministic emulator samples do
+not establish physical speed/variance or successful persistent writes. This is
+not a like-for-like comparison with the 3,145-game physical 49.76-second run.
+
+Next: assess maintainable C checksum/validation and data-size improvements,
+then implement versioned automatic cache refresh and test persistence/loading
+on the real Gotek. Official ADF/USB/games/firmware and starter ZIP are unchanged;
+no KS2.04 or AROS run was made. Private ROMs and generated artifacts stay local.
