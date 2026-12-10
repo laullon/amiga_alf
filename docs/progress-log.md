@@ -283,3 +283,11 @@ Implemented an original large pixel A.L.F. logo with animated teal/purple/blue C
 Added an emulator-only held preview dismissed by Enter/Space/click. Normal emulator fixtures simulate six seconds of loading; hardware does not wait artificially. The smoke runner now captures the native splash bitplanes and exact per-line Copper colours at two times, verifies both palette and scroller changes, and then checks normal UI repaint behavior. Fixed its long debugger-command paths by staging dumps under a short temporary directory. The starter release ZIP is intentionally unchanged.
 
 All 12 host regressions passed. The native motion captures and normal UI checks passed on Kickstart 1.3 and 2.04; the final 2.04 run also verified the real no-DA launch failure and boot-disk reread. The recorded screenshot was decoded from live bitplanes and the captured Copper palette, not a mockup. The starter ZIP hash remains 8df935f376b6bb30d38e17654a36eebe361bc19dcc7705ddea4b94e72999802a. Physical loading and timing still need hardware verification.
+
+## 2026-12-10 — Deploy Copper Dreams and remove obsolete USB tests
+
+Installed the catalog-specific Copper Dreams build at ALFSPEED/ALF.ADF on AMIGA_GOTEK, preserving the existing ALF3 catalog and startup configuration. Verified the ADF copy byte for byte (SHA-256 893b787b375ba1321cc5031e43322eff3b20db9c180b808c323dcc8db7ea1609).
+
+Backed up the prior launcher, 15 explicitly identified obsolete A.L.F. test images, their metadata companions, the obsolete ALFCAT.TXT test catalog and active configuration locally before mutation. Removed only those old test files. macOS automatically removed some AppleDouble companions with their data files; remaining backed-up companions were cleaned separately. Kept all game directories and all 66 game ADF copies in the A.L.F. folders, including copies from the old test layouts. Verified readability of those copies and all 50 active catalog disk fingerprints. The broader library directories were not modified. Configuration and active catalog remained byte-for-byte unchanged. Safely ejected disk16 and confirmed the mount disappeared.
+
+The real-machine check is now pending: power-on splash motion during USB/catalog reads, transition to the 50-game list, normal navigation/favourites, a real game launch and Load Startup return. Starter ZIP was not rebuilt.
