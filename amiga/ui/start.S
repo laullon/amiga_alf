@@ -4,13 +4,9 @@
 _start:
         move.l  4.w,a6
         move.l  a6,_SysBase
-#ifdef ALF_GOTEK_TEST
         move.l  a1,-(sp)                /* boot trackdisk IO request */
-#endif
         jsr     _ui_main
-#ifdef ALF_GOTEK_TEST
         addq.l  #4,sp
-#endif
 1:      bra.s   1b
 /* Exec VERTB server. A1 points to the task, signal mask and frame count. */
         .globl _alf_vblank

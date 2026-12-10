@@ -1,7 +1,7 @@
 """Package the ready-to-copy preview USB tree and its source/notices.
 
 Inputs are reviewed game downloads in build/starter-inputs, a freshly built
-ALFFAST.adf, and the known STM32F105 application update. Nothing is flashed.
+ALF.adf, and the known STM32F105 application update. Nothing is flashed.
 The output separates optional firmware from files copied to the USB root.
 """
 import argparse
@@ -53,16 +53,17 @@ def package(upstream, output):
             (directory / short).mkdir()
             (directory / short / f'{short}.ADF').write_bytes(data)
             add(f'USBROOT/ALF/{short}/{short}.ADF', data)
-            records.append({'title': title, 'folder': short, 'image': f'{short}.ADF'})
+            records.append({'title': title, 'folder': short, 'image': f'{short}.ADF',
+                            'genre': 'ACTION', 'year': 2013 if short == 'SOLIDGLD' else 2018})
         manifest = directory / 'catalog.json'
         manifest.write_text(json.dumps({'directory': str(directory), 'games': records}))
         add('USBROOT/ALFCAT.TXT', catalog_text(manifest))
         add('USBROOT/catalog.json', json.dumps({'directory': 'ALF', 'games': records}, indent=2) + '\n')
 
-    launcher = (ROOT / 'build/ALFFAST.adf').read_bytes()
+    launcher = (ROOT / 'build/ALF.adf').read_bytes()
     if len(launcher) != 901120 or checksum(launcher[:1024]) != 0xffffffff:
         raise ValueError('launcher is not a valid DD boot image')
-    copy('USBROOT/ALF/ALF.ADF', ROOT / 'build/ALFFAST.adf')
+    copy('USBROOT/ALF/ALF.ADF', ROOT / 'build/ALF.adf')
     add('USBROOT/INIT_A.CFG', 'ALF/ALF.ADF\n')
     add('USBROOT/FF.CFG', 'nav-mode = native\nimage-on-startup = static\nejected-on-startup = no\n'
         'folder-sort = always\nsort-priority = folders\nautoselect-file-secs = 2\nautoselect-folder-secs = 2\n')
@@ -102,10 +103,10 @@ def package(upstream, output):
             archive.add(ROOT / name, arcname='amiga_alf/' + name)
     add('SOURCES/amiga_alf-source.tar.gz', buffer.getvalue())
     revision = subprocess.check_output(['git', 'rev-parse', 'HEAD'], cwd=ROOT, text=True).strip()
-    add('BUILD-INFO.json', json.dumps({'preview': 'starter-preview-1', 'alf_revision': revision,
+    add('BUILD-INFO.json', json.dumps({'preview': 'starter-preview-2', 'alf_revision': revision,
         'flashfloppy_revision': FF_REV, 'firmware_target': 'STM32F105/Shugart',
         'launcher_sha256': digest(launcher), 'firmware_sha256': digest(firmware),
-        'catalog': 'ALFCAT.TXT/ALF2', 'hardware_retest': 'pending for latest launcher changes'}, indent=2) + '\n')
+        'catalog': 'ALFCAT.TXT/ALF3', 'hardware_retest': 'pending for latest launcher changes'}, indent=2) + '\n')
     add('SHA256SUMS.txt', ''.join(f'{digest(data)}  {name}\n' for name, data in sorted(files.items())))
     output.parent.mkdir(parents=True, exist_ok=True)
     with zipfile.ZipFile(output, 'w', compression=zipfile.ZIP_DEFLATED) as archive:
@@ -123,6 +124,6 @@ def package(upstream, output):
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--flashfloppy-source', type=Path, required=True)
-    parser.add_argument('--output', type=Path, default=ROOT / 'build/releases/ALF-starter-preview-1.zip')
+    parser.add_argument('--output', type=Path, default=ROOT / 'build/releases/ALF-starter-preview-2.zip')
     args = parser.parse_args()
     package(args.flashfloppy_source.resolve(), args.output.resolve())

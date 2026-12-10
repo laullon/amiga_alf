@@ -1,4 +1,4 @@
-/* DA diagnostics for an Amiga booted from a Gotek in DF0. */
+/* Runtime FlashFloppy transport for an Amiga booted from Gotek DF0. */
 #include <devices/trackdisk.h>
 #include <exec/execbase.h>
 #include <exec/memory.h>
@@ -13,10 +13,8 @@
 #include <resources/disk.h>
 
 #include "alf_mfm.h"
-#ifdef ALF_GOTEK_GAMES
 #include "alf_adf.h"
-#endif
-#include "direct_read.h"
+#include "transport.h"
 
 struct DiskResource *DiskBase;
 static volatile struct Custom *const custom = (volatile struct Custom *)0xdff000;
@@ -41,13 +39,11 @@ static void frames(unsigned int count)
         WaitTOF();
 }
 
-#if defined(ALF_GOTEK_BOOT) || defined(ALF_GOTEK_LAUNCHER)
 void alf_reboot_after_mount(void)
 {
     frames(60);
     alf_reboot();
 }
-#endif
 
 static int track_zero(void)
 {
@@ -59,7 +55,6 @@ static void step(void)
     ciab->ciaprb &= ~CIAF_DSKSTEP;
     (void)ciab->ciaprb;  /* hold STEP low across CIA bus cycles */
     ciab->ciaprb |= CIAF_DSKSTEP;
-#ifdef ALF_FAST_SEEK
     /* Counting scanlines avoids borrowing a CIA timer. Discarding the
      * partial first line leaves at least 64 complete PAL or NTSC lines. */
     UWORD previous = custom->vhposr & 0xff00u;
@@ -71,9 +66,6 @@ static void step(void)
             lines--;
         }
     }
-#else
-    WaitTOF();
-#endif
 }
 
 static int wait_disk_dma(void)
@@ -101,7 +93,6 @@ static int capture(uint16_t *words)
     return wait_disk_dma();
 }
 
-#ifdef ALF_GOTEK_SWAP
 /* Commands are sent only to virtual sector zero after a valid status reply. */
 static enum swap_result send_command(uint16_t *words, const uint8_t *payload, uint8_t command_count,
                                      struct alf_da_status *reply)
@@ -139,16 +130,11 @@ static enum swap_result select_target(uint16_t *words, uint8_t command_count, co
     return send_command(words, payload, command_count, &reply);
 }
 
-#endif
-
 struct catalog_request;
-#ifdef ALF_USB_CATALOG
 struct catalog_request {
     char *text;
     size_t capacity, *length;
     enum alf_catalog_read_result result;
-    const volatile ULONG *frame_counter;
-    struct alf_catalog_timing *timing;
 };
 
 struct da_window {
@@ -190,7 +176,6 @@ static int read_usb_sector(void *context, uint32_t lba, uint8_t *sector)
     }
     return -1;
 }
-#endif
 
 /* Own the controller via disk.resource before calling. Trackdisk is idle
  * while CIAB steps to virtual cylinder 255 and Paula captures raw MFM.
@@ -205,13 +190,6 @@ static enum probe_result read_status(uint16_t *words, struct alf_da_status *stat
     UBYTE idle = saved_port | DRIVE_SELECTS | CIAF_DSKMOTOR | CIAF_DSKSTEP;
     enum probe_result result = PROBE_START_TRACK;
 
-#ifndef ALF_GOTEK_SWAP
-    (void)swap;
-    (void)target;
-#endif
-#ifndef ALF_USB_CATALOG
-    (void)catalog;
-#endif
     custom->intena = DISK_IRQS;
     custom->dmacon = DMAF_SETCLR | DMAF_DISK;
     custom->dsklen = DSKDMAOFF;
@@ -220,25 +198,10 @@ static enum probe_result read_status(uint16_t *words, struct alf_da_status *stat
     ciab->ciaprb &= ~CIAF_DSKSEL0;  /* latch motor on, select side 0 */
     frames(32);
     if (track_zero()) {
-#ifdef ALF_USB_CATALOG
-        const volatile ULONG *clock = catalog ? catalog->frame_counter : 0;
-        ULONG phase_start;
-#endif
         ciab->ciaprb &= ~CIAF_DSKDIREC;
         WaitTOF();
-#ifdef ALF_USB_CATALOG
-        if (clock)
-            phase_start = *clock;
-#endif
         for (cylinder = 0; cylinder < DA_CYLINDER; cylinder++)
             step();
-#ifdef ALF_USB_CATALOG
-        if (clock) {
-            ULONG now = *clock;
-            catalog->timing->seek_in = now - phase_start;
-            phase_start = now;
-        }
-#endif
         frames(2);
 
         result = PROBE_TIMEOUT;
@@ -246,42 +209,24 @@ static enum probe_result read_status(uint16_t *words, struct alf_da_status *stat
             if (capture(words)) {
                 if (alf_mfm_status(words, CAPTURE_WORDS, status) == 0) {
                     result = PROBE_OK;
-#ifdef ALF_USB_CATALOG
                     if (catalog) {
                         struct da_window window = {words, 0, status->command_count, 0};
                         catalog->result = alf_catalog_read(read_usb_sector, &window, ALF_CATALOG_FAT_NAME,
                                                            catalog->text, catalog->capacity, catalog->length);
                         break;
                     }
-#endif
-#ifdef ALF_GOTEK_SWAP
-                    const char *name = ALF_SWAP_TARGET;
-                    if (target)
-                        name = target->folder ? target->folder : target->name;
+                    const char *name = target->folder ? target->folder : target->name;
                     *swap = select_target(words, status->command_count, name);
-#endif
                     break;
                 }
                 result = PROBE_NO_STATUS;
             }
         }
 
-#ifdef ALF_USB_CATALOG
-        if (clock)
-            catalog->timing->direct_access = *clock - phase_start;
-#endif
         ciab->ciaprb |= CIAF_DSKDIREC;
         frames(2);
-#ifdef ALF_USB_CATALOG
-        if (clock)
-            phase_start = *clock;
-#endif
         for (cylinder = 0; cylinder < DA_CYLINDER && !track_zero(); cylinder++)
             step();
-#ifdef ALF_USB_CATALOG
-        if (clock)
-            catalog->timing->seek_out = *clock - phase_start;
-#endif
         if (!track_zero())
             result = PROBE_RETURN_TRACK;
         frames(2);
@@ -328,7 +273,6 @@ static int same_boot_block(const uint8_t *actual, const uint8_t *expected)
     return 1;
 }
 
-#ifdef ALF_GOTEK_LAUNCHER
 /* tools/build_ui.py reserves this marker at the end of boot sector zero.
  * Inspect the normal boot read, avoiding an extra seek during every launch. */
 static int launcher_identity_matches(const uint8_t *boot_block)
@@ -341,7 +285,6 @@ static int launcher_identity_matches(const uint8_t *boot_block)
     }
     return 1;
 }
-#endif
 
 static enum remount_result verify_boot_block(struct IOStdReq *io, uint8_t *actual,
                                                const uint8_t *expected)
@@ -351,21 +294,6 @@ static enum remount_result verify_boot_block(struct IOStdReq *io, uint8_t *actua
     return same_boot_block(actual, expected) ? REMOUNT_OK : REMOUNT_WRONG_DISK;
 }
 
-#ifdef ALF_GOTEK_SWAP
-static enum remount_result read_target_sector(struct IOStdReq *io, uint8_t *buffer)
-{
-    static const uint8_t expected[ALF_DA_SECTOR_SIZE] = ALF_SWAP_MARKER;
-    unsigned int i;
-    if (!read_disk(io, buffer, ALF_SWAP_OFFSET, sizeof(expected)))
-        return REMOUNT_READ_ERROR;
-    for (i = 0; i < sizeof(expected); i++) {
-        if (buffer[i] != expected[i])
-            return REMOUNT_WRONG_DISK;
-    }
-    return REMOUNT_OK;
-}
-
-#ifdef ALF_GOTEK_GAMES
 /* Some game disks share cylinder zero. The catalog supplies an additional
  * sector chosen to distinguish disk one from the other declared disks. */
 static enum remount_result verify_game_disk(struct IOStdReq *io, uint8_t *buffer,
@@ -384,7 +312,6 @@ static enum remount_result verify_game_disk(struct IOStdReq *io, uint8_t *buffer
     }
     return REMOUNT_OK;
 }
-#endif
 
 static enum remount_result verify_target(struct IOStdReq *io, uint8_t *buffer,
                                          const struct alf_launch_target *target)
@@ -395,12 +322,7 @@ static enum remount_result verify_target(struct IOStdReq *io, uint8_t *buffer,
     for (attempt = 0; attempt < 3; attempt++) {
         enum remount_result read;
         frames(settle_frames);
-#ifdef ALF_GOTEK_GAMES
-        if (target)
-            read = verify_game_disk(io, buffer, target);
-        else
-#endif
-            read = read_target_sector(io, buffer);
+        read = verify_game_disk(io, buffer, target);
         if (read == REMOUNT_OK)
             return read;
         if (read == REMOUNT_WRONG_DISK)
@@ -408,22 +330,6 @@ static enum remount_result verify_target(struct IOStdReq *io, uint8_t *buffer,
     }
     return result;
 }
-
-#ifdef ALF_GOTEK_BOOT
-int alf_boot_target_mounted(struct IOStdReq *boot_io)
-{
-    uint8_t *buffer = AllocMem(ALF_DA_SECTOR_SIZE, MEMF_CHIP);
-    int matched;
-    if (!buffer)
-        return 0;
-    matched = read_target_sector(boot_io, buffer) == REMOUNT_OK;
-    stop_motor(boot_io);
-    boot_io->io_Data = 0;
-    FreeMem(buffer, ALF_DA_SECTOR_SIZE);
-    return matched;
-}
-#endif
-#endif
 
 /* Hand off between OS trackdisk and raw controller ownership. A queued name
  * selection takes effect on DA exit, so verify readable media afterwards.
@@ -436,9 +342,7 @@ static enum probe_result probe_with_port(struct IOStdReq *boot_io, struct MsgPor
 {
     static struct IOStdReq df0;
     static struct DiscResourceUnit owner;
-#ifdef ALF_GOTEK_LAUNCHER
     static int launcher_boot_known;
-#endif
     uint16_t *words;
     uint8_t *boot_block;
     int booted_df0;
@@ -464,28 +368,22 @@ static enum probe_result probe_with_port(struct IOStdReq *boot_io, struct MsgPor
     boot_block = (uint8_t *)(words + CAPTURE_WORDS);
     if (!read_disk(boot_io, boot_block, 0, BOOT_BLOCK_BYTES)) {
         stop_motor(boot_io);
-#ifdef ALF_GOTEK_LAUNCHER
         result = launcher_boot_known ? PROBE_RESTORE_LAUNCHER : PROBE_BOOT_READ;
-#else
-        result = PROBE_BOOT_READ;
-#endif
         goto release_buffer;
     }
-#ifdef ALF_GOTEK_LAUNCHER
     if (!launcher_identity_matches(boot_block)) {
         stop_motor(boot_io);
         result = launcher_boot_known ? PROBE_RESTORE_LAUNCHER : PROBE_BOOT_READ;
         goto release_buffer;
     }
     launcher_boot_known = 1;
-#endif
     if (!stop_motor(boot_io)) {
         result = PROBE_MOTOR;
         goto release_buffer;
     }
 
     owner.dru_Message.mn_Node.ln_Type = NT_MESSAGE;
-    owner.dru_Message.mn_Node.ln_Name = "A.L.F. read-only probe";
+    owner.dru_Message.mn_Node.ln_Name = "A.L.F. disk transport";
     owner.dru_Message.mn_ReplyPort = port;
     owner.dru_Message.mn_Length = sizeof(owner);
     owner.dru_Index.is_Node.ln_Type = NT_INTERRUPT;
@@ -498,25 +396,19 @@ static enum probe_result probe_with_port(struct IOStdReq *boot_io, struct MsgPor
     result = read_status(words, status, swap, target, catalog);
     GiveUnit();
     if (result == PROBE_OK || result == PROBE_TIMEOUT || result == PROBE_NO_STATUS) {
-#ifdef ALF_GOTEK_SWAP
         if (*swap != SWAP_NOT_SENT) {
             *remount = verify_target(boot_io, (uint8_t *)words, target);
-#ifdef ALF_GOTEK_LAUNCHER
             if (*swap != SWAP_ACK || *remount != REMOUNT_OK) {
                 if (!read_disk(boot_io, (uint8_t *)words, 0, BOOT_BLOCK_BYTES)
                     || !launcher_identity_matches((uint8_t *)words))
                     result = PROBE_RESTORE_LAUNCHER;
             }
-#endif
         } else
-#endif
             *remount = verify_boot_block(boot_io, (uint8_t *)words, boot_block);
         stop_motor(boot_io);
     }
-#ifdef ALF_GOTEK_LAUNCHER
     if (result == PROBE_RETURN_TRACK && *swap != SWAP_NOT_SENT)
         result = PROBE_RESTORE_LAUNCHER;
-#endif
 release_buffer:
     boot_io->io_Data = 0;
     FreeMem(words, BUFFER_BYTES);
@@ -554,26 +446,18 @@ enum probe_result alf_probe_df0(struct IOStdReq *boot_io, struct alf_da_status *
     return run_df0(boot_io, status, remount, swap, target, 0);
 }
 
-#ifdef ALF_USB_CATALOG
 enum alf_catalog_read_result alf_df0_read_catalog(struct IOStdReq *boot_io, char *text,
-                                                 size_t capacity, size_t *length,
-                                                 const volatile ULONG *frame_counter,
-                                                 struct alf_catalog_timing *timing)
+                                                 size_t capacity, size_t *length)
 {
-    struct catalog_request request = {text, capacity, length, ALF_CATALOG_NOT_READ, frame_counter, timing};
+    struct catalog_request request = {text, capacity, length, ALF_CATALOG_NOT_READ};
     struct alf_da_status status;
     enum remount_result remount;
     enum swap_result swap;
-    ULONG started = frame_counter ? *frame_counter : 0;
     enum probe_result probe;
-    timing->seek_in = timing->direct_access = timing->seek_out = timing->total = 0;
     probe = run_df0(boot_io, &status, &remount, &swap, 0, &request);
-    if (frame_counter)
-        timing->total = *frame_counter - started;
     if (probe != PROBE_OK)
         return ALF_CATALOG_NOT_READ;
     if (remount != REMOUNT_OK)
         return ALF_CATALOG_IO;
     return request.result;
 }
-#endif

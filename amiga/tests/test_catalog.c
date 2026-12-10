@@ -99,6 +99,34 @@ static void init_scan_disk(struct scan_disk *disk, unsigned int catalog_sector)
     set_fat_entry(disk, 130, 0x0fffffffu);
 }
 
+/* ALF3 keeps launch verification while adding the original UI's metadata. */
+static void test_metadata(void)
+{
+    static const char *valid[] = {
+        "ALF3\nGame|GAME|DISK1.ADF|2|12345678|22|abcdef01|ACTION|1991|1\n",
+        "ALF3\nGame|GAME|DISK1.ADF|1|12345678|22|abcdef01|RACING||0\n",
+        "ALF2\nGame|GAME|DISK1.ADF|1|12345678|22|abcdef01\n"
+    };
+    static const char *invalid[] = {
+        "ALF3\nGame|GAME|DISK1.ADF|1|12345678|22|abcdef01||1991|0\n",
+        "ALF3\nGame|GAME|DISK1.ADF|1|12345678|22|abcdef01|action|1991|0\n",
+        "ALF3\nGame|GAME|DISK1.ADF|1|12345678|22|abcdef01|ACTION|199|0\n",
+        "ALF3\nGame|GAME|DISK1.ADF|1|12345678|22|abcdef01|ACTION|1991|2\n",
+        "ALF2\nGame|GAME|DISK1.ADF|1|12345678|22|abcdef01|ACTION|1991|0\n"
+    };
+    struct alf_catalog_game game;
+    unsigned int i;
+    assert(alf_catalog_parse(valid[0], strlen(valid[0]), &game, 1) == 1);
+    assert(!strcmp(game.genre, "ACTION") && !strcmp(game.year, "1991"));
+    assert(game.category == 1 && game.favourite == 1 && game.sample_sector == 22);
+    assert(alf_catalog_parse(valid[1], strlen(valid[1]), &game, 1) == 1);
+    assert(game.category == 2 && !game.favourite && !strcmp(game.year, "-"));
+    assert(alf_catalog_parse(valid[2], strlen(valid[2]), &game, 1) == 1);
+    assert(!game.category && !game.favourite && !strcmp(game.genre, "-"));
+    for (i = 0; i < sizeof(invalid)/sizeof(invalid[0]); i++)
+        assert(alf_catalog_parse(invalid[i], strlen(invalid[i]), &game, 1) == -1);
+}
+
 int main(void)
 {
     static const char header[] = "ALF1\r\nAnother World|AWORLD|DISK1.ADF|2|4c3fbb82\r\n";
@@ -108,6 +136,7 @@ int main(void)
     char file[1024];
     size_t i, length, size = 512 + sizeof(next) - 1;
 
+    test_metadata();
     put16(disk.mbr + 510, 0xaa55);
     disk.mbr[450] = 0x0c;
     put32(disk.mbr + 454, PARTITION);

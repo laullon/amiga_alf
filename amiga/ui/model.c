@@ -1,30 +1,6 @@
 #include "model.h"
-#ifdef ALF_USB_CATALOG
 struct alf_game alf_games[ALF_GAME_COUNT];
 unsigned char alf_game_count;
-#else
-unsigned char alf_game_count = ALF_GAME_COUNT;
-#ifdef ALF_GOTEK_GAMES
-#include "../probe/direct_read.h"
-#include "alf_game_catalog.inc"
-#else
-/* Sample metadata only; no game files or third-party artwork. */
-struct alf_game alf_games[ALF_GAME_COUNT] = {
-#ifdef ALF_GOTEK_LAUNCHER
-    {"Boot test ADF", "TEST", "-", 1, 0, 0}
-#else
-    {"Turrican II", "ACTION", "1991", 2, 1, 1},
-    {"Lotus Turbo II", "RACING", "1991", 1, 2, 0},
-    {"Another World", "ADVENTURE", "1991", 2, 1, 0},
-    {"Lemmings", "PUZZLE", "1991", 2, 0, 0},
-    {"Sensible Soccer", "SPORT", "1992", 2, 0, 0},
-    {"Monkey Island", "ADVENTURE", "1990", 4, 0, 0},
-    {"Speedball 2", "SPORT", "1990", 1, 1, 0},
-    {"Stunt Car Racer", "RACING", "1989", 1, 2, 0}
-#endif
-};
-#endif
-#endif
 unsigned char alf_ui_game(const struct alf_ui *ui)
 {
     return ui->count ? ui->ids[ui->selected] : ALF_NO_GAME;

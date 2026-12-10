@@ -2,7 +2,7 @@
 
 **Experimental software: use at your own risk, without warranty.** Back up your USB, configuration and game saves. Use a spare FAT32 USB for the first test. The supplied optional firmware is ONLY for STM32F105 Goteks with an existing FlashFloppy bootloader; installing it on another MCU is unsupported and can require recovery.
 
-This preview contains A.L.F., two public-domain homebrew games (Solid Gold and Trap Runner), a ready-made ALF2 catalog, and the optional Load Startup firmware. It targets a PAL A500/68000 with 1 MB RAM, at least 512 KiB Chip RAM, no HDD and a Gotek as DF0. Kickstart 1.3 and 2.04 have emulator UI coverage. The latest review fixes await a complete hardware retest.
+This preview contains A.L.F., two public-domain homebrew games (Solid Gold and Trap Runner), a ready-made ALF3 catalog, and the optional Load Startup firmware. It targets a PAL A500/68000 with 1 MB RAM, at least 512 KiB Chip RAM, no HDD and a Gotek as DF0. Kickstart 1.3 and 2.04 have emulator UI coverage. The latest review fixes await a complete hardware retest.
 
 ## Copy and boot
 
@@ -10,7 +10,7 @@ This preview contains A.L.F., two public-domain homebrew games (Solid Gold and T
 2. Copy the **contents of `USBROOT`** to the root of a spare FAT32 USB. Do not copy the `USBROOT` folder itself. The root must contain `ALFCAT.TXT`, `FF.CFG`, `INIT_A.CFG` and the `ALF` folder. No catalog generation or compiler is needed for these included games.
 3. For an existing stick, merge the supplied configuration keys into the active FF.CFG, preserving your interface/display/control settings. If you have an `FF/` directory, its configuration takes priority: put the merged FF.CFG and supplied INIT_A.CFG there. Do not overwrite your working configuration blindly.
 4. Safely eject the USB, insert it into the Gotek, and turn on the Amiga. With stock FlashFloppy 3.44, the configured startup disk is `ALF/ALF.ADF`. If necessary, select it manually first.
-5. Wait for A.L.F. to load the catalog. Use Up/Down and Enter or Space to launch a game. The Amiga should restart into that game. The games use a joystick in the normal game port; menu keyboard controls do not replace their own controls.
+5. Wait for A.L.F. to load the catalog. Use Up/Down and Enter or Space to launch a game. The Amiga should restart into that game. Left/Right switches categories and F toggles a session favourite. The games use a joystick in the normal game port; menu keyboard controls do not replace their own controls.
 
 These two games are single-disk titles. The pack does not qualify multidisk behavior. Use the full tutorial to add a matched multidisk game you own.
 

@@ -21,14 +21,14 @@ Follow the **[first-tester tutorial](docs/first-test-guide.md)** for the complet
 5. Launch a game and change multidisk images with the Gotek controls.
 6. Optionally install the firmware that adds **Load Startup** to the eject menu.
 
-The tutorial includes a complete USB layout, copyable examples, troubleshooting, rollback and a test-report checklist. The catalog generator runs on a desktop computer with Python 3.10+. Building the ADF also requires the Amiga compiler; the bundled installer currently supports Apple Silicon macOS. A prebuilt user download has not been published.
+The tutorial includes a complete USB layout, copyable examples, troubleshooting, rollback and a test-report checklist. The catalog generator runs on a desktop computer with Python 3.10+. Building the ADF also requires the Amiga compiler; the bundled installer currently supports Apple Silicon macOS. The starter archive can be built with the [packaging instructions](docs/starter-pack-building.md).
 
 ## What works and what remains open
 
 | Area | Current status |
 | --- | --- |
-| Native menu | Boots without Workbench; keyboard navigation and a compact game list |
-| Runtime catalog | Up to 64 games in a 5 KiB ALF2 text file generated from your ADFs |
+| Native menu | Boots without Workbench; keyboard, mouse and joystick navigation with the original library layout |
+| Runtime catalog | Up to 64 games in a 8 KiB ALF3 text file generated from your ADFs |
 | Launch | Selects a game folder, verifies its boot disk, then restarts the Amiga |
 | Multiple disks | Use the Gotek controls within the selected game's folder |
 | Power-on | FlashFloppy static startup can mount the launcher |
@@ -41,7 +41,7 @@ The target is an A500/68000 with 1 MB RAM, PAL display, no HDD and a Gotek as DF
 
 ![A.L.F. development UI in FS-UAE](docs/screenshots/alf-library.png)
 
-The image shows the development UI. The runtime catalog build displays game titles and disk filenames; categories and favourites in the simulated demo are not a promise of those features in the runtime build.
+The official runtime uses this layout: ALL, ACTION, RACING and FAVS tabs, with genre, year and disk count columns. Press F to toggle a favourite for the current session. Optional catalog metadata supplies genre, year and initial favourites; older ALF2 files show placeholders. No artwork or timing/debug panels appear in the runtime UI.
 
 ## For developers
 

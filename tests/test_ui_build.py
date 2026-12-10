@@ -53,67 +53,6 @@ class BootImageTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             build_ui.validate_hunks(bad)
 
-    def test_game_catalog_uses_distinct_cylinder_checksums(self):
-        with tempfile.TemporaryDirectory() as temporary:
-            directory = Path(temporary)
-            image = build_ui.disk_image(bytes(4), executable())
-            image = bytearray(image)
-            image[22 * 512] = 0x5a
-            (directory / 'ONE.ADF').write_bytes(image)
-            (directory / 'TWO.ADF').write_bytes(image[:1024] + b'X' + image[1025:])
-            manifest = directory / 'catalog.json'
-            manifest.write_text(json.dumps({'games': [
-                {'title': 'First disk', 'image': 'ONE.ADF'},
-                {'title': 'Second disk', 'image': 'TWO.ADF'},
-            ]}))
-            output = directory / 'catalog.inc'
-            self.assertEqual(build_ui.prepare_game_catalog(manifest, output), 2)
-            self.assertIn('{"TWO.ADF", UINT32_C(', output.read_text())
-            (directory / 'TWO.ADF').write_bytes(image)
-            with self.assertRaisesRegex(ValueError, 'indistinguishable from another selectable disk'):
-                build_ui.prepare_game_catalog(manifest, output)
-
-    def test_multidisk_catalog_only_requires_disk_one_to_boot(self):
-        with tempfile.TemporaryDirectory() as temporary:
-            directory = Path(temporary)
-            disk1 = bytearray(build_ui.disk_image(bytes(4), executable()))
-            disk1[22 * 512] = 0x5a
-            (directory / 'DISK1.ADF').write_bytes(disk1)
-            (directory / 'DISK2.ADF').write_bytes(bytes(901120))
-            catalog = directory / 'catalog.json'
-            catalog.write_text(json.dumps({'games': [
-                {'title': 'Two disks', 'disks': ['DISK1.ADF', 'DISK2.ADF']},
-            ]}))
-            output = directory / 'catalog.inc'
-            self.assertEqual(build_ui.prepare_game_catalog(catalog, output), 1)
-            generated = output.read_text()
-            self.assertIn('{"Two disks", "", "", 2, 0, 0}', generated)
-            self.assertIn('{"DISK1.ADF", UINT32_C(', generated)
-            self.assertNotIn('DISK2.ADF', generated)
-
-    def test_game_folder_targets_folder_but_verifies_boot_disk(self):
-        with tempfile.TemporaryDirectory() as temporary:
-            directory = Path(temporary)
-            folder = directory / 'GAME'
-            folder.mkdir()
-            image = build_ui.disk_image(bytes(4), executable())
-            (folder / 'ONE1.ADF').write_bytes(image)
-            second = bytearray(image)
-            second[22 * 512] = 0x55
-            (folder / 'ONE2.ADF').write_bytes(second)
-            manifest = directory / 'catalog.json'
-            game = {'title': 'Two disks', 'folder': 'GAME', 'disks': ['ONE1.ADF', 'ONE2.ADF']}
-            manifest.write_text(json.dumps({'games': [game]}))
-            output = directory / 'catalog.inc'
-            self.assertEqual(build_ui.prepare_game_catalog(manifest, output), 1)
-            generated = output.read_text()
-            self.assertRegex(generated, r'\{"ONE1\.ADF", UINT32_C\(0x[0-9a-f]{8}\), "GAME", 22, UINT32_C\(0x[0-9a-f]{8}\)\}')
-            self.assertNotIn('ONE2.ADF', generated)
-            game['disks'].reverse()
-            manifest.write_text(json.dumps({'games': [game]}))
-            with self.assertRaisesRegex(ValueError, 'filename order'):
-                build_ui.prepare_game_catalog(manifest, output)
-
     def test_game_folder_rejects_unlisted_flashfloppy_images_and_subfolders(self):
         with tempfile.TemporaryDirectory() as temporary:
             directory = Path(temporary)
@@ -153,7 +92,7 @@ class BootImageTests(unittest.TestCase):
             ]}))
             self.assertEqual(len(build_ui.read_game_catalog(catalog, maximum=8)), 1)
 
-    def test_write_catalog_emits_alf2_disk_sample(self):
+    def test_write_catalog_emits_alf3_metadata_and_disk_sample(self):
         with tempfile.TemporaryDirectory() as temporary:
             directory = Path(temporary)
             image = bytearray(build_ui.disk_image(bytes(4), executable()))
@@ -167,5 +106,27 @@ class BootImageTests(unittest.TestCase):
             subprocess.run([sys.executable, str(Path(__file__).parents[1] / 'tools/write_catalog.py'),
                             str(manifest), str(output)], check=True, capture_output=True, text=True)
             lines = output.read_text().splitlines()
-            self.assertEqual(lines[0], 'ALF2')
-            self.assertRegex(lines[1], r'^One disk\|\|ONE\.ADF\|1\|[0-9a-f]{8}\|22\|[0-9a-f]{8}$')
+            self.assertEqual(lines[0], 'ALF3')
+            self.assertRegex(lines[1], r'^One disk\|\|ONE\.ADF\|1\|[0-9a-f]{8}\|22\|[0-9a-f]{8}\|UNKNOWN\|\|0$')
+
+    def test_shared_boot_cylinders_require_a_distinguishing_sector(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            directory = Path(temporary)
+            first = bytearray(build_ui.disk_image(bytes(4), executable()))
+            first[100 * 512] = 0x11
+            second = bytearray(first)
+            second[100 * 512] = 0x22
+            (directory / 'ONE.ADF').write_bytes(first)
+            (directory / 'TWO.ADF').write_bytes(second)
+            catalog = directory / 'catalog.json'
+            catalog.write_text(json.dumps({'games': [
+                {'title': 'First', 'image': 'ONE.ADF'},
+                {'title': 'Second', 'image': 'TWO.ADF'},
+            ]}))
+            records = build_ui.read_game_catalog(catalog, maximum=64)
+            self.assertEqual(records[0][4], records[1][4])
+            self.assertEqual(records[0][5], 100)
+            self.assertNotEqual(records[0][6], records[1][6])
+            (directory / 'TWO.ADF').write_bytes(first)
+            with self.assertRaisesRegex(ValueError, 'indistinguishable'):
+                build_ui.read_game_catalog(catalog, maximum=64)

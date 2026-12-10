@@ -1,5 +1,7 @@
 # Read-only Gotek hardware test
 
+**Historical experiment log.** The standalone diagnostic, swap, boot-target and timing modes described below have been removed. Use the [first-tester guide](first-test-guide.md) for the official launcher and [emulator testing](emulator-testing.md) for current test commands.
+
 ## Preparing the user's test stick
 
 For each A.L.F. hardware test, copy the required ADFs to the mounted `AMIGA_GOTEK` stick, verify each against its build, and safely eject the stick. Then provide the exact boot filename, input to start the test, and expected on-screen result.

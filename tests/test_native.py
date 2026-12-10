@@ -1,4 +1,4 @@
-"""Compile and execute the future launcher's portable C payload core."""
+"""Compile and execute the runtime launcher's portable C payload core."""
 from pathlib import Path
 import shutil
 import subprocess

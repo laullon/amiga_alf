@@ -4,7 +4,6 @@
 #include <stddef.h>
 #include <stdint.h>
 #define ALF_DA_SECTOR_SIZE 512u
-#define ALF_DA_SELECT_SLOT 4u
 #define ALF_DA_SET_LBA 1u
 struct alf_da_status {
     char firmware[13];

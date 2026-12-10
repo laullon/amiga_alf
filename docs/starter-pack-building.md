@@ -7,7 +7,7 @@ The ready-to-copy instructions are in [starter-pack.md](starter-pack.md). This p
 Use Python 3.12+ for the packager's safe tar extraction API, a compatible Amiga compiler, Git, and a local FlashFloppy checkout containing tag v3.44 (`830edcda740a1582d3dc76e0ee774b71ad400053`). Build the launcher from the exact source checkout you intend to ship:
 
 ```sh
-python3 tools/build_ui.py --usb-catalog --fast-seek
+python3 tools/build_ui.py
 mkdir -p build/starter-inputs
 curl -fL https://aminet.net/game/jump/SolidGold.adf -o build/starter-inputs/SOLIDGLD.ADF
 curl -fL https://aminet.net/game/jump/SolidGold.readme -o build/starter-inputs/SolidGold.readme

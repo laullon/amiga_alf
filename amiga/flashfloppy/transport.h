@@ -1,11 +1,9 @@
-#ifndef ALF_DIRECT_READ_H
-#define ALF_DIRECT_READ_H
+#ifndef ALF_TRANSPORT_H
+#define ALF_TRANSPORT_H
 
 #include "alf_da.h"
-#ifdef ALF_USB_CATALOG
 #include <exec/types.h>
 #include "alf_catalog.h"
-#endif
 
 struct IOStdReq;
 
@@ -36,29 +34,15 @@ struct alf_launch_target {
     uint32_t sample_crc;
 };
 
-/* A NULL target keeps the fixture or read-only behavior of the build. */
+/* target must name a game. Catalog reads use their separate API below. */
 enum probe_result alf_probe_df0(struct IOStdReq *boot_io, struct alf_da_status *status,
                                 enum remount_result *remount, enum swap_result *swap,
                                 const struct alf_launch_target *target);
 
-#if defined(ALF_GOTEK_BOOT) || defined(ALF_GOTEK_LAUNCHER)
 void alf_reboot(void) __attribute__((noreturn));
 void alf_reboot_after_mount(void) __attribute__((noreturn));
-#endif
-
-#ifdef ALF_USB_CATALOG
-struct alf_catalog_timing {
-    ULONG seek_in, direct_access, seek_out, total;
-};
 
 enum alf_catalog_read_result alf_df0_read_catalog(struct IOStdReq *boot_io, char *text,
-                                                 size_t capacity, size_t *length,
-                                                 const volatile ULONG *frame_counter,
-                                                 struct alf_catalog_timing *timing);
-#endif
-
-#ifdef ALF_GOTEK_BOOT
-int alf_boot_target_mounted(struct IOStdReq *boot_io);
-#endif
+                                                 size_t capacity, size_t *length);
 
 #endif

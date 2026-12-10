@@ -1,21 +1,39 @@
 """Generate ALFCAT.TXT from ADFs and their local JSON catalog."""
 import argparse
 from pathlib import Path
-from build_ui import USB_CATALOG_GAMES, read_game_catalog
+import json
+import re
+from build_ui import USB_CATALOG_BYTES, USB_CATALOG_GAMES, read_game_catalog
 
 
 def catalog_text(path):
-    """Serialize verified records as ALF2, including both disk fingerprints.
+    """Serialize verified records as ALF3, including both disk fingerprints.
 
     Paths are resolved by the host builder; the Amiga receives short names
     relative to the launcher folder, not desktop filesystem paths.
     """
-    lines = ['ALF2']
-    for title, folder, name, disks, crc, sector, sample_crc in read_game_catalog(path, maximum=USB_CATALOG_GAMES):
+    lines = ['ALF3']
+    records = read_game_catalog(path, maximum=USB_CATALOG_GAMES)
+    metadata = json.loads(path.read_text())['games']
+    for record, entry in zip(records, metadata):
+        title, folder, name, disks, crc, sector, sample_crc = record
         if '|' in title:
             raise ValueError('game titles cannot contain the | separator')
-        lines.append(f'{title}|{folder or ""}|{name}|{disks}|{crc:08x}|{sector}|{sample_crc:08x}')
-    return '\n'.join(lines) + '\n'
+        genre = entry.get('genre', 'UNKNOWN')
+        year = str(entry.get('year', ''))
+        favourite = entry.get('favourite', False)
+        if not isinstance(genre, str) or not re.fullmatch(r'[A-Z ]{1,9}', genre):
+            raise ValueError('genre must be 1 to 9 uppercase letters/spaces')
+        if year and not re.fullmatch(r'[0-9]{4}', year):
+            raise ValueError('year must be four digits or omitted')
+        if not isinstance(favourite, bool):
+            raise ValueError('favourite must be true or false')
+        lines.append(f'{title}|{folder or ""}|{name}|{disks}|{crc:08x}|{sector}|{sample_crc:08x}'
+                     f'|{genre}|{year}|{int(favourite)}')
+    text = '\n'.join(lines) + '\n'
+    if len(text) > USB_CATALOG_BYTES:
+        raise ValueError(f'catalog exceeds {USB_CATALOG_BYTES} bytes')
+    return text
 
 
 if __name__ == '__main__':

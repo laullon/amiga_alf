@@ -12,15 +12,10 @@ import zlib
 
 ROOT = Path(__file__).resolve().parents[1]
 DEFAULT_TOOLCHAIN = ROOT / '.local/toolchain/m68k-amigaos-gcc-16.2'
-SWAP_TARGET = 'ALFTGT.ADF'
-SWAP_MARKER = b'A.L.F. Gotek swap target v1'
-BOOT_TARGET = 'ALFBOOT.ADF'
-BOOT_MARKER = b'A.L.F. Gotek boot target v1'
-BOOT_MARKER_OFFSET = 21 * 512
 LAUNCHER_IDENTITY = b'A.L.F. LAUNCHER IMAGE V1'
 LAUNCHER_IDENTITY_OFFSET = 512 - len(LAUNCHER_IDENTITY)
 USB_CATALOG_GAMES = 64
-USB_CATALOG_BYTES = 5120
+USB_CATALOG_BYTES = 8192
 ADF_SECTOR_BYTES = 512
 ADF_CYLINDER_SECTORS = 22
 ADF_CYLINDER_BYTES = ADF_SECTOR_BYTES * ADF_CYLINDER_SECTORS
@@ -259,92 +254,47 @@ def read_game_catalog(path, maximum):
     return result
 
 
-def prepare_game_catalog(path, output):
-    records = read_game_catalog(path, maximum=8)
-    titles, targets = [], []
-    for title, folder, name, count, crc, sector, sample_crc in records:
-        titles.append(f'    {{{json.dumps(title)}, "", "", {count}, 0, 0}},')
-        folder_value = json.dumps(folder) if folder else '0'
-        targets.append(f'    {{"{name}", UINT32_C(0x{crc:08x}), {folder_value}, '
-                       f'{sector}, UINT32_C(0x{sample_crc:08x})}},')
+def build(toolchain, emulator=False, smoke=False, probe=False,
+          catalog_name='ALFCAT.TXT', catalog_fixture=None):
+    """Build the official launcher, or the same UI with emulator-only fixtures.
 
-    output.write_text(
-        '/* Generated from a local game catalog. */\n'
-        'struct alf_game alf_games[ALF_GAME_COUNT] = {\n'
-        + '\n'.join(titles) + '\n};\n'
-        'const struct alf_launch_target alf_game_targets[ALF_GAME_COUNT] = {\n'
-        + '\n'.join(targets) + '\n};\n')
-    return len(records)
-
-
-def build(toolchain, smoke=False, gotek_test=False, gotek_swap=False, gotek_boot=False,
-          gotek_launcher=False, game_catalog=None, usb_catalog=False,
-          catalog_name='ALFCAT.TXT', catalog_fixture=None, fast_seek=False):
+    Hardware always reads USB metadata and uses the verified game launch path.
+    Emulator builds replace only the catalog/input fixture and optional launch
+    backend; no sample game records or debugger traps enter the official ADF.
+    """
+    if (smoke or probe or catalog_fixture) and not emulator:
+        raise ValueError('--smoke, --probe and --catalog-fixture require --emulator')
+    if not re.fullmatch(r'[A-Z0-9_]{1,8}\.TXT', catalog_name):
+        raise ValueError('catalog name must be an uppercase 8.3 TXT name')
     out = ROOT / 'build'
     out.mkdir(exist_ok=True)
-    gotek_launcher = gotek_launcher or game_catalog is not None or usb_catalog
     compiler = toolchain / 'bin/m68k-amigaos-gcc'
     objcopy = toolchain / 'bin/m68k-amigaos-objcopy'
-    common = [str(compiler), '-m68000', '-mcrt=nix13']
+    target = 'ALF'
+    common = [str(compiler), '-m68000', '-mcrt=nix13',
+              f'-DALF_CATALOG_NAME="{catalog_name}"',
+              f'-DALF_CATALOG_FAT_NAME="{catalog_name.split(".")[0].ljust(8)}TXT"']
+    sources = ['amiga/ui/model.c', 'amiga/ui/main.c', 'amiga/ui/compact_font.c',
+               'amiga/src/alf_catalog.c']
+    if emulator:
+        target += '-emulator'
+        common.extend(['-DALF_EMULATOR', '-iquote', str(out)])
+        fixture = (catalog_fixture or ROOT / 'emulator/catalog.txt').read_text(encoding='ascii')
+        if len(fixture) > USB_CATALOG_BYTES:
+            raise ValueError('emulator catalog exceeds the runtime buffer')
+        (out / 'alf_catalog_emulator.inc').write_text(
+            f'static const char fixture[] = {json.dumps(fixture)};\n')
+    if not emulator or probe:
+        sources.extend(['amiga/flashfloppy/transport.c', 'amiga/flashfloppy/reboot.S',
+                        'amiga/src/alf_mfm.c', 'amiga/src/alf_da.c',
+                        'amiga/src/alf_adf.c', 'amiga/src/alf_fat32.c'])
+    if probe:
+        common.append('-DALF_EMULATOR_PROBE')
+        target += '-probe'
     if smoke:
         common.append('-DALF_UI_SMOKE')
-    if gotek_test or gotek_swap or gotek_boot or gotek_launcher:
-        name, target = 'gotek-test', 'ALF-GOTEK-TEST'
-        sources = ['amiga/probe/direct_read.c', 'amiga/src/alf_mfm.c', 'amiga/src/alf_da.c']
-        common.append('-DALF_GOTEK_TEST')
-        if gotek_launcher:
-            name, target = 'gotek-launcher', 'ALF-GOTEK-LAUNCHER'
-            sources.extend(['amiga/ui/model.c', 'amiga/ui/main.c', 'amiga/ui/compact_font.c'])
-            common.append('-DALF_GOTEK_LAUNCHER')
-        else:
-            sources.append('amiga/probe/main.c')
-        if gotek_boot or gotek_launcher:
-            if gotek_boot:
-                name, target = 'gotek-boot', 'ALF-GOTEK-BOOT'
-                common.append('-DALF_GOTEK_BOOT')
-            sources.append('amiga/probe/reboot.S')
-            target_name, marker, offset = BOOT_TARGET, BOOT_MARKER, BOOT_MARKER_OFFSET
-        elif gotek_swap:
-            name, target = 'gotek-swap', 'ALF-GOTEK-SWAP'
-            target_name, marker, offset = SWAP_TARGET, SWAP_MARKER, 0
-        if gotek_swap or gotek_boot or gotek_launcher:
-            common.extend(['-DALF_GOTEK_SWAP', f'-DALF_SWAP_TARGET="{target_name}"',
-                           f'-DALF_SWAP_MARKER="{marker.decode()}"', f'-DALF_SWAP_OFFSET={offset}'])
-    else:
-        name, target = 'ui', 'ALF-UI'
-        sources = ['amiga/ui/model.c', 'amiga/ui/main.c', 'amiga/ui/compact_font.c']
-    if game_catalog:
-        name, target = 'gotek-games', 'ALFGAMES'
-        count = prepare_game_catalog(game_catalog, out / 'alf_game_catalog.inc')
-        common.extend(['-DALF_GOTEK_GAMES', f'-DALF_GAME_COUNT={count}', '-iquote', str(out)])
-        sources.append('amiga/src/alf_adf.c')
-    if fast_seek and not usb_catalog:
-        raise ValueError('--fast-seek requires --usb-catalog')
-    if not usb_catalog and catalog_name != 'ALFCAT.TXT':
-        raise ValueError('--catalog-name requires --usb-catalog')
-    if catalog_fixture and not (smoke and usb_catalog):
-        raise ValueError('--catalog-fixture requires --usb-catalog and --smoke')
-    if usb_catalog:
-        name, target = 'usb-catalog', 'ALFRUN'
-        if fast_seek:
-            name, target = 'usb-fast-seek', 'ALFFAST'
-            common.append('-DALF_FAST_SEEK')
-        if not re.fullmatch(r'[A-Z0-9_]{1,8}\.TXT', catalog_name):
-            raise ValueError('catalog name must be an uppercase 8.3 TXT name')
-        fat_name = catalog_name.split('.')[0].ljust(8) + 'TXT'
-        common.extend(['-DALF_GOTEK_GAMES', '-DALF_USB_CATALOG', f'-DALF_GAME_COUNT={USB_CATALOG_GAMES}',
-                       f'-DALF_CATALOG_NAME="{catalog_name}"', f'-DALF_CATALOG_FAT_NAME="{fat_name}"'])
-        sources.extend(['amiga/src/alf_adf.c', 'amiga/src/alf_fat32.c', 'amiga/src/alf_catalog.c'])
-        if catalog_fixture:
-            content = catalog_fixture.read_text(encoding='ascii')
-            if len(content) > USB_CATALOG_BYTES or not 8 <= len(content.splitlines()) - 1 <= USB_CATALOG_GAMES:
-                raise ValueError(f'speed fixture must contain 8 to 64 titles within {USB_CATALOG_BYTES} bytes')
-            (out / 'alf_catalog_smoke.inc').write_text(f'static const char fixture[] = {json.dumps(content)};\n')
-            common.extend(['-DALF_CATALOG_SPEED_TEST', '-iquote', str(out)])
-    if smoke:
-        name += '-smoke'
         target += '-smoke'
-    executable = out / ('alf-' + name)
+    executable = out / (target + '.hunk')
     subprocess.run(common + ['-Os', '-fomit-frame-pointer', '-fno-builtin', '-nostdlib',
         '-Wall', '-Wextra', '-Werror', '-I', 'amiga/include', '-I', 'amiga/ui',
         '-Wa,--register-prefix-optional', '-Wl,-s', '-o', str(executable), 'amiga/ui/start.S',
@@ -355,29 +305,14 @@ def build(toolchain, smoke=False, gotek_test=False, gotek_swap=False, gotek_boot
     subprocess.run([str(objcopy), '-O', 'binary', 'build/bootblock.o', 'build/bootblock.bin'],
                    cwd=ROOT, check=True)
     payload = executable.read_bytes()
-    if (gotek_test or gotek_swap or gotek_boot) and len(payload) > (22 - 1) * 512:
-        raise ValueError('Gotek test must boot entirely from cylinder zero')
     image = disk_image((out / 'bootblock.bin').read_bytes(), payload)
     (out / (target + '.adf')).write_bytes(image)
     version = subprocess.run([str(compiler), '--version'], check=True, capture_output=True,
                              text=True).stdout.splitlines()[0]
-    result = {'compiler': version, 'target': target, 'smoke_probe': smoke,
-              'payload_bytes': len(payload), 'adf_bytes': len(image),
+    result = {'compiler': version, 'target': target, 'emulator': emulator, 'smoke': smoke,
+              'catalog_name': catalog_name, 'payload_bytes': len(payload), 'adf_bytes': len(image),
               'sha256': hashlib.sha256(image).hexdigest(), **validate_hunks(payload)}
-    if gotek_boot:
-        padded_length = (len(payload) + 511) // 512 * 512
-        if 512 + padded_length > offset:
-            raise ValueError('boot target marker would overwrite the executable')
-        target_disk = bytearray(image)
-        target_disk[offset:offset+512] = marker.ljust(512, b'\0')
-        fixture = 'ALFBOOT-smoke.adf' if smoke else target_name
-        (out / fixture).write_bytes(target_disk)
-        result['fixture'] = {'filename': fixture, 'sha256': hashlib.sha256(target_disk).hexdigest()}
-    elif gotek_swap and not smoke:
-        target_disk = marker.ljust(len(image), b'\0')
-        (out / target_name).write_bytes(target_disk)
-        result['fixture'] = {'filename': target_name, 'sha256': hashlib.sha256(target_disk).hexdigest()}
-    (out / (name + '-build.json')).write_text(json.dumps(result, indent=2) + '\n')
+    (out / (target + '-build.json')).write_text(json.dumps(result, indent=2) + '\n')
     print(json.dumps(result, indent=2))
 
 
@@ -385,20 +320,14 @@ if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--toolchain', type=Path,
                         default=Path(os.environ.get('ALF_TOOLCHAIN', DEFAULT_TOOLCHAIN)))
-    parser.add_argument('--smoke', action='store_true', help='emulator-only framebuffer probe')
-    targets = parser.add_mutually_exclusive_group()
-    targets.add_argument('--gotek-test', action='store_true', help='build the read-only DF0 diagnostic disk')
-    targets.add_argument('--gotek-swap', action='store_true', help='build the named-image swap test and target ADF')
-    targets.add_argument('--gotek-boot', action='store_true', help='build the switch-and-reboot test and bootable target')
-    targets.add_argument('--gotek-launcher', action='store_true', help='build the graphical Gotek launcher test for ALFBOOT.ADF')
-    targets.add_argument('--game-catalog', type=Path, help='build ALFGAMES from a local JSON catalog of test ADFs')
-    targets.add_argument('--usb-catalog', action='store_true', help='build the launcher that reads ALFCAT.TXT from USB')
-    parser.add_argument('--catalog-name', default='ALFCAT.TXT', help='root text filename for the USB launcher')
-    parser.add_argument('--catalog-fixture', type=Path, help='external text fixture for the emulator speed test')
-    parser.add_argument('--fast-seek', action='store_true', help='use a short Gotek step interval for catalog reads and game launches')
+    parser.add_argument('--emulator', action='store_true', help='use local catalog fixture and simulated launch')
+    parser.add_argument('--smoke', action='store_true', help='emulator-only scripted framebuffer checks')
+    parser.add_argument('--probe', action='store_true', help='exercise real no-DA launch failure in emulator')
+    parser.add_argument('--catalog-name', default='ALFCAT.TXT', help='USB root catalog filename')
+    parser.add_argument('--catalog-fixture', type=Path, help='emulator-only catalog text fixture')
     args = parser.parse_args()
     try:
-        build(args.toolchain.resolve(), args.smoke, args.gotek_test, args.gotek_swap, args.gotek_boot,
-              args.gotek_launcher, args.game_catalog, args.usb_catalog, args.catalog_name, args.catalog_fixture, args.fast_seek)
+        build(args.toolchain.resolve(), args.emulator, args.smoke, args.probe,
+              args.catalog_name, args.catalog_fixture)
     except (OSError, ValueError, subprocess.CalledProcessError) as error:
         parser.exit(1, f'build-ui: {error}\n')

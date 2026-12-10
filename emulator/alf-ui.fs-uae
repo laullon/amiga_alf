@@ -1,10 +1,10 @@
 [fs-uae]
-# A.L.F. native UI profile; build with python3 tools/build_ui.py.
+# A.L.F. native UI profile; build with python3 tools/build_ui.py --emulator.
 # tools/run_ui.py defaults to the local Kickstart 1.3 ROM. Use --kickstart for 2.04.
 amiga_model = A500
 # Provisional 1 MB layout: 512 KB chip + 512 KB slow RAM.
 chip_memory = 512
 slow_memory = 512
-floppy_drive_0 = $config/../build/ALF-UI.adf
+floppy_drive_0 = $config/../build/ALF-emulator.adf
 # No hard-drive directory or Workbench disk is configured.
 # Configure keyboard/mouse/gamepad mappings in FS-UAE as needed.

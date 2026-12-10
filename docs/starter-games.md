@@ -30,4 +30,4 @@ Sqrxz was considered but excluded. Its distributed freeware notice requires writ
 
 ## Verification scope
 
-Both included ADFs have standard 901,120-byte size, valid Amiga boot-block checksums and generated ALF2 disk fingerprints. Full real-machine gameplay and the latest launcher's successful Direct Access switches still need tester confirmation. The files retain their original bytes; A.L.F.'s GPL does not relicense these games.
+Both included ADFs have standard 901,120-byte size, valid Amiga boot-block checksums and generated ALF3 disk fingerprints. Full real-machine gameplay and the latest launcher's successful Direct Access switches still need tester confirmation. The files retain their original bytes; A.L.F.'s GPL does not relicense these games.

@@ -18,6 +18,11 @@ int main(void)
 {
     struct alf_ui ui;
     unsigned int i, seed = 42;
+    alf_game_count = 8;
+    for (i = 0; i < alf_game_count; i++) {
+        alf_games[i].category = (i == 0 || i == 2 || i == 6) ? 1 : (i == 1 || i == 7) ? 2 : 0;
+        alf_games[i].favourite = i == 0;
+    }
     alf_ui_init(&ui);
     assert(ui.count == 8 && alf_ui_game(&ui) == 0);
     assert(!alf_ui_action(&ui, ALF_UP));
@@ -53,5 +58,14 @@ int main(void)
         alf_ui_action(&ui, (enum alf_action)((seed >> 16) % 7));
         invariant(&ui);
     }
+    /* Favourites must work across all 64 entries, not only a bitmask's width. */
+    alf_game_count = 64;
+    for (i = 0; i < alf_game_count; i++) alf_games[i].favourite = 0;
+    alf_ui_init(&ui);
+    assert(alf_ui_select(&ui, 63));
+    alf_ui_action(&ui, ALF_FAVOURITE);
+    assert(alf_games[63].favourite);
+    for (i = 0; i < 3; i++) alf_ui_action(&ui, ALF_NEXT_FILTER);
+    assert(ui.count == 1 && alf_ui_game(&ui) == 63);
     return 0;
 }

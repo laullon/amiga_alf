@@ -8,12 +8,9 @@ int alf_da_encode(uint8_t *sector, size_t length, uint8_t command, uint32_t valu
     unsigned int bytes;
     if (!sector || length != ALF_DA_SECTOR_SIZE)
         return -1;
-    if (command == ALF_DA_SELECT_SLOT && value <= 65535u)
-        bytes = 2;
-    else if (command == ALF_DA_SET_LBA)
-        bytes = 4;
-    else
+    if (command != ALF_DA_SET_LBA)
         return -1;
+    bytes = 4;
     for (i = 0; i < length; i++)
         sector[i] = 0;
     for (i = 0; i < sizeof(signature); i++)

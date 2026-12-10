@@ -8,4 +8,6 @@
 - [0006: Full-width library and separate Gotek diagnostic](0006-list-and-read-only-probe.md)
 - [0007: Static startup and explicit warm return](0007-startup-and-warm-return.md)
 
+- [0008: One runtime and a shared emulator UI](0008-runtime-and-emulator.md)
+
 Add a dated ADR for meaningful changes; supersede rather than silently erase old decisions.

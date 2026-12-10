@@ -68,7 +68,22 @@ Save the following as `build/my-games.json`. Replace `/path/to/USB/ALF` with the
 }
 ```
 
-Titles allow up to 23 printable ASCII characters. Do not use the `|` character. Use `image` for one disk or `disks` for an ordered set, never both. This preview accepts up to 64 games; the generated catalog must fit 5,120 bytes. Keeping the manifest under ignored `build/` prevents private paths and library details from being committed accidentally.
+Optional JSON fields restore the original menu metadata:
+
+```json
+{
+  "title": "My single disk game",
+  "folder": "GAMEONE",
+  "image": "GAMEONE.ADF",
+  "genre": "ACTION",
+  "year": 1991,
+  "favourite": true
+}
+```
+
+This object is one entry inside the `games` array, not a separate manifest. Genre is 1–9 uppercase letters/spaces; ACTION and RACING select those tabs, while other genres appear in ALL and optionally FAVS. Year is four digits or omitted; favourite is a JSON boolean and defaults to false. F toggles favourites in memory only; reset reloads the catalog's initial choices. Existing ALF2 catalogs remain readable with placeholder genre/year fields. ALF1 still needs regeneration for its missing disk fingerprint.
+
+Titles allow up to 23 printable ASCII characters. Do not use the `|` character. Use `image` for one disk or `disks` for an ordered set, never both. This preview accepts up to 64 games; the generated catalog must fit 8,192 bytes. Keeping the manifest under ignored `build/` prevents private paths and library details from being committed accidentally.
 
 Run from the project directory:
 
@@ -76,7 +91,13 @@ Run from the project directory:
 python3 tools/write_catalog.py build/my-games.json build/ALFCAT.TXT
 ```
 
-The generator reads the real ADF files, validates the directory layout, and calculates disk fingerprints. Success produces `build/ALFCAT.TXT` with `ALF2` on its first line. Copy that generated file to the **USB root**, outside `ALF/`.
+The generator reads the real ADF files, validates the directory layout, and calculates disk fingerprints. Success produces `build/ALFCAT.TXT` with `ALF3` on its first line. Copy that generated file to the **USB root**, outside `ALF/`.
+
+The generated ALF3 records have this shape; let the generator calculate the verification fields:
+
+```text
+title|folder|boot-image|disk-count|cylinder-crc32|sample-sector|sample-crc32|genre|year|initial-favourite
+```
 
 The JSON is your editable source list; the text file is what the Amiga reads. Add games or change disks by editing the JSON, rerunning the generator and replacing the text file. Titles and record order can be edited in the generated text, but keep its field separators and verification values intact. Regenerate after replacing an ADF. Older `ALF1` text files need regeneration; changing the header alone is insufficient.
 
@@ -95,14 +116,14 @@ On another host, provide a compatible Amiga toolchain and pass `--toolchain /pat
 Build the launcher:
 
 ```sh
-python3 tools/build_ui.py --usb-catalog --fast-seek
+python3 tools/build_ui.py
 ```
 
-This produces `build/ALFFAST.adf`, which reads root `ALFCAT.TXT`. Copy it to the USB as **`ALF/ALF.ADF`**. Renaming the ADF file does not change the catalog name compiled into it. Keep the build's reported SHA-256 if you want to compare the copied file.
+This produces `build/ALF.adf`, which reads root `ALFCAT.TXT`. Copy it to the USB as **`ALF/ALF.ADF`**. Renaming the ADF file does not change the catalog name compiled into it. Keep the build's reported SHA-256 if you want to compare the copied file.
 
-A build without `--fast-seek` produces `ALFRUN.adf` with slower seeks. Both builds use `ALFCAT.TXT` by default. Previous development images built with `--catalog-name ALFSPEED.TXT` require that exact text filename instead. Match the catalog filename to the ADF you built.
+There is one official runtime build, `ALF.adf`, using the proven fast seek interval. `--catalog-name ALFSPEED.TXT` remains available for an existing USB layout. The filename compiled into the ADF must match the root text file.
 
-A plain `python3 tools/build_ui.py` builds the simulated UI demo. Use the `--usb-catalog` runtime build for real games. Builds with `--smoke` are emulator test artifacts and must not be used for normal hardware testing.
+For local graphics development use `python3 tools/build_ui.py --emulator`, producing `ALF-emulator.adf` with an illustrative catalog and simulated launches. Builds with `--smoke` or `--probe` are emulator-only tests. The old Gotek diagnostic, swap, boot-target, timing and embedded-game build options have been removed.
 
 ## 5. Configure power-on startup
 
@@ -169,7 +190,7 @@ With the custom firmware, open the Gotek eject menu, choose **Load Startup**, wa
 | --- | --- |
 | No A.L.F. on power-on | Select `ALF.ADF` manually first. Check DF0 setup, the active config directory and the exact `INIT_A.CFG` path. |
 | Catalog missing | Put `ALFCAT.TXT` at the USB root and confirm the ADF was built for that filename. |
-| Rebuild catalog message | Regenerate an ALF2 file with the current tool and real ADF files. |
+| Rebuild catalog message | Regenerate an ALF3 file with the current tool and real ADF files. |
 | Invalid catalog | Check ASCII titles, field separators and file size; regenerate from JSON. |
 | Root search limit reached | The bounded FAT32 root scan ended early. Try a spare test USB with fewer root entries; the file may exist beyond the scan limit. |
 | FlashFloppy did not reply | Confirm compatible firmware and Gotek DF0 setup. An ordinary emulator ADF does not supply Direct Access. |

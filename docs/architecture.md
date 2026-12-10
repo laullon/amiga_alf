@@ -1,15 +1,21 @@
-# Provisional architecture
+# Architecture
 
-Desktop manager → catalog/assets on FAT USB → Gotek/FlashFloppy → floppy interface → native Amiga launcher.
+## Official runtime
 
-Start with stock Direct Access and the existing HxC selector as a reference. It already bridges USB sectors to a host FAT implementation. A custom firmware RPC layer is an option only after measuring the stock route; the earlier GET_GAME_COUNT/BOOT_GAME proposal is not an implemented FlashFloppy API.
+`python3 tools/build_ui.py` builds `build/ALF.adf`, the only official launcher. It boots without Workbench, reads a bounded USB catalog through FlashFloppy Direct Access and renders the original 320×256 library UI. The desktop catalog tool validates real ADFs and emits ALF3 metadata and fingerprints. ALF2 remains readable; ALF1 is parsed for diagnostics but cannot launch without a new fingerprint.
 
-The Amiga side owns graphics/input and a bounded catalog reader. Desktop tooling prepares metadata. FlashFloppy owns disk emulation and image selection. Phase zero JSON is not a final runtime format. Paginated and bounded memory access is required before committing a binary format.
+The UI model owns filtered list positions and favourites. The renderer compares the current model with the last displayed state and redraws only changed rows, unless scrolling, filtering or closing a modal requires a list restore. Genre and year come from the catalog. Unknown metadata stays visible as placeholders. Favourites are session state; they are not written to USB.
 
-HxC slots are a candidate for multidisk sessions; regenerating slot assignments requires correct FAT/cluster semantics and safe config writes. Do not assume a pathname list can replace HXCSDFE.CFG. Stock name-selection support also exists, but path behavior and success acknowledgement need further validation.
+`amiga/flashfloppy/transport.c` reads USB sectors at virtual cylinder 255, selects the game's relative folder/name and returns controller ownership to trackdisk. Command acknowledgement means queued selection, so the launcher also reads and verifies the actual mounted ADF before reboot. Failed switches require A.L.F. to be mounted again before another relative selection. The transport does not write USB sectors, but FlashFloppy may persist its current selection through its own normal configuration handling.
 
-Proposed states: MENU → PREPARING → BOOT_ARMED → PLAYING. Preparation failure stays in MENU. Only acknowledged selection may arm boot. The launcher reboot consumes the arm; a later independently detected reset would return to MENU. **This state model has no verified reset event source and is not implemented.** Inactivity, motor-off and track-zero seeks are not accepted as reliable reset signals.
+The firmware Load Startup patch provides an explicit return action; Ctrl–Amiga–Amiga then resets the Amiga. Keyboard-reset detection is not implemented. See the [boot and return guide](boot-and-return.md).
 
-A software-only return policy may prove impossible for arbitrary games. Manual slot-zero return is the documented stock fallback, not fulfillment of automatic return. Do not advertise R5 as solved.
+## Emulator support
 
-The current 320×256 three-bitplane framebuffer needs 30,720 bytes. The standalone Gotek diagnostic uses a 16 KiB raw DMA buffer. RAM layout, code, FAT buffers and disk DMA memory must be budgeted on target. Boot priority is an Amiga/Kickstart concern, distinct from Gotek startup image selection; exact KS1.3 behavior remains unverified.
+`--emulator` uses the same parser, model and renderer with `emulator/catalog.txt` and a simulated launch dialog. `--smoke` adds scripted native input and live-bitplane debugger checkpoints. `--probe` uses the real runtime transport to verify expected no-Direct-Access failure on an ordinary emulated ADF. These switches require `--emulator` and are excluded from the official image.
+
+There are no standalone hardware diagnostics, boot-marker target disks, embedded game catalogs or timing-screen builds. Portable host regression tests cover the production codecs, parser, FAT reader, model and packer; they are development checks, not additional Amiga products.
+
+## Boundaries
+
+The target remains PAL A500/68000 with 1 MB RAM, no HDD and a Gotek as DF0. The framebuffer uses 30,720 bytes. Small catalogs can cache row tiles in Chip RAM; larger catalogs draw directly. The catalog is bounded to 64 records and 8 KiB. No game data, ROMs or artwork is compiled into the official launcher.

@@ -49,31 +49,15 @@ def verify_frame_changes(out):
     print('Verified selection, dialog restoration and favourite frame differences', flush=True)
 
 
-def run(kickstart, out=None, probe='', boot_target=False, fast_seek=False):
-    if fast_seek and probe != 'catalog-speed':
-        raise ValueError('--fast-seek requires --catalog-speed')
-    mode = ('boot-target-' if boot_target else probe + '-' if probe else '') + kickstart.stem
-    if fast_seek:
-        mode += '-fast'
+def run(kickstart, out=None, probe=False):
+    mode = ('probe-' if probe else '') + kickstart.stem
     out = (out or ROOT / 'build' / f'screenshots-{mode}').resolve()
     if any(char.isspace() for char in str(out)):
         raise ValueError('the emulator debugger requires an output path without spaces')
     out.mkdir(parents=True, exist_ok=True)
-    image_name = 'ALFBOOT-smoke.adf' if boot_target else f'ALF-{probe.upper() or "UI"}-smoke.adf'
-    if probe in ('usb-catalog', 'catalog-speed'):
-        image_name = 'ALFFAST-smoke.adf' if fast_seek else 'ALFRUN-smoke.adf'
-    if probe == 'gotek-games':
-        image_name = 'ALFGAMES-smoke.adf'
-    image = ROOT / 'build' / image_name
+    image = ROOT / 'build' / ('ALF-emulator-probe-smoke.adf' if probe else 'ALF-emulator-smoke.adf')
     if not image.is_file():
-        option = ' --gotek-boot' if boot_target else f' --{probe}' if probe else ''
-        if probe == 'catalog-speed':
-            option = ' --usb-catalog --catalog-fixture <catalog.txt>'
-            if fast_seek:
-                option += ' --fast-seek'
-        if probe == 'gotek-games':
-            option = ' --game-catalog <catalog.json>'
-        raise ValueError(f'run python3 tools/build_ui.py --smoke{option} first')
+        raise ValueError('build with --emulator --smoke' + (' --probe' if probe else ''))
     if not kickstart.is_file():
         raise ValueError('Kickstart file does not exist')
     rom = str(kickstart.resolve())
@@ -108,14 +92,9 @@ def run(kickstart, out=None, probe='', boot_target=False, fast_seek=False):
         process.stdin.write((command + '\n').encode())
         process.stdin.flush()
 
-    stages = ['ready', 'result'] if probe else [
-        'menu', 'selected', 'launch', 'dismiss', 'favourite', 'empty', 'mouse', 'scroll']
-    if probe in ('gotek-launcher', 'gotek-games', 'usb-catalog'):
-        stages = ['menu', 'result', 'dismiss']
-    if probe == 'catalog-speed':
-        stages = ['probe', 'menu', 'selected', 'scroll', 'middle', 'last', 'launch', 'result', 'dismiss']
-    if boot_target:
-        stages = ['before-reboot', 'after-reboot']
+    stages = ['menu', 'selected', 'launch', 'dismiss', 'favourite', 'empty', 'mouse', 'scroll']
+    if probe:
+        stages.insert(3, 'result')
     scanlines = {}
     try:
         for stage in stages:
@@ -146,44 +125,16 @@ def run(kickstart, out=None, probe='', boot_target=False, fast_seek=False):
         process.wait(timeout=15)
         if process.returncode:
             raise RuntimeError(f'emulator exit {process.returncode}')
-        if boot_target:
-            if list(scanlines.values()) != [0xb007, 0xb007]:
-                raise RuntimeError(f'boot target checkpoint failed: {scanlines}')
-            (out / 'result.json').write_text(json.dumps({'reboot_passed': True}) + '\n')
-            print('Booted the same target ADF twice with an actual guest reboot', flush=True)
-            return
         if probe:
-            # FS-UAE has an ordinary floppy image. Both raw-read timeout and
-            # a completed read without a DA status are expected negative cases.
+            # The emulator has an ordinary floppy: a failed DA probe must
+            # leave the original boot disk readable and permit menu recovery.
             outcome = scanlines.pop('result')
-            result = outcome & 255
-            remount = (outcome >> 8) & 255
-            if outcome >> 16:
-                raise RuntimeError('diagnostic tried to switch images without a DA reply')
-            if result not in (6, 7):
-                raise RuntimeError(f'unexpected diagnostic result {result}')
-            if remount != 1:
-                raise RuntimeError(f'fresh boot-block reread failed ({remount})')
-            if 'dismiss' in stages:
-                before = 'last' if probe == 'catalog-speed' else 'menu'
-                for plane in range(3):
-                    if (out / f'{before}-p{plane}.bin').read_bytes() != (out / f'dismiss-p{plane}.bin').read_bytes():
-                        raise RuntimeError('dismissing the launch error did not restore the graphics')
-                print('Launcher stayed in the UI and restored the menu after dismissal', flush=True)
-            (out / 'result.json').write_text(json.dumps({'probe_result': result, 'remount_passed': True}) + '\n')
-            print(f'Gotek diagnostic reported no reply ({result}) and reread the same boot block', flush=True)
-            if probe != 'catalog-speed':
-                return
-        if probe == 'catalog-speed':
-            if (out / 'alf-menu.png').read_bytes() == (out / 'alf-last.png').read_bytes():
-                raise RuntimeError('catalog did not scroll to the final entry')
-        else:
-            verify_frame_changes(out)
+            if outcome >> 16 or (outcome & 255) not in (6, 7) or ((outcome >> 8) & 255) != 1:
+                raise RuntimeError(f'unexpected no-DA launch result: {outcome:08x}')
+            print('Verified no-DA failure, fresh boot read and no disk selection', flush=True)
+        verify_frame_changes(out)
         measurements = {stage: round(count * 0.064, 3) for stage, count in scanlines.items()}
         (out / 'timing.json').write_text(json.dumps({'scanlines': scanlines, 'pal_ms': measurements}, indent=2) + '\n')
-        if probe == 'catalog-speed':
-            print(f"Emulated catalog probe on an ordinary ADF: {measurements['probe'] / 1000:.2f} s", flush=True)
-            print(f"Emulated launch probe on an ordinary ADF: {measurements['launch'] / 1000:.2f} s", flush=True)
         print(f"Emulated PAL selection redraw: {measurements['selected']:.2f} ms", flush=True)
     finally:
         if process.poll() is None:
@@ -201,18 +152,9 @@ if __name__ == '__main__':
     parser.add_argument('--kickstart', type=Path, default=ROOT / '.local/roms/kick34005.A500',
                         help='path to the local Kickstart ROM')
     parser.add_argument('--output', type=Path, help='directory for captures and timing')
-    targets = parser.add_mutually_exclusive_group()
-    targets.add_argument('--gotek-test', dest='probe', action='store_const', const='gotek-test', help='exercise the diagnostic on an ordinary emulated floppy')
-    targets.add_argument('--gotek-swap', dest='probe', action='store_const', const='gotek-swap', help='verify that swap is skipped without DA')
-    targets.add_argument('--gotek-boot', dest='probe', action='store_const', const='gotek-boot', help='verify no reboot is attempted without a mount')
-    targets.add_argument('--gotek-launcher', dest='probe', action='store_const', const='gotek-launcher', help='exercise launch and error dismissal from the graphical menu')
-    targets.add_argument('--gotek-games', dest='probe', action='store_const', const='gotek-games', help='exercise the selected game launch and failure handling')
-    targets.add_argument('--usb-catalog', dest='probe', action='store_const', const='usb-catalog', help='exercise runtime catalog parsing and launch in FS-UAE')
-    targets.add_argument('--catalog-speed', dest='probe', action='store_const', const='catalog-speed', help='time catalog loading, navigation, and the launch probe')
-    targets.add_argument('--boot-target', action='store_true', help='verify a software reset boots the target ADF again')
-    parser.add_argument('--fast-seek', action='store_true', help='use the fast-seek edition of the timing ADF')
+    parser.add_argument('--probe', action='store_true', help='check expected no-DA failure and menu restoration')
     args = parser.parse_args()
     try:
-        run(args.kickstart, args.output, args.probe or '', args.boot_target, args.fast_seek)
+        run(args.kickstart, args.output, args.probe)
     except (OSError, ValueError, RuntimeError, TimeoutError) as error:
         raise SystemExit(f'ui-smoke: {error}')

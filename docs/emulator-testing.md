@@ -1,41 +1,37 @@
 # Local emulator testing
 
-Decision date: 2026-12-08. FS-UAE 3.2.35 is installed at `/Applications/FS-UAE.app`; confirmed from its application metadata. It was missed by the earlier PATH-only executable check. The native image builds and boots with Commodore Kickstart 1.3 and 2.04; see [current UI results](ui-prototype.md).
+The emulator and official builds share the same catalog parser, UI model and renderer. Original layout reference: [alf-library.png](screenshots/alf-library.png). Local coverage uses FS-UAE 3.2.35, a PAL A500 with 512 KiB Chip + 512 KiB slow RAM and private Kickstart 1.3 / 2.04 ROMs. No ROMs are included in Git or packages.
 
-## What the emulator can establish
-
-Run the actual native Amiga UI from a self-booting ADF, without Workbench or an emulated HDD. Test layout, fonts, scrolling, keyboard/joystick/mouse navigation, favourites interaction and memory use with representative catalogs. Start with A500/68000/OCS and the tentative 1 MB baseline. The supplied profile uses 512 KB chip plus 512 KB slow RAM, a conservative provisional split rather than a claim about the user's machine. Later compare 512 KB and 1 MB chip-memory variants, PAL/NTSC and representative input mappings.
-
-These are emulated-machine tests; real display appearance, timing and controls still need hardware verification.
-
-## Keep the UI independent of the Gotek
-
-One native UI should consume a library/session interface with two implementations:
-
-- Emulator build: deterministic sample titles and original/generated placeholder art on the launcher disk or linked into the executable. Simulate empty/large catalogs, slow responses, errors, favourites and multidisk descriptions. Selecting a game produces a clearly labeled simulated selection result and returns to the menu. It must not issue DA commands or claim the game booted.
-- Hardware build: use actual FlashFloppy communication and persistent metadata after its transport/readiness gates pass.
-
-Reuse UI drawing, input, catalog navigation and state transitions across both builds. A desktop recreation of the screen would not replace the native emulator test. Mocking the library service does not emulate FlashFloppy's wire protocol.
-
-Ordinary FS-UAE ADF emulation does not establish a connection to a physical Gotek or its USB filesystem. No DA-capable emulated Gotek integration has been verified. Use the actual A500/Gotek for command transport, remount timing, physical disk swapping and automatic-reset-return qualification. A simulated reset/menu transition tests UI behavior only.
-
-## Local profile and launch
-
-`emulator/alf-ui.fs-uae` loads `build/ALF-UI.adf`, built by `tools/build_ui.py`. Keep the ROM files in the ignored `.local/roms/` directory or another private local directory.
-
-From the project directory, with the image built and your ROM available, run
+## Interactive UI
 
 ```sh
+python3 tools/build_ui.py --emulator
 python3 tools/run_ui.py
 python3 tools/run_ui.py --kickstart .local/roms/kick37175.A500
 ```
 
-Keep generated images under ignored `build/`; keep machine-specific paths out of the committed profile. User-installed emulator preferences and ROM libraries were not modified.
+The emulator profile boots `build/ALF-emulator.adf` without an HDD or Workbench. `emulator/catalog.txt` contains illustrative ALF3 records; it has no game files. An optional `--catalog-fixture path/to/catalog.txt` build argument replaces that fixture. Selection shows a simulated launch dialog. The official build has neither fixture fallback nor simulator dialog.
 
-## First UI milestone
+## Scripted screen checks
 
-The bootable disk and its native input adapters have been tested on the A500 profile with Kickstart 1.3 and 2.04. Physical keyboard, mouse and joystick delivery still need testing. Record emulator version, ROM revision, memory configuration, screenshots, input behavior and memory measurements as tests expand.
+```sh
+python3 tools/build_ui.py --emulator --smoke
+python3 tools/smoke_ui.py
+python3 tools/smoke_ui.py --kickstart .local/roms/kick37175.A500
+```
 
-## Sources
+Eight checkpoints capture the actual live bitplanes after native input: menu, selection, launch modal, dismissal, favourite, empty favourites, mouse selection and scrolling. Pixel comparisons require selection changes to stay inside the two rows, dismissal to restore the previous frame, and favourite changes to repaint only their row. The smoke also requires delivery of the VBlank signal to the UI task. Captures and scanline timings stay under ignored `build/`.
 
-Consulted 2026-12-08: [FS-UAE features](https://fs-uae.net/features/) (Amiga models, ADF support and emulated joystick), [getting started](https://fs-uae.net/docs/getting-started/) (A500/KS1.3 setup), [chip memory](https://fs-uae.net/docs/options/chip-memory/), [slow memory](https://fs-uae.net/docs/options/slow-memory/), [Kickstart file](https://fs-uae.net/docs/options/kickstart-file/), [floppy drive zero](https://fs-uae.net/docs/options/floppy-drive-0/) and [keyboard shortcuts](https://fs-uae.net/docs/keyboard-shortcuts/). The profile was tested on the locally installed FS-UAE 3.2.35.
+## Runtime failure path
+
+```sh
+python3 tools/build_ui.py --emulator --smoke --probe
+python3 tools/smoke_ui.py --probe
+python3 tools/smoke_ui.py --probe --kickstart .local/roms/kick37175.A500
+```
+
+This emulator-only mode links the official transport. An ordinary ADF gives no Direct Access status: no selection may be sent, the original disk must remain readable and dismissing the error must restore the menu. It does not claim successful Gotek emulation. Startup uses the fixture explicitly; the official build always reads its USB catalog.
+
+## Limits
+
+The emulator verifies native graphics, input adapters, state transitions and negative transport behavior. Physical joystick/mouse delivery, CRT appearance, positive Direct Access commands, game launch, disk swaps and return still need the real Amiga/Gotek. The hardware diagnostic/timing/boot-target build matrix has been removed. See the [first-tester guide](first-test-guide.md) for the current hardware workflow.
