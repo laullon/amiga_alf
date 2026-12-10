@@ -141,3 +141,19 @@ adopted. The current source container lacks a whole-catalog ID in its header.
 Recorded the [proposal](adf-catalog-cache-proposal.md), source links, header/ID
 requirements, C/trackdisk approach, bounded double-copy update and native/physical
 validation gates. This is proposed architecture, not implemented cache support.
+
+## 2026-12-10 — C-only cache checks
+
+Inspected the compiler output of the byte-wise CRC and indexed record checks.
+Implemented [portable C cache helpers](../amiga/src/alf_cache_checks.c) with
+four-byte CRC contributions, generated advance tables and bounded countdown
+field validation. Kept shared disk CRC/assembly consumers unchanged. Scoped O2
+to the new CPU helper unit and retained driver/wait flags and all acceptance rules.
+
+The [follow-up benchmark](adf-cache-c-optimization.md) records three identical
+24.741696-second runs against 28.797120 seconds, exact byte identity, CPU-phase
+savings and memory placement. Independent zlib/bitwise/frozen-validator checks,
+Os/O2/ASan/UBSan tests and actual-image rejection cases preserve semantics.
+34 host tests and 1,123 independent native cases per sample passed. Source IDs,
+writes and hardware persistence remain outside the experiment; no external
+source, firmware or library changes were required.

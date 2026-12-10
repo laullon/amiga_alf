@@ -132,7 +132,7 @@ def run(kickstart, out=None, probe=False, adf_cache_benchmark=False):
                     'read_lines', 'copy_lines', 'crc_lines', 'validate_lines', 'load_lines',
                     'bind_lines', 'model_lines', 'draw_lines', 'splash_lines', 'startup_lines',
                     'expected_crc', 'actual_crc', 'free_chip', 'free_public', 'canaries',
-                    'verified_entries', 'allocation_lines', 'header_lines', 'targets_verified', 'records_address']
+                    'verified_entries', 'allocation_lines', 'header_lines', 'targets_verified', 'records_address', 'check_cases', 'check_failure']
                 send(f'S {destination} {elapsed[-1]} {4*len(names):x}')
                 prompt()
                 values = struct.unpack(f'>{len(names)}I', destination.read_bytes())
@@ -142,7 +142,8 @@ def run(kickstart, out=None, probe=False, adf_cache_benchmark=False):
                 (out / 'adf-cache.json').write_text(json.dumps(report, indent=2) + '\n')
                 if (report['magic'] != 0x41444331 or report['failure']
                         or report['records'] != 4096 or report['verified_entries'] != 4096
-                        or report['targets_verified'] != 4096
+                        or report['targets_verified'] != 4096 or report['check_failure']
+                        or report['check_cases'] < 1000
                         or report['payload_bytes'] != 303104 or report['read_bytes'] != 303616
                         or report['expected_crc'] != report['actual_crc'] or report['canaries'] != 1):
                     raise RuntimeError(f'ADF-cache benchmark failed: {report}')

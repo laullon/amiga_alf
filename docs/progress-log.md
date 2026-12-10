@@ -677,3 +677,47 @@ Next: assess maintainable C checksum/validation and data-size improvements,
 then implement versioned automatic cache refresh and test persistence/loading
 on the real Gotek. Official ADF/USB/games/firmware and starter ZIP are unchanged;
 no KS2.04 or AROS run was made. Private ROMs and generated artifacts stay local.
+
+## 2026-12-10 — Optimize prepared-cache CRC and validation in C
+
+The user requested optimizing the two C checks and rerunning the same 4,096-game
+benchmark. Saved the old benchmark artifact locally, inspected the emitted 68000
+code and introduced a shared portable cache-check unit linked only in the emulator
+benchmark. It reuses the unchanged byte CRC table and adds 3 KiB of generated
+immutable advance tables for four-byte CRC updates. All input reads remain bytes;
+empty, odd-aligned and partial groups retain exact bounds. No new assembly.
+
+Replaced indexed field loops with bounded pointer/countdown loops, byte-sized
+ASCII range checks and grouped zero-padding checks; record traversal returns the
+old accepted prefix. Kept all NUL/padding/scalar checks. An initial pointer/end
+C trial reached 25.124032 s; countdown fields reduced validation further. Only
+the CPU helper unit uses O2; transport/IRQ/wait code and catalog bytes are unchanged.
+
+Added the generator/check, frozen old-validator and bitwise-CRC oracle. All 34
+host tests passed, including 19,987 differential cases at Os/O2/ASan+UBSan, 516
+exact-span allocations in each mode, independent zlib comparisons and large
+CRC boundaries through 512 KiB. Each final native run verifies 1,123 cases after
+the completed-menu timestamp, preserving startup timing. No host/native test
+oracle or synthetic cache content enters the official build.
+
+Three final cold KS1.3 PAL/68000/cycle-exact/1 MB/100%-floppy runs each measured
+24.741696 s versus 28.797120 s: 4.055424 s / 14.1% less elapsed startup. CRC drops
+7.040448 to 4.473024 s; validation 3.902976 to 2.392320 s. Combined check savings
+are 4.078080 s. The inclusive loader is 23.446976 s. Reads remain 28 / 303,616
+bytes and the entire header/body is byte-identical to the saved baseline. Small
+I/O/UI phase changes explain the remaining timing difference.
+
+All 4,096 records/targets and guards passed, UI reached ID 4,095 and frame-difference
+checks passed; selection measured 33.344 ms. Records remain in Chip RAM, with
+real targets/transport and test code retained. The array/splash/scratch still fit
+on 512 KiB Chip + 512 KiB slow. Native malformed count, bad body CRC and invalid
+record padding with recomputed valid CRCs all reject. Restored/rehashed the test
+image afterward. Official ADF rebuilt byte-identically, ordinary emulator build
+compiled, and starter ZIP/USB/firmware/games remain unchanged. No KS2.04 or AROS.
+
+Recorded the [report](adf-cache-c-optimization.md) and
+[complete evidence](research-results/2026-12-10-adf-cache-c-optimized.json), keeping
+older results historical and updating the proposal, roadmap and emulator guide.
+The span still excludes ROM/executable/UI initialization, source-ID DA checks and
+cache writes/refresh parsing. This optimizes the read-only proof; automatic
+caching and real-Gotek persistence/speed remain next implementation/validation.

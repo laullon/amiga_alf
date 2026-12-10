@@ -723,7 +723,11 @@ void ui_main(struct IOStdReq *boot_io)
 #ifdef ALF_ADF_CACHE_BENCHMARK
     alf_cache_benchmark.draw_lines = scanlines() - draw_start;
     alf_cache_benchmark.startup_lines = scanlines() - benchmark_start;
-    /* Independent mapping check is outside the completed-menu timer. */
+    /* Independent C vectors and mapping checks stay outside startup timing. */
+    if (!alf_cache_benchmark.failure) {
+        alf_cache_benchmark.check_failure = alf_cache_check_vectors(0, &alf_cache_benchmark.check_cases);
+        if (alf_cache_benchmark.check_failure) alf_cache_benchmark.failure = __LINE__;
+    }
     if (!alf_cache_benchmark.failure
         && !alf_benchmark_targets_ok(alf_game_targets, catalog_games))
         alf_cache_benchmark.failure = __LINE__;

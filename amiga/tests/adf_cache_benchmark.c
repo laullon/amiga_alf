@@ -4,7 +4,7 @@
  * a bulk copy into inline native records without pointers or ABI padding.
  */
 #include "adf_cache_benchmark.h"
-#include "alf_adf.h"
+#include "alf_cache_checks.h"
 #include "../flashfloppy/transport.h"
 #include <stddef.h>
 #include <exec/memory.h>
@@ -40,19 +40,6 @@ static int read_chip(struct IOStdReq *io, uint8_t *buffer, uint32_t offset,
     alf_cache_benchmark.read_bytes += io->io_Actual;
     return error || io->io_Actual != size;
 }
-/* Check a bounded, NUL-terminated ASCII string. All stored tails are required
- * zero: this fixture has one canonical representation and no uninitialized data. */
-static int text_ok(const char *text, unsigned int size, int empty)
-{
-    unsigned int at = 0;
-    while (at < size && text[at]) {
-        if ((unsigned char)text[at] < 32 || (unsigned char)text[at] > 126) return 0;
-        at++;
-    }
-    if (at == size || (!at && !empty)) return 0;
-    while (at < size) if (text[at++]) return 0;
-    return 1;
-}
 
 int alf_benchmark_read_adf(struct IOStdReq *io, struct alf_catalog_game *games,
                            uint32_t (*clock)(void))
@@ -79,7 +66,7 @@ int alf_benchmark_read_adf(struct IOStdReq *io, struct alf_catalog_game *games,
     }
     if (be32(chip+8) != 1 || be32(chip+12) != RECORD_BYTES
         || be32(chip+16) != RECORDS || be32(chip+20) != RECORDS * RECORD_BYTES
-        || be32(chip+28) || alf_adf_crc(chip, 508) != be32(chip+508)) {
+        || be32(chip+28) || alf_cache_crc32(chip, 508) != be32(chip+508)) {
         r->failure = __LINE__; goto done;
     }
     r->records = be32(chip+16);
@@ -100,23 +87,12 @@ int alf_benchmark_read_adf(struct IOStdReq *io, struct alf_catalog_game *games,
         position += take;
     }
     measured = clock();
-    r->actual_crc = alf_adf_crc(bytes, r->payload_bytes); /* Shipping plain-C table loop. */
+    r->actual_crc = alf_cache_crc32(bytes, r->payload_bytes); /* Four-byte plain-C table loop. */
     r->crc_lines = clock() - measured;
     if (r->actual_crc != r->expected_crc) { r->failure = __LINE__; goto done; }
     measured = clock();
-    for (unsigned int i = 0; i < RECORDS; i++) {
-        const struct alf_catalog_game *g = &games[i];
-        if (!text_ok(g->title, sizeof(g->title), 0)
-            || !text_ok(g->folder, sizeof(g->folder), 1)
-            || !text_ok(g->image, sizeof(g->image), 0)
-            || !text_ok(g->genre, sizeof(g->genre), 0)
-            || !text_ok(g->year, sizeof(g->year), 0)
-            || !g->disks || g->disks > 99 || g->sample_sector < 22
-            || g->sample_sector >= 1760 || g->category > 2 || g->favourite > 1) {
-            r->failure = __LINE__; goto done;
-        }
-        r->verified_entries++;
-    }
+    r->verified_entries = alf_cache_valid_prefix(games, RECORDS);
+    if (r->verified_entries != RECORDS) { r->failure = __LINE__; goto done; }
     for (unsigned int i = 0; i < GUARD_BYTES; i++) {
         if (bytes[(int)i-GUARD_BYTES] != 0xa5 || bytes[RECORDS * RECORD_BYTES+i] != 0x5a) {
             r->failure = __LINE__; goto done;

@@ -309,7 +309,8 @@ def build(toolchain, emulator=False, smoke=False, probe=False,
         common.extend(['-DALF_EMULATOR', '-iquote', str(out)])
         if adf_cache_benchmark:
             common.append('-DALF_ADF_CACHE_BENCHMARK')
-            sources.append('amiga/tests/adf_cache_benchmark.c')
+            sources.extend(['amiga/tests/adf_cache_benchmark.c', 'amiga/src/alf_cache_checks.c',
+                            'amiga/tests/cache_checks_vectors.c'])
         else:
             fixture = (catalog_fixture or ROOT / 'emulator/catalog.txt').read_text(encoding='ascii')
             if len(fixture) > USB_CATALOG_BYTES:

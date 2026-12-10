@@ -7,6 +7,11 @@ optional advanced workflow; normal users should get automatic cache creation
 and refresh. Patching prepared data into an existing ADF does not require a
 compiler, although building this developer benchmark executable does.
 
+The C follow-up now reports **24.741696 seconds** with the same payload and
+checks. See [the optimization report](adf-cache-c-optimization.md). Values below
+preserve the original `c011e15` baseline; the reproduction commands now run the
+optimized implementation rather than recreating that historical binary.
+
 ## Result
 
 Three cold starts of the final benchmark image each measured **28.797 seconds**

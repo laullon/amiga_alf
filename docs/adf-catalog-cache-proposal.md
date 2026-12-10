@@ -154,3 +154,7 @@ All records, target bindings, CRC and guards passed. Source-ID checks, cache
 writes and automatic refresh remain outside that result. The ordinary workflow
 should create/refresh caches automatically; desktop pre-filling remains optional
 for advanced users and could patch data into an existing ADF without a compiler.
+
+The subsequent [C optimization](adf-cache-c-optimization.md) reduces that same
+maximum-size benchmark to 24.741696 seconds. The record payload, checks and disk
+settings are unchanged; the source-ID and persistence limitations still apply.

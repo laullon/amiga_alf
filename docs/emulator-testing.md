@@ -106,5 +106,9 @@ six-second read delay is omitted. It retains the production target arrays,
 checks all records/CRC/guards and exercises the shared UI smoke sequence. It
 cannot be combined with --probe, a text fixture or the held splash preview.
 No physical USB writing, source-ID check or persistent-cache update is modeled.
-The [benchmark report](adf-cache-benchmark.md) records the 28.797-second result,
-clock boundaries, memory placement, negative tests and reproduction details.
+The [benchmark report](adf-cache-benchmark.md) preserves the 28.797-second baseline.
+The [optimized C helpers](adf-cache-c-optimization.md) now reach 24.742 seconds
+with the same 4,096 records and checks. Each run also verifies 1,123 independent
+CRC/validator vectors after the menu timestamp; these are outside startup timing.
+The reports define clock boundaries, memory placement, rejection tests and
+reproduction details.

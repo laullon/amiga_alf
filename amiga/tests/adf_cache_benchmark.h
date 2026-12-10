@@ -13,7 +13,9 @@ struct alf_cache_benchmark_report {
     uint32_t expected_crc, actual_crc, free_chip, free_public, canaries;
     uint32_t verified_entries, allocation_lines, header_lines;
     uint32_t targets_verified, records_address;
+    uint32_t check_cases, check_failure;
 };
+int alf_cache_check_vectors(int exhaustive, uint32_t *checks);
 struct alf_launch_target;
 extern struct alf_cache_benchmark_report alf_cache_benchmark;
 int alf_benchmark_targets_ok(const struct alf_launch_target *, const struct alf_catalog_game *);
