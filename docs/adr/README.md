@@ -11,3 +11,5 @@
 - [0008: One runtime and a shared emulator UI](0008-runtime-and-emulator.md)
 
 Add a dated ADR for meaningful changes; supersede rather than silently erase old decisions.
+
+- [0009 — Full-library import and normal USB layout](0009-full-library-import.md)

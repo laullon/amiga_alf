@@ -128,5 +128,13 @@ class BootImageTests(unittest.TestCase):
             self.assertEqual(records[0][5], 100)
             self.assertNotEqual(records[0][6], records[1][6])
             (directory / 'TWO.ADF').write_bytes(first)
+            # Identical first disks across separate releases are valid media
+            # equivalents; they receive the same pair of fingerprints.
+            records = build_ui.read_game_catalog(catalog, maximum=64)
+            self.assertEqual(records[0][4:], records[1][4:])
+            # A disk set containing two identical copies is still ambiguous.
+            catalog.write_text(json.dumps({'games': [
+                {'title': 'Repeated disks', 'disks': ['ONE.ADF', 'TWO.ADF']},
+            ]}))
             with self.assertRaisesRegex(ValueError, 'indistinguishable'):
                 build_ui.read_game_catalog(catalog, maximum=64)

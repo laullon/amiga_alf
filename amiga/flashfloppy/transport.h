@@ -42,11 +42,11 @@ enum probe_result alf_probe_df0(struct IOStdReq *boot_io, struct alf_da_status *
 void alf_reboot(void) __attribute__((noreturn));
 void alf_reboot_after_mount(void) __attribute__((noreturn));
 
-enum alf_catalog_read_result alf_df0_read_catalog(struct IOStdReq *boot_io, char *text,
-                                                 size_t capacity, size_t *length,
+enum alf_catalog_read_result alf_df0_read_catalog(struct IOStdReq *boot_io, struct alf_catalog_parser *parser,
                                                  void (*on_reading)(void));
 
 #ifdef ALF_UI_SMOKE
+int alf_smoke_catalog_memory(void);
 void alf_smoke_seek_pacing(void);
 uint32_t alf_smoke_cylinder_crc(void);
 #endif

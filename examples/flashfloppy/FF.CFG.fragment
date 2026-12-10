@@ -1,3 +1,8 @@
 nav-mode = native
 image-on-startup = static
 ejected-on-startup = no
+folder-sort = small
+sort-priority = folders
+autoselect-file-secs = 2
+autoselect-folder-secs = 2
+max-cyl = 255

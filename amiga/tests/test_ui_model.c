@@ -58,14 +58,23 @@ int main(void)
         alf_ui_action(&ui, (enum alf_action)((seed >> 16) % 7));
         invariant(&ui);
     }
-    /* Favourites must work across all 64 entries, not only a bitmask's width. */
-    alf_game_count = 64;
+    /* IDs above 255 and the highest supported game must remain reachable. */
+    alf_game_count = ALF_GAME_COUNT;
     for (i = 0; i < alf_game_count; i++) alf_games[i].favourite = 0;
     alf_ui_init(&ui);
-    assert(alf_ui_select(&ui, 63));
+    assert(alf_ui_select(&ui, ALF_GAME_COUNT - 1));
     alf_ui_action(&ui, ALF_FAVOURITE);
-    assert(alf_games[63].favourite);
+    assert(alf_games[ALF_GAME_COUNT - 1].favourite);
     for (i = 0; i < 3; i++) alf_ui_action(&ui, ALF_NEXT_FILTER);
-    assert(ui.count == 1 && alf_ui_game(&ui) == 63);
+    assert(ui.count == 1 && alf_ui_game(&ui) == ALF_GAME_COUNT - 1);
+    alf_ui_action(&ui, ALF_NEXT_FILTER);
+    assert(ui.count == ALF_GAME_COUNT);
+    assert(alf_ui_select(&ui, 255));
+    assert(alf_ui_action(&ui, ALF_DOWN) && alf_ui_game(&ui) == 256);
+    assert(alf_ui_action(&ui, ALF_PAGE_DOWN) && alf_ui_game(&ui) == 262);
+    assert(alf_ui_action(&ui, ALF_PAGE_UP) && alf_ui_game(&ui) == 256);
+    assert(alf_ui_select(&ui, ALF_GAME_COUNT - 2));
+    assert(alf_ui_action(&ui, ALF_PAGE_DOWN) && alf_ui_game(&ui) == ALF_GAME_COUNT - 1);
+    assert(!alf_ui_action(&ui, ALF_PAGE_DOWN));
     return 0;
 }

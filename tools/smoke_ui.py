@@ -100,7 +100,7 @@ def run(kickstart, out=None, probe=False):
         process.stdin.write((command + '\n').encode())
         process.stdin.flush()
 
-    stages = ['splash-early', 'splash-late', 'menu', 'selected', 'launch', 'dismiss', 'favourite', 'empty', 'mouse', 'scroll']
+    stages = ['splash-early', 'splash-late', 'menu', 'selected', 'launch', 'dismiss', 'favourite', 'empty', 'mouse', 'scroll', 'catalog-last']
     if probe:
         stages.insert(1, 'splash-seek')
         stages[3:3] = ['seek-idle', 'cylinder-crc']
@@ -143,6 +143,10 @@ def run(kickstart, out=None, probe=False):
         process.wait(timeout=15)
         if process.returncode:
             raise RuntimeError(f'emulator exit {process.returncode}')
+        last = scanlines.pop('catalog-last')
+        if not (last >> 16) or (last & 65535) != (last >> 16) - 1:
+            raise RuntimeError(f'catalog count/last ID mismatch: {last:08x}')
+        print(f'Verified {last >> 16} games and last game ID {last & 65535}', flush=True)
         if probe:
             # The emulator has an ordinary floppy: a failed DA probe must
             # leave the original boot disk readable and permit menu recovery.

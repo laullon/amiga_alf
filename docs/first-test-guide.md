@@ -1,6 +1,6 @@
 # A.L.F. first-tester tutorial
 
-This guide sets up a small game library on a test USB, boots the native A.L.F. launcher, and explains the optional Load Startup firmware. Start with two games, including a multidisk title, before preparing a larger collection.
+This guide sets up a game library on a USB, boots the native A.L.F. launcher, and explains the optional Load Startup firmware. Start with two games, including a multidisk title, before preparing a larger collection.
 
 **Experimental software — use at your own risk.** Back up the entire USB and its configuration. Use copies of your game disks and keep a known working FlashFloppy firmware package. Interrupted writes can damage saves or images; an incorrect firmware update can require Gotek recovery. Read the [project risk notice and current limitations](../README.md) before proceeding.
 
@@ -83,7 +83,7 @@ Optional JSON fields restore the original menu metadata:
 
 This object is one entry inside the `games` array, not a separate manifest. Genre is 1–9 uppercase letters/spaces; ACTION and RACING select those tabs, while other genres appear in ALL and optionally FAVS. Year is four digits or omitted; favourite is a JSON boolean and defaults to false. F toggles favourites in memory only; reset reloads the catalog's initial choices. The generator always emits the single supported ALF3 format.
 
-Titles allow up to 23 printable ASCII characters. Do not use the `|` character. Use `image` for one disk or `disks` for an ordered set, never both. This preview accepts up to 64 games; the generated catalog must fit 8,192 bytes. Keeping the manifest under ignored `build/` prevents private paths and library details from being committed accidentally.
+Titles allow up to 23 printable ASCII characters. Do not use the `|` character. Use `image` for one disk or `disks` for an ordered set, never both. The launcher accepts up to 4,096 entries; the generated catalog must fit 512 KiB. It parses sectors as they arrive instead of holding a full text copy in memory. Keeping the manifest under ignored `build/` prevents private paths and library details from being committed accidentally.
 
 Run from the project directory:
 
@@ -93,7 +93,7 @@ python3 tools/write_catalog.py build/my-games.json build/ALFCAT.TXT
 
 The generator reads the real ADF files, validates the directory layout, and calculates disk fingerprints. Success produces `build/ALFCAT.TXT` with `ALF3` on its first line. Copy that generated file to the **USB root**, outside `ALF/`.
 
-The generated ALF3 records have this shape; let the generator calculate the verification fields:
+The generated ALF3 records have this shape; let the generator calculate the verification fields. Identical first disks shared by different releases are valid media equivalents. The tool still rejects identical copies masquerading as different disks within one set:
 
 ```text
 title|folder|boot-image|disk-count|cylinder-crc32|sample-sector|sample-crc32|genre|year|initial-favourite
@@ -102,6 +102,22 @@ title|folder|boot-image|disk-count|cylinder-crc32|sample-sector|sample-crc32|gen
 The JSON is your editable source list; the text file is what the Amiga reads. Add games or change disks by editing the JSON, rerunning the generator and replacing the text file. Titles and record order can be edited in the generated text, but keep its field separators and verification values intact. Regenerate after replacing an ADF.
 
 If validation fails, fix the reported image, name or folder before continuing. In particular, two disks with identical or insufficiently distinguishable content cannot form a safe boot selection with this preview's fingerprint scheme.
+
+### Import a full existing collection
+
+For collections whose filenames include title/year/publisher and explicit `(Disk 1 of 2)` tags, the importer can prepare the short-name layout for you. It does not scrape metadata or prove hardware compatibility. It chooses one complete set per filename title, prefers ordinary releases to tagged bad/hacked alternatives, and records every unselected alternative or unsupported image. Missing disks are not filled from a different language/release group. Review the report before copying; titles without a supported, complete bootable set stay out of the generated list.
+
+On macOS/Linux, validate through a private local alias tree before copying game content. Substitute your actual library and mounted USB paths:
+
+```sh
+python3 tools/import_library.py /path/to/library /path/to/USB/ALF --report build/library-plan.json --stage build/library-check
+python3 tools/write_catalog.py build/library-plan.staged.json build/ALFCAT.TXT
+python3 tools/import_library.py /path/to/library /path/to/USB/ALF --report build/library-plan.json --apply-plan --copy
+```
+
+The first command scans only; `--stage` creates host symlinks for validation. The second command calculates the usual two disk fingerprints. The final command copies the selected sets, verifies their SHA-256 and records a local copy journal. Existing source files are preserved. Copies are byte-checked through the filesystem; safely eject after installing the launcher/catalog so queued writes finish before removal. A partial copy can be resumed with the same plan; differing destination files stop the import instead of being overwritten. The importer checks allocation overhead and reserves 32 MiB before it starts. It removes only AppleDouble sidecars attached to its newly created destinations: macOS provenance metadata can otherwise consume one FAT cluster for every file and folder. Original source metadata is left alone. If there is not enough space, use a larger/spare USB.
+
+Keep `build/library-plan.manifest.json` as the editable manifest pointing at the installed USB folders. For future updates, rerun `write_catalog.py` against that manifest after adding/removing games. Keep the report, manifest and journal locally; copy only `ALFCAT.TXT` to the USB root, then install the normal launcher as described below.
 
 ## 4. Build and copy the runtime ADF
 
@@ -121,7 +137,7 @@ python3 tools/build_ui.py
 
 This produces `build/ALF.adf`, which reads root `ALFCAT.TXT`. Copy it to the USB as **`ALF/ALF.ADF`**. Renaming the ADF file does not change the catalog name compiled into it. Keep the build's reported SHA-256 if you want to compare the copied file.
 
-There is one official runtime build, `ALF.adf`, using the proven fast seek interval. `--catalog-name ALFSPEED.TXT` remains available for an existing USB layout. The filename compiled into the ADF must match the root text file.
+There is one official runtime build, `ALF.adf`, using the previously hardware-tested seek interval. Use its default root catalog name `ALFCAT.TXT` for the layout in this guide.
 
 For local graphics development use `python3 tools/build_ui.py --emulator`, producing `ALF-emulator.adf` with an illustrative catalog and simulated launches. Builds with `--smoke` or `--probe` are emulator-only tests. The old Gotek diagnostic, swap, boot-target, timing and embedded-game build options have been removed.
 
@@ -135,13 +151,14 @@ Merge these settings into the active `FF.CFG`. Edit existing keys rather than ap
 nav-mode = native
 image-on-startup = static
 ejected-on-startup = no
-folder-sort = always
+folder-sort = small
 sort-priority = folders
+max-cyl = 255
 autoselect-file-secs = 2
 autoselect-folder-secs = 2
 ```
 
-Native directory entry and two-second auto-insert are part of this test setup. The catalog checks names but cannot inspect these firmware settings. Different sorting or disabled auto-insert can prevent disk one from mounting.
+Native directory entry and two-second auto-insert are part of this setup. Use `folder-sort = small`: the game folders are sorted, while a large library folder can fall back to unsorted enumeration. `always` may truncate a large directory when its sort arena fills. The catalog checks names but cannot inspect these firmware settings. Different sorting or disabled auto-insert can prevent disk one from mounting.
 
 Create `INIT_A.CFG` in the same config directory with this single line and a final newline:
 
@@ -149,7 +166,7 @@ Create `INIT_A.CFG` in the same config directory with this single line and a fin
 ALF/ALF.ADF
 ```
 
-The path starts at the USB root with no leading slash. The [older development example](../examples/flashfloppy/INIT_A.CFG) uses `ALFSPEED/ALF.ADF`; use the `ALF/ALF.ADF` path from this guide for this layout.
+The path starts at the USB root with no leading slash. The [startup example](../examples/flashfloppy/INIT_A.CFG) uses the same standard path.
 
 Safely eject the USB from your computer. Insert it into the Gotek and power on the Amiga. The Gotek should select `ALF.ADF`; A.L.F. then reads `ALFCAT.TXT` and displays your games. Initial catalog loading involves seeks to virtual cylinder 255 and back. The measured development 50-game fast-seek run took about 9.78 seconds overall; your timings may differ.
 
@@ -174,7 +191,7 @@ An unchanged version means the update has not been confirmed. Stop and use the u
 
 ## 7. Launch, change disks and return
 
-Use Up/Down to select a game and Enter or Space to launch it. Mouse selection and PLAY are also supported. Start with the keyboard for the first test; physical joystick coverage is limited.
+Use Up/Down to select a game, Shift+Up/Down to move a page, and Enter or Space to launch it. Mouse selection and PLAY are also supported. Start with the keyboard for the first test; physical joystick coverage is limited.
 
 A.L.F. sends the selection, leaves Direct Access, verifies the mounted game's fingerprints and reboots. Wait for the game to reach its own startup screen. A failed verification should leave an error dialog rather than rebooting into an unknown disk.
 

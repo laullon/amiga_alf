@@ -4,7 +4,8 @@
 #include <stddef.h>
 #include <stdint.h>
 
-#define ALF_CATALOG_BYTES 8192
+#define ALF_CATALOG_BYTES (512ul * 1024ul)
+#define ALF_CATALOG_LINE_BYTES 128
 
 /* ALF3 record. crc covers cylinder zero; sample_crc covers the mandatory
  * 512-byte sector at sample_sector. UI metadata and initial favourite are
@@ -25,8 +26,20 @@ int alf_catalog_parse(const char *text, size_t length, struct alf_catalog_game *
 
 enum alf_catalog_read_result {
     ALF_CATALOG_NOT_READ, ALF_CATALOG_READ, ALF_CATALOG_IO,
-    ALF_CATALOG_FAT, ALF_CATALOG_MISSING, ALF_CATALOG_SIZE, ALF_CATALOG_SCAN_LIMIT
+    ALF_CATALOG_FAT, ALF_CATALOG_MISSING, ALF_CATALOG_SIZE, ALF_CATALOG_SCAN_LIMIT, ALF_CATALOG_INVALID
 };
+
+/* Incremental parser: bounded line storage, no whole-library text copy.
+ * Feed accepts arbitrary sector boundaries; finish validates the final line. */
+struct alf_catalog_parser {
+    struct alf_catalog_game *games;
+    size_t capacity, count, used;
+    unsigned int header, failed;
+    char line[ALF_CATALOG_LINE_BYTES];
+};
+void alf_catalog_begin(struct alf_catalog_parser *parser, struct alf_catalog_game *games, size_t capacity);
+int alf_catalog_feed(void *context, const uint8_t *bytes, size_t length);
+int alf_catalog_finish(struct alf_catalog_parser *parser);
 
 /* Reader fills one 512-byte USB sector, returning zero on success. */
 typedef int (*alf_sector_reader)(void *context, uint32_t lba, uint8_t *sector);
@@ -35,5 +48,10 @@ typedef int (*alf_sector_reader)(void *context, uint32_t lba, uint8_t *sector);
  * scan is bounded, so SCAN_LIMIT means the file may exist beyond the scan. */
 enum alf_catalog_read_result alf_catalog_read(alf_sector_reader read_sector, void *context,
                                                const char name[11], char *text, size_t capacity, size_t *length);
+
+/* Stream a bounded root file to a consumer, returning INVALID on rejection. */
+typedef int (*alf_catalog_consumer)(void *context, const uint8_t *bytes, size_t length);
+enum alf_catalog_read_result alf_catalog_read_stream(alf_sector_reader read_sector, void *context,
+    const char name[11], size_t capacity, alf_catalog_consumer consume, void *consumer_context);
 
 #endif

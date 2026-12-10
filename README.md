@@ -15,7 +15,7 @@ The custom firmware package described here targets **STM32F105 Goteks only**. Do
 Follow the **[first-tester tutorial](docs/first-test-guide.md)** for the complete setup:
 
 1. Prepare a FAT32 test USB with one folder per game.
-2. Describe your games in a small JSON manifest and generate `ALFCAT.TXT`.
+2. Import your collection or describe your games in a JSON manifest, then generate `ALFCAT.TXT`.
 3. Build the runtime launcher ADF and copy it as `ALF/ALF.ADF`.
 4. Configure FlashFloppy to mount A.L.F. at power-on.
 5. Launch a game and change multidisk images with the Gotek controls.
@@ -28,7 +28,7 @@ The tutorial includes a complete USB layout, copyable examples, troubleshooting,
 | Area | Current status |
 | --- | --- |
 | Native menu | Boots without Workbench; keyboard, mouse and joystick navigation with the original library layout |
-| Runtime catalog | Up to 64 games in an 8 KiB ALF3 text file generated from your ADFs |
+| Runtime catalog | Up to 4,096 entries; ALF3 text streamed from USB within a 512 KiB file limit |
 | Launch | Selects a game folder, verifies its boot disk, then restarts the Amiga |
 | Multiple disks | Use the Gotek controls within the selected game's folder |
 | Power-on | FlashFloppy static startup can mount the launcher |

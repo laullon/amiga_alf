@@ -31,7 +31,7 @@ python3 tools/smoke_ui.py
 python3 tools/smoke_ui.py --kickstart .local/roms/kick37175.A500
 ```
 
-Two splash checkpoints capture the actual per-line Copper palette and moving text strip. The test requires both to change. Eight further checkpoints capture the actual live bitplanes after native input: menu, selection, launch modal, dismissal, favourite, empty favourites, mouse selection and scrolling. Pixel comparisons require selection changes to stay inside the two rows, dismissal to restore the previous frame, and favourite changes to repaint only their row. The smoke also requires delivery of the VBlank signal to the UI task. Captures and scanline timings stay under ignored `build/`.
+Two splash checkpoints capture the actual per-line Copper palette and moving text strip. The test requires both to change. Nine further checkpoints capture the actual live bitplanes after native input: menu, selection, launch modal, dismissal, favourite, empty favourites, mouse selection, scrolling and the final catalog entry. The final checkpoint verifies the complete count and last game ID, including values above 255. Pixel comparisons require selection changes to stay inside the two rows, dismissal to restore the previous frame, and favourite changes to repaint only their row. The smoke also requires delivery of the VBlank signal to the UI task. Captures and scanline timings stay under ignored `build/`.
 
 ## Runtime failure path
 
@@ -46,3 +46,9 @@ This emulator-only mode links the official transport. An ordinary ADF gives no D
 ## Limits
 
 The emulator verifies native graphics, input adapters, state transitions and negative transport behavior. Physical joystick/mouse delivery, CRT appearance, positive Direct Access commands, game launch, disk swaps and return still need the real Amiga/Gotek. The hardware diagnostic/timing/boot-target build matrix has been removed. See the [first-tester guide](first-test-guide.md) for the current hardware workflow.
+
+## Large-library coverage
+
+The model and streaming parser have host checks at 4,096 entries, record/sector boundaries, capacity overflow and IDs crossing 255. A generated emulator-only fixture can be supplied through `--catalog-fixture`; the smoke runner checks the actual last ID and captures the bottom of the native list. Full metadata still needs the ordinary USB reader on real hardware. Large-directory selection also needs hardware coverage; ordinary FS-UAE cannot model FlashFloppy's native sort arena.
+
+The probe smoke also allocates and frees the actual DMA-sized Chip RAM buffer while the parsed-record allocation and splash are active. This checks concurrent memory headroom without pretending to exchange Direct Access data.

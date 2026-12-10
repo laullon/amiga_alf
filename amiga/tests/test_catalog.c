@@ -124,6 +124,32 @@ static void test_metadata(void)
         assert(alf_catalog_parse(invalid[i], strlen(invalid[i]), &game, 1) == -1);
 }
 
+static void test_streaming_boundaries(void)
+{
+    static struct alf_catalog_game games[4096];
+    static const char text[] = "ALF3\r\nGame|GAME|DISK1.ADF|2|12345678|22|abcdef01|ACTION|1991|1\r\n";
+    struct alf_catalog_parser parser;
+    size_t split, i;
+    /* Every possible chunk split, including CR/LF and numeric fields. */
+    for (split = 0; split < sizeof(text); split++) {
+        alf_catalog_begin(&parser, games, 4096);
+        assert(!alf_catalog_feed(&parser, (const uint8_t *)text, split));
+        assert(!alf_catalog_feed(&parser, (const uint8_t *)text + split, sizeof(text) - 1 - split));
+        assert(alf_catalog_finish(&parser) == 1 && games[0].favourite);
+    }
+    alf_catalog_begin(&parser, games, 4096);
+    assert(!alf_catalog_feed(&parser, (const uint8_t *)"ALF3\n", 5));
+    for (i = 0; i < 4096; i++)
+        assert(!alf_catalog_feed(&parser, (const uint8_t *)text + 6, sizeof(text) - 1 - 6));
+    assert(alf_catalog_finish(&parser) == 4096);
+    assert(alf_catalog_feed(&parser, (const uint8_t *)text + 6, sizeof(text) - 1 - 6) == -1);
+    assert(alf_catalog_finish(&parser) == -1);
+    alf_catalog_begin(&parser, games, 4096);
+    for (i = 0; i < ALF_CATALOG_LINE_BYTES; i++)
+        assert(!alf_catalog_feed(&parser, (const uint8_t *)"X", 1));
+    assert(alf_catalog_feed(&parser, (const uint8_t *)"X", 1) == -1);
+}
+
 int main(void)
 {
     static const char header[] = "ALF3\r\nAnother World|AWORLD|DISK1.ADF|2|4c3fbb82|22|abcdef01|ADVENTURE|1991|0\r\n";
@@ -134,6 +160,7 @@ int main(void)
     size_t i, length, size = 512 + sizeof(next) - 1;
 
     test_metadata();
+    test_streaming_boundaries();
     put16(disk.mbr + 510, 0xaa55);
     disk.mbr[450] = 0x0c;
     put32(disk.mbr + 454, PARTITION);
@@ -161,6 +188,17 @@ int main(void)
 
     assert(alf_catalog_read(read_sector, &disk, "ALFCAT  TXT", file, sizeof(file), &length) == ALF_CATALOG_READ);
     assert(length == size);
+    {
+        struct alf_catalog_parser parser;
+        alf_catalog_begin(&parser, games, 2);
+        assert(alf_catalog_read_stream(read_sector, &disk, "ALFCAT  TXT", sizeof(file),
+            alf_catalog_feed, &parser) == ALF_CATALOG_READ);
+        assert(alf_catalog_finish(&parser) == 2);
+        alf_catalog_begin(&parser, games, 1);
+        assert(alf_catalog_read_stream(read_sector, &disk, "ALFCAT  TXT", sizeof(file),
+            alf_catalog_feed, &parser) == ALF_CATALOG_READ);
+        assert(alf_catalog_finish(&parser) == -1); /* final record has no newline */
+    }
     assert(alf_catalog_parse(file, length, games, 2) == 2);
     assert(strcmp(games[0].title, "Another World") == 0 && games[0].disks == 2);
     assert(strcmp(games[0].folder, "AWORLD") == 0 && games[0].crc == 0x4c3fbb82u);

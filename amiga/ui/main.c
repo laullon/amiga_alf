@@ -1,5 +1,6 @@
 /* Native, no-Workbench launcher UI. Uses V34-era Intuition/graphics calls. */
 #include <exec/types.h>
+#include <devices/inputevent.h>
 #include <exec/execbase.h>
 #include <exec/interrupts.h>
 #include <hardware/intbits.h>
@@ -16,10 +17,9 @@
 
 #include "../flashfloppy/transport.h"
 static struct alf_launch_target alf_game_targets[ALF_GAME_COUNT];
-static struct alf_catalog_game catalog_games[ALF_GAME_COUNT];
-#ifndef ALF_EMULATOR
-static char catalog_text[ALF_CATALOG_BYTES];
-#endif
+/* Allocate catalog records separately: a full library must not become one
+ * oversized boot-loader BSS hunk or require a second full text buffer. */
+static struct alf_catalog_game *catalog_games;
 static const char *catalog_error;
 #if !defined(ALF_EMULATOR) || defined(ALF_EMULATOR_PROBE)
 static struct IOStdReq *launcher_disk;
@@ -76,12 +76,13 @@ static void label(int x, int baseline, int color, const char *s)
     Move(rp, x, baseline);
     Text(rp, (CONST_STRPTR)s, n);
 }
-static void number(int x, int y, int color, unsigned char n)
+static void number(int x, int y, int color, unsigned int n)
 {
-    char text[3];
-    if (n >= 10) { text[0] = '0' + n / 10; text[1] = '0' + n % 10; text[2] = 0; }
-    else { text[0] = '0' + n; text[1] = 0; }
-    label(x, y, color, text);
+    char text[6];
+    unsigned int at = sizeof(text) - 1;
+    text[at] = 0;
+    do { text[--at] = '0' + n % 10; n /= 10; } while (n && at);
+    label(x, y, color, text + at);
 }
 static int inside(int x, int y, int left, int top, int width, int height)
 {
@@ -109,7 +110,7 @@ static void set_planes(struct BitMap *bitmap, UBYTE *pixels, unsigned int plane_
     for (plane = 0; plane < DEPTH; plane++)
         bitmap->Planes[plane] = pixels + plane * plane_bytes;
 }
-static void paint_row(unsigned char id, int selected, int x, int y)
+static void paint_row(uint16_t id, int selected, int x, int y)
 {
     box(x, y, LIST_WIDTH, ROW_HEIGHT, selected ? MINT : PANEL);
     if (selected) box(x, y, 2, ROW_HEIGHT, HIGHLIGHT);
@@ -153,7 +154,7 @@ static void init_rows(void)
 }
 static void draw_row(int row)
 {
-    unsigned char index = row + ui.first, id = ui.ids[index];
+    uint16_t index = row + ui.first, id = ui.ids[index];
     int y = LIST_Y + row * ROW_STEP;
     int selected = ui.selected == index;
     if (row_tiles) {
@@ -175,7 +176,7 @@ static void draw_list(int restore)
         label(YEAR_X, 78, MUTED, "YEAR");
         label(DISKS_X, 78, MUTED, "DISKS");
     } else if (ui.count != displayed.count) {
-        box(45, 69, 18, 12, INK);
+        box(45, 69, 36, 12, INK);
     }
     if (restore || !ui.count || ui.count != displayed.count)
         number(45, 78, MUTED, ui.count);
@@ -186,6 +187,7 @@ static void draw_list(int restore)
     if (ui.count > ALF_VISIBLE_ROWS) {
         int height = ROW_STEP * ALF_VISIBLE_ROWS - 2;
         int thumb = height * ALF_VISIBLE_ROWS / ui.count;
+        if (thumb < 3) thumb = 3;
         int offset = (height - thumb) * ui.first / (ui.count - ALF_VISIBLE_ROWS);
         box(SCROLL_X, LIST_Y, 2, height, RULE);
         box(SCROLL_X, LIST_Y + offset, 2, thumb, MINT);
@@ -217,7 +219,7 @@ static void draw_tab(int index)
     box(x, TAB_Y, tab_edges[index + 1] - x - 4, TAB_HEIGHT, selected ? MINT : PANEL);
     label(x + 7, TAB_Y + 12, selected ? INK : MUTED, names[index]);
 }
-static void draw_dialog(unsigned char game)
+static void draw_dialog(uint16_t game)
 {
     box(34, 88, 252, 104, MINT);
     box(36, 90, 248, 100, PANEL);
@@ -246,7 +248,7 @@ static void draw_dialog(unsigned char game)
 }
 
 #if !defined(ALF_EMULATOR) || defined(ALF_EMULATOR_PROBE)
-static void launch_from_menu(unsigned char game)
+static void launch_from_menu(uint16_t game)
 {
     struct alf_da_status status;
     enum remount_result remount;
@@ -294,22 +296,31 @@ static void draw_static(void)
     for (int i = 0; i < 4; i++) draw_tab(i);
     draw_list(1);
     box(8, 224, 304, 1, RULE);
-    label(8, 236, WHITE, "ARROWS MOVE / FILTER");
+    label(8, 236, WHITE, "ARROWS MOVE / SHIFT PAGE");
     label(8, 249, GOLD, "F FAVOURITE   ENTER PLAY");
     draw_play();
 }
-/* One byte per game avoids undefined shifts for catalogs above 32 entries. */
-static void remember_favourites(void)
+/* Snapshot only visible rows. Copying all 4,096 IDs and favourite flags on
+ * every cursor move would make a large library slower than a small one. */
+static void remember_display(void)
 {
-    for (unsigned int i = 0; i < alf_game_count; i++)
-        displayed_favourites[i] = alf_games[i].favourite;
+    unsigned int i;
+    displayed.count = ui.count;
+    displayed.selected = ui.selected;
+    displayed.first = ui.first;
+    displayed.filter = ui.filter;
+    displayed.modal = ui.modal;
+    for (i = ui.first; i < ui.count && i < ui.first + (unsigned int)ALF_VISIBLE_ROWS; i++) {
+        displayed.ids[i] = ui.ids[i];
+        displayed_favourites[ui.ids[i]] = alf_games[ui.ids[i]].favourite;
+    }
 }
 static int list_changed(void)
 {
-    int i;
+    unsigned int i;
     if (ui.count != displayed.count || ui.first != displayed.first || ui.filter != displayed.filter)
         return 1;
-    for (i = ui.first; i < ui.count && i < ui.first + ALF_VISIBLE_ROWS; i++) {
+    for (i = ui.first; i < ui.count && i < ui.first + (unsigned int)ALF_VISIBLE_ROWS; i++) {
         if (ui.ids[i] != displayed.ids[i]) return 1;
     }
     return 0;
@@ -319,7 +330,7 @@ static int list_changed(void)
  * Snapshot after drawing so the next input can calculate its own changes. */
 static void redraw(void)
 {
-    unsigned char game = alf_ui_game(&ui);
+    uint16_t game = alf_ui_game(&ui);
     int uncovered = displayed.modal && !ui.modal;
     int row;
 
@@ -331,7 +342,7 @@ static void redraw(void)
         draw_list(uncovered);
     } else {
         for (row = 0; row < ALF_VISIBLE_ROWS && row + ui.first < ui.count; row++) {
-            unsigned char index = row + ui.first;
+            uint16_t index = row + ui.first;
             if ((index == ui.selected) != (index == displayed.selected))
                 draw_row(row);
             else if (alf_games[ui.ids[index]].favourite != displayed_favourites[ui.ids[index]])
@@ -346,8 +357,7 @@ static void redraw(void)
         if (!displayed.modal) launch_from_menu(game);
 #endif
     }
-    CopyMem(&ui, &displayed, sizeof(displayed));
-    remember_favourites();
+    remember_display();
 }
 static int rawkey(UWORD code)
 {
@@ -437,23 +447,27 @@ static void catalog_reading(void)
 #endif
 static void load_usb_catalog(struct IOStdReq *boot_io)
 {
-    size_t length = 0;
-    const char *text;
+    struct alf_catalog_parser parser;
     enum alf_catalog_read_result result;
     int count, i;
+    catalog_games = AllocMem(ALF_GAME_COUNT * sizeof(*catalog_games), MEMF_PUBLIC);
+    if (!catalog_games) { catalog_error = "NOT ENOUGH MEMORY FOR LIBRARY"; return; }
+    alf_catalog_begin(&parser, catalog_games, ALF_GAME_COUNT);
+#if defined(ALF_UI_SMOKE) && defined(ALF_EMULATOR_PROBE)
+    if (!alf_smoke_catalog_memory()) { catalog_error = "NOT ENOUGH CHIP MEMORY"; return; }
+#endif
 
 #ifdef ALF_EMULATOR
 #include "alf_catalog_emulator.inc"
-    result = ALF_CATALOG_READ;
-    text = fixture;
-    length = sizeof(fixture) - 1;
+    result = alf_catalog_feed(&parser, (const uint8_t *)fixture, sizeof(fixture) - 1)
+        ? ALF_CATALOG_INVALID : ALF_CATALOG_READ;
     (void)boot_io;
 #else
-    text = catalog_text;
-    result = alf_df0_read_catalog(boot_io, catalog_text, sizeof(catalog_text), &length, catalog_reading);
+    result = alf_df0_read_catalog(boot_io, &parser, catalog_reading);
 #endif
     switch (result) {
     case ALF_CATALOG_READ: break;
+    case ALF_CATALOG_INVALID: catalog_error = "INVALID " ALF_CATALOG_NAME; return;
     case ALF_CATALOG_NOT_READ: catalog_error = "FLASHFLOPPY DID NOT REPLY"; return;
     case ALF_CATALOG_MISSING: catalog_error = ALF_CATALOG_NAME " MISSING FROM USB ROOT"; return;
     case ALF_CATALOG_SIZE: catalog_error = ALF_CATALOG_NAME " IS EMPTY OR TOO LARGE"; return;
@@ -461,7 +475,7 @@ static void load_usb_catalog(struct IOStdReq *boot_io)
     case ALF_CATALOG_FAT: catalog_error = "FAT32 USB VOLUME COULD NOT BE READ"; return;
     default: catalog_error = "USB READ FAILED"; return;
     }
-    count = alf_catalog_parse(text, length, catalog_games, ALF_GAME_COUNT);
+    count = alf_catalog_finish(&parser);
     if (count < 0) {
         catalog_error = "INVALID " ALF_CATALOG_NAME;
         return;
@@ -554,8 +568,7 @@ void ui_main(struct IOStdReq *boot_io)
     load_usb_catalog(boot_io);
     alf_splash_status("PREPARING LIBRARY");
     alf_ui_init(&ui);
-    CopyMem(&ui, &displayed, sizeof(displayed));
-    remember_favourites();
+    remember_display();
 #ifdef ALF_UI_SMOKE
     WaitTOF();
     start = scanlines();
@@ -610,6 +623,9 @@ void ui_main(struct IOStdReq *boot_io)
         for (int step = 0; step < 6; step++) rawkey(0x4d);
         rawkey(0x4c); redraw();
         capture_frame(start);
+        alf_ui_select(&ui, ui.count ? ui.count - 1 : 0);
+        redraw();
+        alf_smoke_break(rp->BitMap, (ULONG)alf_game_count << 16 | alf_ui_game(&ui));
     }
 #endif
     for (;;) {
@@ -620,9 +636,16 @@ void ui_main(struct IOStdReq *boot_io)
         while ((message = (struct IntuiMessage *)GetMsg(window->UserPort))) {
             ULONG type = message->Class;
             UWORD code = message->Code;
+            UWORD qualifier = message->Qualifier;
             WORD x = message->MouseX, y = message->MouseY;
             ReplyMsg((struct Message *)message);
-            if (type == IDCMP_RAWKEY) dirty |= rawkey(code);
+            if (type == IDCMP_RAWKEY) {
+                if ((qualifier & (IEQUALIFIER_LSHIFT | IEQUALIFIER_RSHIFT)) && code == 0x4c)
+                    dirty |= alf_ui_action(&ui, ALF_PAGE_UP);
+                else if ((qualifier & (IEQUALIFIER_LSHIFT | IEQUALIFIER_RSHIFT)) && code == 0x4d)
+                    dirty |= alf_ui_action(&ui, ALF_PAGE_DOWN);
+                else dirty |= rawkey(code);
+            }
             if (type == IDCMP_MOUSEBUTTONS && code == SELECTDOWN) dirty |= mouse(x, y);
         }
         if (!vblank.mask || (signals & vblank.mask)) {

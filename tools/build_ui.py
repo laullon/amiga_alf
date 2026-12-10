@@ -14,8 +14,8 @@ ROOT = Path(__file__).resolve().parents[1]
 DEFAULT_TOOLCHAIN = ROOT / '.local/toolchain/m68k-amigaos-gcc-16.2'
 LAUNCHER_IDENTITY = b'A.L.F. LAUNCHER IMAGE V1'
 LAUNCHER_IDENTITY_OFFSET = 512 - len(LAUNCHER_IDENTITY)
-USB_CATALOG_GAMES = 64
-USB_CATALOG_BYTES = 8192
+USB_CATALOG_GAMES = 4096
+USB_CATALOG_BYTES = 512 * 1024
 ADF_SECTOR_BYTES = 512
 ADF_CYLINDER_SECTORS = 22
 ADF_CYLINDER_BYTES = ADF_SECTOR_BYTES * ADF_CYLINDER_SECTORS
@@ -140,37 +140,43 @@ def selectable_entries(directory):
     return entries
 
 
-def disk_sample(path, alternatives):
-    """Choose one sector outside cylinder zero for a second disk fingerprint.
+def disk_sample(path, alternatives, fingerprints=None):
+    """Choose one sector outside cylinder zero that distinguishes this disk.
 
-    Retain only sectors whose CRC differs from every supplied alternative.
-    Reject sets needing multiple samples rather than emit an ambiguous check.
-    Without alternatives, choose the first sector containing data.
+    Shared boot cylinders are common in full libraries. Cache compact CRC
+    arrays rather than repeatedly reading every alternative for every title.
+    Normal independent disks usually need just the first 16 KiB window.
     """
+    if alternatives:
+        from array import array
+        fingerprints = fingerprints if fingerprints is not None else {}
+        for image in [path, *alternatives]:
+            if image in fingerprints: continue
+            values = array('I')
+            with image.open('rb') as disk:
+                disk.seek(ADF_CYLINDER_BYTES)
+                for sector in range(ADF_CYLINDER_SECTORS, ADF_SECTORS):
+                    block = disk.read(ADF_SECTOR_BYTES)
+                    if len(block) != ADF_SECTOR_BYTES:
+                        raise ValueError(f'game image is truncated: {image}')
+                    values.append(zlib.crc32(block))
+            fingerprints[image] = values
+        others = [fingerprints[image] for image in alternatives]
+        for index, crc in enumerate(fingerprints[path]):
+            if all(crc != other[index] for other in others):
+                return ADF_CYLINDER_SECTORS + index, crc
+        raise ValueError(f'boot disk is indistinguishable from another selectable disk: {path}')
     with path.open('rb') as disk:
-        image = disk.read()
-    sectors = range(ADF_CYLINDER_SECTORS, ADF_SECTORS)
-    if not alternatives:
-        sector = next((i for i in sectors
-                       if any(image[i * ADF_SECTOR_BYTES:(i + 1) * ADF_SECTOR_BYTES])), None)
-        if sector is None:
-            raise ValueError(f'ADF has no verifiable data after cylinder zero: {path.name}')
-        offset = sector * ADF_SECTOR_BYTES
-        return sector, zlib.crc32(image[offset:offset + ADF_SECTOR_BYTES])
-
-    samples = {
-        sector: zlib.crc32(image[sector * ADF_SECTOR_BYTES:(sector + 1) * ADF_SECTOR_BYTES])
-        for sector in sectors
-    }
-    for alternative in alternatives:
-        other = alternative.read_bytes()
-        samples = {
-            sector: crc for sector, crc in samples.items()
-            if crc != zlib.crc32(other[sector * ADF_SECTOR_BYTES:(sector + 1) * ADF_SECTOR_BYTES])
-        }
-        if not samples:
-            raise ValueError(f'boot disk is indistinguishable from another selectable disk: {path.name}')
-    return next(iter(samples.items()))
+        disk.seek(ADF_CYLINDER_BYTES)
+        for start in range(ADF_CYLINDER_SECTORS, ADF_SECTORS, 32):
+            count = min(32, ADF_SECTORS - start)
+            window = disk.read(count * ADF_SECTOR_BYTES)
+            if len(window) != count * ADF_SECTOR_BYTES:
+                raise ValueError(f'game image is truncated: {path}')
+            for index in range(count):
+                block = window[index * ADF_SECTOR_BYTES:(index + 1) * ADF_SECTOR_BYTES]
+                if any(block): return start + index, zlib.crc32(block)
+    raise ValueError(f'ADF has no verifiable data after cylinder zero: {path}')
 
 
 def read_game_catalog(path, maximum):
@@ -244,12 +250,31 @@ def read_game_catalog(path, maximum):
         records.append((title, folder, name, len(images), image, [disk_directory / item for item in images]))
 
     result = []
-    boot_disks = [record[4] for record in records]
+    boot_groups = {}
+    for record in records:
+        boot_groups.setdefault(checksums[record[4]], []).append(record[4])
+    fingerprints, content_hashes = {}, {}
+
+    def content_digest(image):
+        if image not in content_hashes:
+            digest = hashlib.sha256()
+            with image.open('rb') as disk:
+                for block in iter(lambda: disk.read(1024 * 1024), b''): digest.update(block)
+            content_hashes[image] = digest.digest()
+        return content_hashes[image]
+
     for title, folder, name, count, image, game_disks in records:
         crc = checksums[image]
-        alternatives = [other for other in boot_disks if other != image and checksums[other] == crc]
-        alternatives.extend(other for other in game_disks if other != image and other not in alternatives)
-        sector, sample_crc = disk_sample(image, alternatives)
+        # Equal first disks in different releases (e.g. Falcon publishers)
+        # are the same expected medium. Byte-identical external boots need
+        # no disambiguation; both mandatory runtime CRC reads still apply.
+        alternatives = [other for other in boot_groups[crc] if other != image
+                        and content_digest(other) != content_digest(image)]
+        # Within a declared set, identical disk-one/data-disk content is an
+        # ambiguity: keep it in the checks so the manifest is rejected.
+        alternatives.extend(other for other in game_disks if other != image
+                            and checksums[other] == crc and other not in alternatives)
+        sector, sample_crc = disk_sample(image, alternatives, fingerprints)
         result.append((title, folder, name, count, crc, sector, sample_crc))
     return result
 

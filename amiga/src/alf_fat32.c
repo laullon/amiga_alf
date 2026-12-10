@@ -98,22 +98,23 @@ static int next_cluster(alf_sector_reader reader, void *context, const struct vo
     return 1;
 }
 
-/* Follow fragmented file clusters, copying only the directory entry size.
- * The caller bounds that size to the fixed catalog buffer capacity. */
+/* Follow fragmented file clusters and stream only the directory entry size.
+ * A bounded consumer avoids holding a second full catalog in A500 RAM. */
 static enum alf_catalog_read_result read_file(alf_sector_reader reader, void *context,
                                                const struct volume *volume, uint8_t *block,
-                                               uint32_t cluster, char *text, size_t length)
+                                               uint32_t cluster, size_t length,
+                                               alf_catalog_consumer consume, void *consumer_context)
 {
     while (length) {
         unsigned int sector;
         if (!valid_cluster(volume, cluster))
             return ALF_CATALOG_FAT;
         for (sector = 0; sector < volume->cluster_sectors && length; sector++) {
-            size_t i, take = length < SECTOR ? length : SECTOR;
+            size_t take = length < SECTOR ? length : SECTOR;
             if (reader(context, first_sector(volume, cluster) + sector, block))
                 return ALF_CATALOG_IO;
-            for (i = 0; i < take; i++)
-                *text++ = block[i];
+            if (consume(consumer_context, block, take))
+                return ALF_CATALOG_INVALID;
             length -= take;
         }
         if (length && !next_cluster(reader, context, volume, block, &cluster))
@@ -122,8 +123,8 @@ static enum alf_catalog_read_result read_file(alf_sector_reader reader, void *co
     return ALF_CATALOG_READ;
 }
 
-enum alf_catalog_read_result alf_catalog_read(alf_sector_reader reader, void *context,
-                                               const char name[11], char *text, size_t capacity, size_t *length)
+enum alf_catalog_read_result alf_catalog_read_stream(alf_sector_reader reader, void *context,
+    const char name[11], size_t capacity, alf_catalog_consumer consume, void *consumer_context)
 {
     struct volume volume;
     uint8_t block[SECTOR];
@@ -132,7 +133,6 @@ enum alf_catalog_read_result alf_catalog_read(alf_sector_reader reader, void *co
      * budget is distinct from seeing the directory end marker. */
     unsigned int sectors_left = 128;
     enum alf_catalog_read_result rc = open_volume(reader, context, block, &volume);
-    *length = 0;
     if (rc != ALF_CATALOG_READ)
         return rc;
     cluster = volume.root;
@@ -159,10 +159,8 @@ enum alf_catalog_read_result alf_catalog_read(alf_sector_reader reader, void *co
                     uint32_t file_size = le32(entry + 28);
                     if (!file_size || file_size > capacity)
                         return ALF_CATALOG_SIZE;
-                    rc = read_file(reader, context, &volume, block, file_cluster & FAT_MASK, text, file_size);
-                    if (rc == ALF_CATALOG_READ)
-                        *length = file_size;
-                    return rc;
+                    return read_file(reader, context, &volume, block, file_cluster & FAT_MASK,
+                                     file_size, consume, consumer_context);
                 }
             }
         }
@@ -170,4 +168,24 @@ enum alf_catalog_read_result alf_catalog_read(alf_sector_reader reader, void *co
             return ALF_CATALOG_IO;
     }
     return cluster >= FAT_END ? ALF_CATALOG_MISSING : ALF_CATALOG_FAT;
+}
+
+/* Small host callers can still request raw text. The runtime streams directly
+ * into parsed records; this adapter shares the same FAT validation path. */
+struct text_output { char *text; size_t length; };
+static int copy_text(void *context, const uint8_t *bytes, size_t length)
+{
+    struct text_output *output = context;
+    size_t i;
+    for (i = 0; i < length; i++) output->text[output->length++] = (char)bytes[i];
+    return 0;
+}
+enum alf_catalog_read_result alf_catalog_read(alf_sector_reader reader, void *context,
+    const char name[11], char *text, size_t capacity, size_t *length)
+{
+    struct text_output output = {text, 0};
+    enum alf_catalog_read_result result = alf_catalog_read_stream(reader, context, name,
+        capacity, copy_text, &output);
+    *length = result == ALF_CATALOG_READ ? output.length : 0;
+    return result;
 }

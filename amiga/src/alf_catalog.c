@@ -128,31 +128,59 @@ static int read_line(const char *line, size_t size, struct alf_catalog_game *gam
     return 1;
 }
 
+void alf_catalog_begin(struct alf_catalog_parser *parser, struct alf_catalog_game *games, size_t capacity)
+{
+    parser->games = games;
+    parser->capacity = capacity;
+    parser->count = parser->used = 0;
+    parser->header = parser->failed = 0;
+}
+
+static int consume_line(struct alf_catalog_parser *parser)
+{
+    size_t size = parser->used;
+    if (size && parser->line[size - 1] == '\r') size--;
+    if (!parser->header) {
+        if (size != 4 || parser->line[0] != 'A' || parser->line[1] != 'L'
+            || parser->line[2] != 'F' || parser->line[3] != '3') return -1;
+        parser->header = 1;
+    } else if (size) {
+        if (parser->count == parser->capacity
+            || !read_line(parser->line, size, &parser->games[parser->count])) return -1;
+        parser->count++;
+    }
+    parser->used = 0;
+    return 0;
+}
+
+int alf_catalog_feed(void *context, const uint8_t *bytes, size_t length)
+{
+    struct alf_catalog_parser *parser = context;
+    size_t i;
+    if (parser->failed) return -1;
+    for (i = 0; i < length; i++) {
+        if (bytes[i] == '\n') {
+            if (consume_line(parser)) { parser->failed = 1; return -1; }
+        } else {
+            if (parser->used == sizeof(parser->line)) { parser->failed = 1; return -1; }
+            parser->line[parser->used++] = (char)bytes[i];
+        }
+    }
+    return 0;
+}
+
+int alf_catalog_finish(struct alf_catalog_parser *parser)
+{
+    /* The header must have a newline; the final game record may omit one. */
+    if (parser->failed || !parser->header) return -1;
+    if (parser->used && consume_line(parser)) { parser->failed = 1; return -1; }
+    return parser->count ? (int)parser->count : -1;
+}
+
 int alf_catalog_parse(const char *text, size_t length, struct alf_catalog_game *games, size_t capacity)
 {
-    size_t i = 4, count = 0;
-    if (length < 5 || text[0] != 'A' || text[1] != 'L' || text[2] != 'F'
-        || text[3] != '3')
-        return -1;
-    if (text[i] == '\r')
-        i++;
-    if (i == length || text[i++] != '\n')
-        return -1;
-
-    while (i < length) {
-        size_t start = i, end;
-        while (i < length && text[i] != '\n')
-            i++;
-        end = i;
-        if (end > start && text[end-1] == '\r')
-            end--;
-        if (end > start) {
-            if (count == capacity || !read_line(text + start, end - start, &games[count]))
-                return -1;
-            count++;
-        }
-        if (i < length)
-            i++;
-    }
-    return count ? (int)count : -1;
+    struct alf_catalog_parser parser;
+    alf_catalog_begin(&parser, games, capacity);
+    if (length > ALF_CATALOG_BYTES || alf_catalog_feed(&parser, (const uint8_t *)text, length)) return -1;
+    return alf_catalog_finish(&parser);
 }

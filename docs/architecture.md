@@ -18,7 +18,7 @@ There are no standalone hardware diagnostics, boot-marker target disks, embedded
 
 ## Boundaries
 
-The target remains PAL A500/68000 with 1 MB RAM, no HDD and a Gotek as DF0. The framebuffer uses 30,720 bytes. Small catalogs can cache row tiles in Chip RAM; larger catalogs draw directly. The catalog is bounded to 64 records and 8 KiB. No game data, ROMs or artwork is compiled into the official launcher.
+The target remains PAL A500/68000 with 1 MB RAM, no HDD and a Gotek as DF0. The framebuffer uses 30,720 bytes. Small catalogs can cache row tiles in Chip RAM; larger catalogs draw directly. The catalog is bounded to 4,096 records and 512 KiB of input text. The FAT reader streams sectors into a 128-byte line parser; the runtime allocates only parsed records, without a second full text buffer. IDs and list positions are 16-bit. Cursor redraw snapshots only visible rows, so its work does not grow with catalog size. Shift+Up/Down pages through the list; the scrollbar retains a visible minimum thumb. No game data, ROMs or artwork is compiled into the official launcher.
 
 ## Loading splash
 
@@ -27,3 +27,13 @@ The target remains PAL A500/68000 with 1 MB RAM, no HDD and a Gotek as DF0. The 
 Before the library is drawn, animation is disabled, the user Copper list is detached and merged out, temporary buffers are freed, and the normal palette is restored. Allocation/binding failure leaves a static splash and does not prevent loading. A held splash and simulated read duration exist only in the emulator build. Starter ZIPs are rebuilt only when a release is requested.
 
 Splash colour frames and scroller bit alignments are prepared once in task context using about 30 KiB of temporary public memory. The IRQ copies prepared data and avoids redundant 25 Hz colour updates while retaining the 50 Hz scroller. Those temporary buffers are freed on exit. Seek pacing uses the hardware-tested VHPOSR word read and counts 65 observed scanline transitions. Interrupt work may lengthen a wait; it cannot shorten it by crediting unobserved lines. Keep the IRQ inexpensive instead of relaxing drive timing. The experimental combined-register elapsed-line wait was withdrawn after a real Gotek failure. Disk CRC-32 uses a 1 KiB table with the same polynomial and output as the catalog generator.
+
+## Desktop library import
+
+`tools/import_library.py` scans an existing collection and writes a private plan and JSON manifest. It selects one complete filename-tagged disk set per title, with matching release/language fields and a checksum-valid first disk. Alternate releases, unsupported image sizes and unavailable titles remain in the report. Filename inference does not establish A500 compatibility. An optional host alias tree validates the plan through the ordinary catalog generator before USB copies are made.
+
+The installer copies game content into `ALF/<short-name>/D01.ADF` and later disks, verifies SHA-256, journals each copy and never renames originals. Space preflight includes allocation units, one directory per game and a reserve. Native `folder-sort = small` permits large-directory fallback while sorting each small game folder; `always` may expose only the prefix that fits the firmware sorting arena. `ALF/ALF.ADF` reads root `ALFCAT.TXT`; no collection-specific launcher build is required.
+
+The two runtime fingerprints verify mounted disk content. The host generator compares second-sector CRCs only against media sharing cylinder-zero CRC. SHA-256-identical external boot disks are valid content equivalents; duplicate boot/data disks within a declared set remain rejected. This does not independently prove the selected folder identity. Compact host sector-CRC caches avoid rereading common boot-cylinder groups for each catalog entry.
+
+The copy installer validates the AppleDouble header before discarding sidecars of newly created destination files/folders. It preserves source files and source metadata. Copies use buffered writes with SHA verification; safe eject is the final device-flush boundary. This avoids forcing a device flush for every 880 KiB image.
