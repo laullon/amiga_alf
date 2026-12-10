@@ -52,18 +52,21 @@ static int track_zero(void)
 
 static void step_delay(void)
 {
-    /* Measure elapsed beam lines, including time spent inside interrupts.
-     * Counting only observed transitions stretched seeks during the splash.
-     * Use the larger PAL/NTSC frame length so a wrap can overcount by at most
-     * one line; 66 requested lines still guarantee 64 complete lines (~4 ms).
-     * A500 runtime display is non-interlaced; no CIA timer is borrowed. */
-    const unsigned int frame_lines = SysBase->VBlankFrequency >= 55 ? 263 : 313;
-    unsigned int previous = (*(volatile ULONG *)0xdff004 >> 8) & 511;
-    unsigned int elapsed = 0;
-    while (elapsed < 66) {
-        unsigned int line = (*(volatile ULONG *)0xdff004 >> 8) & 511;
-        elapsed += line >= previous ? line - previous : frame_lines - previous + line;
-        previous = line;
+    /* Use the hardware-tested VHPOSR word read. A 68000 longword read of
+     * VPOSR/VHPOSR samples the registers in separate bus cycles; combining
+     * their vertical bits can miscount at a rollover and shorten a wait.
+     * Count observed transitions instead: an interrupt may lengthen a wait,
+     * but never advances it by unobserved lines. The first transition can
+     * be partial, leaving at least 64 complete PAL or NTSC scanlines.
+     * Keep the VBlank work small rather than weakening the drive timing. */
+    UWORD previous = custom->vhposr & 0xff00u;
+    unsigned int lines = 65;
+    while (lines) {
+        UWORD line = custom->vhposr & 0xff00u;
+        if (line != previous) {
+            previous = line;
+            lines--;
+        }
     }
 }
 
