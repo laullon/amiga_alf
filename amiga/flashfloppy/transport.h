@@ -46,4 +46,8 @@ enum alf_catalog_read_result alf_df0_read_catalog(struct IOStdReq *boot_io, char
                                                  size_t capacity, size_t *length,
                                                  void (*on_reading)(void));
 
+#ifdef ALF_UI_SMOKE
+void alf_smoke_seek_pacing(void);
+uint32_t alf_smoke_cylinder_crc(void);
+#endif
 #endif

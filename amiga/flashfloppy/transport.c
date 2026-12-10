@@ -50,23 +50,43 @@ static int track_zero(void)
     return !(ciaa->ciapra & CIAF_DSKTRACK0);
 }
 
+static void step_delay(void)
+{
+    /* Measure elapsed beam lines, including time spent inside interrupts.
+     * Counting only observed transitions stretched seeks during the splash.
+     * Use the larger PAL/NTSC frame length so a wrap can overcount by at most
+     * one line; 66 requested lines still guarantee 64 complete lines (~4 ms).
+     * A500 runtime display is non-interlaced; no CIA timer is borrowed. */
+    const unsigned int frame_lines = SysBase->VBlankFrequency >= 55 ? 263 : 313;
+    unsigned int previous = (*(volatile ULONG *)0xdff004 >> 8) & 511;
+    unsigned int elapsed = 0;
+    while (elapsed < 66) {
+        unsigned int line = (*(volatile ULONG *)0xdff004 >> 8) & 511;
+        elapsed += line >= previous ? line - previous : frame_lines - previous + line;
+        previous = line;
+    }
+}
+
 static void step(void)
 {
     ciab->ciaprb &= ~CIAF_DSKSTEP;
-    (void)ciab->ciaprb;  /* hold STEP low across CIA bus cycles */
+    (void)ciab->ciaprb;
     ciab->ciaprb |= CIAF_DSKSTEP;
-    /* Counting scanlines avoids borrowing a CIA timer. Discarding the
-     * partial first line leaves at least 64 complete PAL or NTSC lines. */
-    UWORD previous = custom->vhposr & 0xff00u;
-    unsigned int lines = 65;
-    while (lines) {
-        UWORD line = custom->vhposr & 0xff00u;
-        if (line != previous) {
-            previous = line;
-            lines--;
-        }
-    }
+    step_delay();
 }
+
+#ifdef ALF_UI_SMOKE
+/* Emulator performance checks use the real wait without pulsing drive pins. */
+void alf_smoke_seek_pacing(void)
+{
+    for (unsigned int i = 0; i < DA_CYLINDER; i++) step_delay();
+}
+uint32_t alf_smoke_cylinder_crc(void)
+{
+    static uint8_t bytes[ALF_ADF_CYLINDER_BYTES];
+    return alf_adf_crc(bytes, sizeof(bytes));
+}
+#endif
 
 static int wait_disk_dma(void)
 {

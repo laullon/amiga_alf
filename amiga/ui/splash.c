@@ -21,7 +21,9 @@ static struct RastPort *port;
 static struct UCopList copper;
 static struct UCopList *saved_copper;
 static volatile UWORD *background[LINES], *foreground[LINES];
-static UBYTE *strip;
+static UBYTE *strip, *shifted_strip;
+static UWORD *band_frames;
+enum { BAND_BYTES = 64 * LINES * sizeof(UWORD), SHIFT_BYTES = 8 * STRIP_BYTES };
 static unsigned int period, scroll, frame;
 static volatile UWORD active;
 static const BYTE wave[64] = {
@@ -96,28 +98,36 @@ static int bind_copper(void)
 void alf_splash_tick(void)
 {
     if (!active) return;
-    unsigned int phase = (frame++ >> 1) & 63;
-    int centres[3] = {28 + wave[phase] / 2,
-                     55 + wave[(phase + 21) & 63], 83 + wave[(phase + 42) & 63] / 2};
-    for (unsigned int y = 0; y < LINES; y++) {
-        UWORD colour = 0x001;
-        for (unsigned int bar = 0; bar < 3; bar++) {
-            int distance = (int)y - centres[bar];
-            if (distance < 0) distance = -distance;
-            if (distance < 16) colour = (bar == 0 ? teal : bar == 1 ? purple : blue)[15 - distance];
+    unsigned int tick = frame++, phase = (tick >> 1) & 63;
+    /* The colour phase advances at 25 Hz; avoid writing the identical
+     * Copper values twice. The scroller still moves every video frame. */
+    if (!(tick & 1)) {
+        const UWORD *band = band_frames + phase * LINES;
+        for (unsigned int y = 0; y < LINES; y++) {
+            *background[y] = band[y];
+            *foreground[y] = teal[8 + ((y + phase) & 7)];
         }
-        *background[y] = colour;
-        *foreground[y] = teal[8 + ((y + phase) & 7)];
     }
-    if (strip) {
+    if (shifted_strip) {
         unsigned int offset = scroll >> 3, shift = scroll & 7;
         for (unsigned int y = 0; y < 8; y++) {
-            const UBYTE *source = strip + y * STRIDE + offset;
-            UBYTE *one = display->BitMap.Planes[1] + (SCROLL_Y + y) * display->BitMap.BytesPerRow;
-            UBYTE *two = display->BitMap.Planes[2] + (SCROLL_Y + y) * display->BitMap.BytesPerRow;
-            for (unsigned int x = 0; x < 40; x++) {
-                UBYTE bits = shift ? (source[x] << shift) | (source[x + 1] >> (8 - shift)) : source[x];
-                one[x] = two[x] = bits;
+            const UBYTE *source = shifted_strip + shift * STRIP_BYTES + y * STRIDE + offset;
+            UWORD *one = (UWORD *)(display->BitMap.Planes[1] + (SCROLL_Y + y) * display->BitMap.BytesPerRow);
+            UWORD *two = (UWORD *)(display->BitMap.Planes[2] + (SCROLL_Y + y) * display->BitMap.BytesPerRow);
+            /* 68000 longword moves require only even alignment. Half the
+             * source windows can use ten direct longword copies per row. */
+            if (!(offset & 1)) {
+                const ULONG *words = (const ULONG *)source;
+                ULONG *left = (ULONG *)one, *right = (ULONG *)two;
+                for (unsigned int x = 0; x < 10; x++)
+                    *left++ = *right++ = *words++;
+            } else {
+                /* Odd source windows need byte loads to avoid an address error. */
+                for (unsigned int x = 0; x < 20; x++) {
+                    UWORD bits = (UWORD)source[0] << 8 | source[1];
+                    *one++ = *two++ = bits;
+                    source += 2;
+                }
             }
         }
         if (++scroll == period) scroll = 0;
@@ -148,8 +158,8 @@ int alf_splash_begin(struct Screen *screen, struct RastPort *rp)
     rect(12, 226, 296, 1, 5);
     text(79, 245, 3, "68000  /  COPPER  /  PURE AMIGA");
     alf_splash_status("OPENING USB");
-    /* Render a repeated message once. VBlank scrolls a 320x7 window through
-     * the strip with byte shifts, without calling graphics.library in IRQs. */
+    /* Render a repeated message once; prepare its eight bit alignments below.
+     * VBlank copies an aligned 320x8 window without variable bit shifts. */
     static const char message[] = "   A.L.F. IS RAIDING YOUR USB...   GREETINGS TO THE AMIGA SCENE!   "
         "CODE, COPPER AND FLOPPY DREAMS...   KEEP THE AMIGA ALIVE!   ";
     unsigned int length = sizeof(message) - 1;
@@ -170,6 +180,38 @@ int alf_splash_begin(struct Screen *screen, struct RastPort *rp)
         /* Only the first screen-width needs repeating for the wrap window. */
         Move(&text_port, period, rp->Font->tf_Baseline);
         Text(&text_port, (CONST_STRPTR)message, 54);
+    }
+    /* Prepare CPU work once in task context. Only the original text bitmap
+     * needs Chip RAM for Text(); CPU lookup/shift tables may use other RAM. */
+    if (strip) {
+        WaitBlit();  /* Text() must finish writing the source before CPU reads. */
+        shifted_strip = AllocMem(SHIFT_BYTES, MEMF_PUBLIC);
+        if (shifted_strip) {
+            unsigned int used = (period + 320 + 7) / 8 + 1;
+            for (unsigned int shift = 0; shift < 8; shift++) {
+                for (unsigned int y = 0; y < 8; y++) {
+                    const UBYTE *source = strip + y * STRIDE;
+                    UBYTE *dest = shifted_strip + shift * STRIP_BYTES + y * STRIDE;
+                    for (unsigned int x = 0; x < used; x++)
+                        dest[x] = (source[x] << shift) | (source[x + 1] >> (8 - shift));
+                }
+            }
+        }
+    }
+    band_frames = AllocMem(BAND_BYTES, MEMF_PUBLIC);
+    if (!band_frames) return 0;
+    for (unsigned int phase = 0; phase < 64; phase++) {
+        UWORD *row = band_frames + phase * LINES;
+        int centres[3] = {28 + wave[phase] / 2,
+                         55 + wave[(phase + 21) & 63], 83 + wave[(phase + 42) & 63] / 2};
+        for (unsigned int y = 0; y < LINES; y++) row[y] = 0x001;
+        for (unsigned int bar = 0; bar < 3; bar++) {
+            const UWORD *palette = bar == 0 ? teal : bar == 1 ? purple : blue;
+            for (int delta = -15; delta <= 15; delta++) {
+                int y = centres[bar] + delta;
+                if (y >= 0 && y < LINES) row[y] = palette[15 - (delta < 0 ? -delta : delta)];
+            }
+        }
     }
     if (!UCopperListInit(&copper, LINES * 3 + 3)) return 0;
     for (unsigned int y = 0; y < LINES; y++) {
@@ -206,6 +248,8 @@ void alf_splash_end(void)
         copper.FirstCopList = copper.CopList = 0;
     }
     if (strip) { FreeMem(strip, STRIP_BYTES); strip = 0; }
+    if (shifted_strip) { FreeMem(shifted_strip, SHIFT_BYTES); shifted_strip = 0; }
+    if (band_frames) { FreeMem(band_frames, BAND_BYTES); band_frames = 0; }
     display = 0;
 }
 

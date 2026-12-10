@@ -41,7 +41,7 @@ python3 tools/smoke_ui.py --probe
 python3 tools/smoke_ui.py --probe --kickstart .local/roms/kick37175.A500
 ```
 
-This emulator-only mode links the official transport. An ordinary ADF gives no Direct Access status: no selection may be sent, the original disk must remain readable and dismissing the error must restore the menu. It does not claim successful Gotek emulation. Startup uses the fixture explicitly; the official build always reads its USB catalog.
+This emulator-only mode links the official transport. An ordinary ADF gives no Direct Access status: no selection may be sent, the original disk must remain readable and dismissing the error must restore the menu. The same mode benchmarks 255 real pacing waits (without drive-pin pulses) with the splash active and inactive, and a real first-cylinder CRC. Fixed PAL A500 budgets catch animation-induced wait inflation and slow checksum loops. These are isolated CPU/wait timings, not end-to-end USB or successful game launch timings. It does not claim successful Gotek emulation. Startup uses the fixture explicitly; the official build always reads its USB catalog.
 
 ## Limits
 

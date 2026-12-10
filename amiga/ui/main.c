@@ -509,7 +509,13 @@ void ui_main(struct IOStdReq *boot_io)
     compact = alf_open_compact_font();
     if (compact) SetFont(rp, compact);
     SetDrMd(rp, JAM1);
+#ifdef ALF_UI_SMOKE
+    start = scanlines();
+#endif
     alf_splash_begin(screen, rp);
+#ifdef ALF_UI_SMOKE
+    ULONG splash_setup = scanlines() - start;
+#endif
 #ifdef ALF_EMULATOR
 #ifdef ALF_SPLASH_PREVIEW
     /* Explicit visual preview only: Enter/click dismisses, with no ROM key
@@ -532,7 +538,14 @@ void ui_main(struct IOStdReq *boot_io)
 #ifdef ALF_UI_SMOKE
         if (frame == 60 || frame == 180) {
             extern void alf_splash_break(struct BitMap *, ULONG, UWORD *);
-            alf_splash_break(rp->BitMap, frame, alf_splash_capture_palette());
+            alf_splash_break(rp->BitMap, frame == 60 ? splash_setup : frame, alf_splash_capture_palette());
+#ifdef ALF_EMULATOR_PROBE
+            if (frame == 60) {
+                ULONG measured = scanlines();
+                alf_smoke_seek_pacing();
+                alf_splash_break(rp->BitMap, scanlines() - measured, alf_splash_capture_palette());
+            }
+#endif
         }
 #endif
     }
@@ -550,6 +563,15 @@ void ui_main(struct IOStdReq *boot_io)
     init_rows();
     alf_splash_end();
     LoadRGB4(&screen->ViewPort, palette, 1 << DEPTH);
+#if defined(ALF_UI_SMOKE) && defined(ALF_EMULATOR_PROBE)
+    start = scanlines();
+    alf_smoke_seek_pacing();
+    alf_smoke_break(rp->BitMap, scanlines() - start);
+    start = scanlines();
+    uint32_t crc = alf_smoke_cylinder_crc();
+    alf_smoke_break(rp->BitMap, crc == UINT32_C(0xe32b3905) ? scanlines() - start : ~0UL);
+    start = scanlines();
+#endif
     draw_static();
 #ifdef ALF_UI_SMOKE
     /* Test-only scripted calls use the same input adapters and renderer.

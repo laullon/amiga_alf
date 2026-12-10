@@ -102,7 +102,9 @@ def run(kickstart, out=None, probe=False):
 
     stages = ['splash-early', 'splash-late', 'menu', 'selected', 'launch', 'dismiss', 'favourite', 'empty', 'mouse', 'scroll']
     if probe:
-        stages.insert(5, 'result')
+        stages.insert(1, 'splash-seek')
+        stages[3:3] = ['seek-idle', 'cylinder-crc']
+        stages.insert(stages.index('launch') + 1, 'result')
     scanlines = {}
     try:
         for stage in stages:
@@ -153,11 +155,22 @@ def run(kickstart, out=None, probe=False):
         if (out / 'splash-early-p1.bin').read_bytes() == (out / 'splash-late-p1.bin').read_bytes():
             raise RuntimeError('greetings scroller did not move')
         print('Verified animated Copper colours and moving scroller', flush=True)
-        scanlines.pop('splash-early')
+        scanlines['splash-setup'] = scanlines.pop('splash-early')
         scanlines.pop('splash-late')
         verify_frame_changes(out)
         measurements = {stage: round(count * 0.064, 3) for stage, count in scanlines.items()}
         (out / 'timing.json').write_text(json.dumps({'scanlines': scanlines, 'pal_ms': measurements}, indent=2) + '\n')
+        if probe:
+            # Fixed cycle-exact PAL A500 profile: these catch the prior
+            # multi-second animation wait and bitwise disk CRC regressions.
+            if not 1030 <= measurements['splash-seek'] <= 1450:
+                raise RuntimeError('splash seek pacing exceeded the PAL A500 budget')
+            if not 1030 <= measurements['seek-idle'] <= 1250:
+                raise RuntimeError('idle seek pacing is outside the expected safe interval')
+            if measurements['cylinder-crc'] > 400:
+                raise RuntimeError('cylinder CRC exceeded its PAL A500 budget')
+            for name in ['splash-setup', 'splash-seek', 'seek-idle', 'cylinder-crc', 'launch']:
+                print(f"Emulated {name}: {measurements[name]:.2f} ms", flush=True)
         print(f"Emulated PAL selection redraw: {measurements['selected']:.2f} ms", flush=True)
     finally:
         if process.poll() is None:

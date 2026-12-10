@@ -1,5 +1,7 @@
 """Compile and execute the runtime launcher's portable C payload core."""
 from pathlib import Path
+import ctypes
+import zlib
 import shutil
 import subprocess
 import tempfile
@@ -18,6 +20,22 @@ class NativeTests(unittest.TestCase):
                             str(ROOT / 'amiga/tests/test_da.c'), '-o', str(binary)],
                            check=True, capture_output=True, text=True)
             subprocess.run([str(binary)], check=True)
+
+    def test_disk_crc_matches_catalog_generator(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            library = Path(temporary) / 'adf_crc.so'
+            subprocess.run(['cc', '-shared', '-fPIC', '-std=c99', '-Wall', '-Wextra', '-Werror',
+                            '-I', str(ROOT / 'amiga/include'), str(ROOT / 'amiga/src/alf_adf.c'),
+                            '-o', str(library)], check=True, capture_output=True, text=True)
+            crc = ctypes.CDLL(str(library)).alf_adf_crc
+            crc.argtypes = [ctypes.c_void_p, ctypes.c_size_t]
+            crc.restype = ctypes.c_uint32
+            for size in [0, 1, 7, 255, 512, 1024, 22 * 512, 16384]:
+                data = bytes((i * 73 + (i >> 3)) & 255 for i in range(size))
+                # Include odd input alignment; 68000 must never need word loads here.
+                storage = ctypes.create_string_buffer(b'X' + data)
+                with self.subTest(size=size):
+                    self.assertEqual(crc(ctypes.byref(storage, 1), size), zlib.crc32(data))
 
     def test_direct_access_mfm_status(self):
         with tempfile.TemporaryDirectory() as temporary:
