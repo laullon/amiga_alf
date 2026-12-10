@@ -19,3 +19,9 @@ There are no standalone hardware diagnostics, boot-marker target disks, embedded
 ## Boundaries
 
 The target remains PAL A500/68000 with 1 MB RAM, no HDD and a Gotek as DF0. The framebuffer uses 30,720 bytes. Small catalogs can cache row tiles in Chip RAM; larger catalogs draw directly. The catalog is bounded to 64 records and 8 KiB. No game data, ROMs or artwork is compiled into the official launcher.
+
+## Loading splash
+
+`amiga/ui/splash.c` attaches an Intuition-compatible user Copper list during startup. The existing VBlank server calls a bounded animation tick before signalling the UI task. The tick updates only pre-bound Copper MOVE values and the eight-row greetings strip; it calls no OS functions, allocates nothing and does not start DMA. It continues while the task performs synchronous Direct Access/FAT reads. Task-context callbacks update the actual opening/reading/preparing labels.
+
+Before the library is drawn, animation is disabled, the user Copper list is detached and merged out, temporary buffers are freed, and the normal palette is restored. Allocation/binding failure leaves a static splash and does not prevent loading. A held splash and simulated read duration exist only in the emulator build. Starter ZIPs are rebuilt only when a release is requested.

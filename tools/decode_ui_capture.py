@@ -9,17 +9,18 @@ PALETTE_PATH = Path(__file__).resolve().parents[1] / 'amiga/ui/palette.inc'
 PALETTE = [int(value, 16) for value in PALETTE_PATH.read_text().strip().split(',')]
 
 
-def decode(prefix, output):
+def decode(prefix, output, raster_palette=None):
     planes = [Path(f'{prefix}-p{i}.bin').read_bytes() for i in range(3)]
     if any(len(plane) != 10240 for plane in planes):
         raise ValueError('expected three 10240-byte bitplanes (40 bytes x 256 rows)')
+    raster = struct.unpack('>2048H', Path(raster_palette).read_bytes()) if raster_palette else None
     rows = bytearray()
     for y in range(256):
         rows.append(0)
         for x in range(320):
             offset, mask = y * 40 + x // 8, 0x80 >> (x % 8)
             index = sum((1 << bit) for bit, plane in enumerate(planes) if plane[offset] & mask)
-            color = PALETTE[index]
+            color = raster[y * 8 + index] if raster else PALETTE[index]
             rows.extend((((color >> 8) & 15) * 17, ((color >> 4) & 15) * 17, (color & 15) * 17))
 
     def chunk(kind, data):

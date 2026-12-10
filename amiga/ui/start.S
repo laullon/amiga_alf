@@ -11,11 +11,16 @@ _start:
 /* Exec VERTB server. A1 points to the task, signal mask and frame count. */
         .globl _alf_vblank
 _alf_vblank:
+        movem.l d0-d7/a0-a6,-(sp)
+        move.l  a1,-(sp)
+        jsr     _alf_splash_tick
+        move.l  (sp)+,a1
         addq.l  #1,8(a1)
         move.l  4(a1),d0
         move.l  (a1),a1
         move.l  4.w,a6
         jsr     -324(a6)                /* exec.library Signal(task in A1, mask in D0) */
+        movem.l (sp)+,d0-d7/a0-a6
         moveq   #0,d0                   /* continue the VERTB server chain */
         rts
 
@@ -30,5 +35,18 @@ _alf_smoke_break:
         move.l  #15,-(sp)
         jsr     (0xf0ff60).l
         addq.l  #4,sp
+        rts
+
+/* Splash checkpoint adds the captured per-line palette in A2. */
+        .globl _alf_splash_break
+_alf_splash_break:
+        move.l  a2,-(sp)
+        move.l  8(sp),a0
+        move.l  12(sp),a1
+        move.l  16(sp),a2
+        move.l  #15,-(sp)
+        jsr     (0xf0ff60).l
+        addq.l  #4,sp
+        move.l  (sp)+,a2
         rts
 #endif

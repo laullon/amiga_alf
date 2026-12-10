@@ -43,6 +43,7 @@ void alf_reboot(void) __attribute__((noreturn));
 void alf_reboot_after_mount(void) __attribute__((noreturn));
 
 enum alf_catalog_read_result alf_df0_read_catalog(struct IOStdReq *boot_io, char *text,
-                                                 size_t capacity, size_t *length);
+                                                 size_t capacity, size_t *length,
+                                                 void (*on_reading)(void));
 
 #endif

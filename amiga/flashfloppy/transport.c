@@ -135,6 +135,7 @@ struct catalog_request {
     char *text;
     size_t capacity, *length;
     enum alf_catalog_read_result result;
+    void (*on_reading)(void);
 };
 
 struct da_window {
@@ -211,6 +212,7 @@ static enum probe_result read_status(uint16_t *words, struct alf_da_status *stat
                     result = PROBE_OK;
                     if (catalog) {
                         struct da_window window = {words, 0, status->command_count, 0};
+                        if (catalog->on_reading) catalog->on_reading();
                         catalog->result = alf_catalog_read(read_usb_sector, &window, ALF_CATALOG_FAT_NAME,
                                                            catalog->text, catalog->capacity, catalog->length);
                         break;
@@ -446,9 +448,10 @@ enum probe_result alf_probe_df0(struct IOStdReq *boot_io, struct alf_da_status *
 }
 
 enum alf_catalog_read_result alf_df0_read_catalog(struct IOStdReq *boot_io, char *text,
-                                                 size_t capacity, size_t *length)
+                                                 size_t capacity, size_t *length,
+                                                 void (*on_reading)(void))
 {
-    struct catalog_request request = {text, capacity, length, ALF_CATALOG_NOT_READ};
+    struct catalog_request request = {text, capacity, length, ALF_CATALOG_NOT_READ, on_reading};
     struct alf_da_status status;
     enum remount_result remount;
     enum swap_result swap;

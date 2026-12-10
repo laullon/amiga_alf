@@ -255,14 +255,14 @@ def read_game_catalog(path, maximum):
 
 
 def build(toolchain, emulator=False, smoke=False, probe=False,
-          catalog_name='ALFCAT.TXT', catalog_fixture=None):
+          catalog_name='ALFCAT.TXT', catalog_fixture=None, splash_preview=False):
     """Build the official launcher, or the same UI with emulator-only fixtures.
 
     Hardware always reads USB metadata and uses the verified game launch path.
     Emulator builds replace only the catalog/input fixture and optional launch
     backend; no sample game records or debugger traps enter the official ADF.
     """
-    if (smoke or probe or catalog_fixture) and not emulator:
+    if (smoke or probe or catalog_fixture or splash_preview) and not emulator:
         raise ValueError('--smoke, --probe and --catalog-fixture require --emulator')
     if not re.fullmatch(r'[A-Z0-9_]{1,8}\.TXT', catalog_name):
         raise ValueError('catalog name must be an uppercase 8.3 TXT name')
@@ -274,7 +274,7 @@ def build(toolchain, emulator=False, smoke=False, probe=False,
     common = [str(compiler), '-m68000', '-mcrt=nix13',
               f'-DALF_CATALOG_NAME="{catalog_name}"',
               f'-DALF_CATALOG_FAT_NAME="{catalog_name.split(".")[0].ljust(8)}TXT"']
-    sources = ['amiga/ui/model.c', 'amiga/ui/main.c', 'amiga/ui/compact_font.c',
+    sources = ['amiga/ui/model.c', 'amiga/ui/main.c', 'amiga/ui/compact_font.c', 'amiga/ui/splash.c',
                'amiga/src/alf_catalog.c']
     if emulator:
         target += '-emulator'
@@ -291,6 +291,11 @@ def build(toolchain, emulator=False, smoke=False, probe=False,
     if probe:
         common.append('-DALF_EMULATOR_PROBE')
         target += '-probe'
+    if splash_preview:
+        if smoke:
+            raise ValueError('--splash-preview cannot be combined with --smoke')
+        common.append('-DALF_SPLASH_PREVIEW')
+        target += '-preview'
     if smoke:
         common.append('-DALF_UI_SMOKE')
         target += '-smoke'
@@ -321,6 +326,7 @@ if __name__ == '__main__':
     parser.add_argument('--toolchain', type=Path,
                         default=Path(os.environ.get('ALF_TOOLCHAIN', DEFAULT_TOOLCHAIN)))
     parser.add_argument('--emulator', action='store_true', help='use local catalog fixture and simulated launch')
+    parser.add_argument('--splash-preview', action='store_true', help='emulator splash holds until Enter/click')
     parser.add_argument('--smoke', action='store_true', help='emulator-only scripted framebuffer checks')
     parser.add_argument('--probe', action='store_true', help='exercise real no-DA launch failure in emulator')
     parser.add_argument('--catalog-name', default='ALFCAT.TXT', help='USB root catalog filename')
@@ -328,6 +334,6 @@ if __name__ == '__main__':
     args = parser.parse_args()
     try:
         build(args.toolchain.resolve(), args.emulator, args.smoke, args.probe,
-              args.catalog_name, args.catalog_fixture)
+              args.catalog_name, args.catalog_fixture, args.splash_preview)
     except (OSError, ValueError, subprocess.CalledProcessError) as error:
         parser.exit(1, f'build-ui: {error}\n')

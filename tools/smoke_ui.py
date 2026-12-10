@@ -12,6 +12,7 @@ import select
 import struct
 import subprocess
 import time
+import tempfile
 from decode_ui_capture import decode
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -68,6 +69,8 @@ def run(kickstart, out=None, probe=False):
         '--console_debugger=1', '--uae_boot_rom_uae=full', '--ntsc_mode=0']
     process = subprocess.Popen(command, cwd=ROOT, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
                                stderr=subprocess.STDOUT)
+    captures = tempfile.TemporaryDirectory(prefix='alf-capture-', dir='/tmp')
+    capture_dir = Path(captures.name)
     pending = b''
     transcript = bytearray()
 
@@ -76,6 +79,10 @@ def run(kickstart, out=None, probe=False):
         deadline = time.monotonic() + 40
         while time.monotonic() < deadline:
             if pending.endswith(b'>'):
+                # FS-UAE's debugger truncates long command lines. Dump via a
+                # short temporary path, then retain files in the requested output.
+                for file in capture_dir.iterdir():
+                    (out / file.name).write_bytes(file.read_bytes())
                 result = pending.decode(errors='replace')
                 pending = b''
                 return result
@@ -89,12 +96,13 @@ def run(kickstart, out=None, probe=False):
         raise TimeoutError('no debugger prompt within 40 seconds')
 
     def send(command):
+        command = command.replace(str(out) + '/', str(capture_dir) + '/')
         process.stdin.write((command + '\n').encode())
         process.stdin.flush()
 
-    stages = ['menu', 'selected', 'launch', 'dismiss', 'favourite', 'empty', 'mouse', 'scroll']
+    stages = ['splash-early', 'splash-late', 'menu', 'selected', 'launch', 'dismiss', 'favourite', 'empty', 'mouse', 'scroll']
     if probe:
-        stages.insert(3, 'result')
+        stages.insert(5, 'result')
     scanlines = {}
     try:
         for stage in stages:
@@ -119,7 +127,15 @@ def run(kickstart, out=None, probe=False):
                 target = out / f'{stage}-p{i}.bin'
                 send(f'S {target} {address:x} {stride*rows:x}')
                 prompt()
-            decode(out / stage, out / f'alf-{stage}.png')
+            raster = None
+            if stage.startswith('splash-'):
+                pointers = re.findall(r'A2\s+([0-9A-Fa-f]{8})', state)
+                if not pointers or int(pointers[-1], 16) == 0:
+                    raise RuntimeError('splash Copper list did not bind')
+                raster = out / f'{stage}-palette.bin'
+                send(f'S {raster} {pointers[-1]} 1000')
+                prompt()
+            decode(out / stage, out / f'alf-{stage}.png', raster)
             print(f'Captured {stage}: live {stride*8}x{rows}, {depth} planes', flush=True)
             send('q' if stage == stages[-1] else 'g')
         process.wait(timeout=15)
@@ -132,6 +148,13 @@ def run(kickstart, out=None, probe=False):
             if outcome >> 16 or (outcome & 255) not in (6, 7) or ((outcome >> 8) & 255) != 1:
                 raise RuntimeError(f'unexpected no-DA launch result: {outcome:08x}')
             print('Verified no-DA failure, fresh boot read and no disk selection', flush=True)
+        if (out / 'splash-early-palette.bin').read_bytes() == (out / 'splash-late-palette.bin').read_bytes():
+            raise RuntimeError('Copper colours did not animate')
+        if (out / 'splash-early-p1.bin').read_bytes() == (out / 'splash-late-p1.bin').read_bytes():
+            raise RuntimeError('greetings scroller did not move')
+        print('Verified animated Copper colours and moving scroller', flush=True)
+        scanlines.pop('splash-early')
+        scanlines.pop('splash-late')
         verify_frame_changes(out)
         measurements = {stage: round(count * 0.064, 3) for stage, count in scanlines.items()}
         (out / 'timing.json').write_text(json.dumps({'scanlines': scanlines, 'pal_ms': measurements}, indent=2) + '\n')
@@ -145,6 +168,7 @@ def run(kickstart, out=None, probe=False):
                 process.kill()
                 process.wait()
         (out / 'smoke-transcript.txt').write_bytes(transcript)
+        captures.cleanup()
 
 
 if __name__ == '__main__':

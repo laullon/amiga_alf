@@ -12,6 +12,17 @@ python3 tools/run_ui.py --kickstart .local/roms/kick37175.A500
 
 The emulator profile boots `build/ALF-emulator.adf` without an HDD or Workbench. `emulator/catalog.txt` contains illustrative ALF3 records; it has no game files. An optional `--catalog-fixture path/to/catalog.txt` build argument replaces that fixture. Selection shows a simulated launch dialog. The official build has neither fixture fallback nor simulator dialog.
 
+## Copper Dreams preview
+
+![Native Copper Dreams splash captured from FS-UAE](screenshots/alf-splash.png)
+
+```sh
+python3 tools/build_ui.py --emulator --splash-preview
+python3 tools/run_ui.py --splash-preview
+```
+
+This explicit preview keeps the loading splash visible until Enter, Space or a mouse click. Its Copper bands and greetings scroller use the same native code as the runtime. Normal emulator builds simulate a six-second read; the official build has no minimum hold and closes the splash when loading/preparation finishes.
+
 ## Scripted screen checks
 
 ```sh
@@ -20,7 +31,7 @@ python3 tools/smoke_ui.py
 python3 tools/smoke_ui.py --kickstart .local/roms/kick37175.A500
 ```
 
-Eight checkpoints capture the actual live bitplanes after native input: menu, selection, launch modal, dismissal, favourite, empty favourites, mouse selection and scrolling. Pixel comparisons require selection changes to stay inside the two rows, dismissal to restore the previous frame, and favourite changes to repaint only their row. The smoke also requires delivery of the VBlank signal to the UI task. Captures and scanline timings stay under ignored `build/`.
+Two splash checkpoints capture the actual per-line Copper palette and moving text strip. The test requires both to change. Eight further checkpoints capture the actual live bitplanes after native input: menu, selection, launch modal, dismissal, favourite, empty favourites, mouse selection and scrolling. Pixel comparisons require selection changes to stay inside the two rows, dismissal to restore the previous frame, and favourite changes to repaint only their row. The smoke also requires delivery of the VBlank signal to the UI task. Captures and scanline timings stay under ignored `build/`.
 
 ## Runtime failure path
 

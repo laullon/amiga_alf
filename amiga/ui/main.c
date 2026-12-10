@@ -12,6 +12,7 @@
 #include <proto/graphics.h>
 #include <proto/intuition.h>
 #include "model.h"
+#include "splash.h"
 
 #include "../flashfloppy/transport.h"
 static struct alf_launch_target alf_game_targets[ALF_GAME_COUNT];
@@ -428,6 +429,12 @@ static void capture_frame(ULONG start)
 }
 #endif
 
+#ifndef ALF_EMULATOR
+static void catalog_reading(void)
+{
+    alf_splash_status("READING GAME LIST");
+}
+#endif
 static void load_usb_catalog(struct IOStdReq *boot_io)
 {
     size_t length = 0;
@@ -435,11 +442,6 @@ static void load_usb_catalog(struct IOStdReq *boot_io)
     enum alf_catalog_read_result result;
     int count, i;
 
-    box(0, 0, 320, 256, INK);
-    logo();
-    label(106, 22, WHITE, "AMIGA GAME LIBRARY");
-    label(8, 77, MINT, "READING " ALF_CATALOG_NAME " FROM USB");
-    WaitBlit();
 #ifdef ALF_EMULATOR
 #include "alf_catalog_emulator.inc"
     result = ALF_CATALOG_READ;
@@ -448,7 +450,7 @@ static void load_usb_catalog(struct IOStdReq *boot_io)
     (void)boot_io;
 #else
     text = catalog_text;
-    result = alf_df0_read_catalog(boot_io, catalog_text, sizeof(catalog_text), &length);
+    result = alf_df0_read_catalog(boot_io, catalog_text, sizeof(catalog_text), &length, catalog_reading);
 #endif
     switch (result) {
     case ALF_CATALOG_READ: break;
@@ -507,8 +509,37 @@ void ui_main(struct IOStdReq *boot_io)
     compact = alf_open_compact_font();
     if (compact) SetFont(rp, compact);
     SetDrMd(rp, JAM1);
-    LoadRGB4(&screen->ViewPort, palette, 1 << DEPTH);
+    alf_splash_begin(screen, rp);
+#ifdef ALF_EMULATOR
+#ifdef ALF_SPLASH_PREVIEW
+    /* Explicit visual preview only: Enter/click dismisses, with no ROM key
+     * injection. The runtime has no artificial minimum splash duration. */
+    alf_splash_status("PRESS ENTER TO OPEN LIBRARY");
+    int dismissed = 0;
+    while (!dismissed) {
+        WaitTOF();
+        while ((message = (struct IntuiMessage *)GetMsg(window->UserPort))) {
+            if ((message->Class == IDCMP_RAWKEY && (message->Code == 0x44 || message->Code == 0x40))
+                || (message->Class == IDCMP_MOUSEBUTTONS && message->Code == SELECTDOWN)) dismissed = 1;
+            ReplyMsg((struct Message *)message);
+        }
+    }
+#else
+    /* A finite simulated read makes the emulator fixture's load visible. */
+    for (unsigned int frame = 0; frame < 300; frame++) {
+        WaitTOF();
+        if (frame == 150) alf_splash_status("READING GAME LIST");
+#ifdef ALF_UI_SMOKE
+        if (frame == 60 || frame == 180) {
+            extern void alf_splash_break(struct BitMap *, ULONG, UWORD *);
+            alf_splash_break(rp->BitMap, frame, alf_splash_capture_palette());
+        }
+#endif
+    }
+#endif
+#endif
     load_usb_catalog(boot_io);
+    alf_splash_status("PREPARING LIBRARY");
     alf_ui_init(&ui);
     CopyMem(&ui, &displayed, sizeof(displayed));
     remember_favourites();
@@ -517,6 +548,8 @@ void ui_main(struct IOStdReq *boot_io)
     start = scanlines();
 #endif
     init_rows();
+    alf_splash_end();
+    LoadRGB4(&screen->ViewPort, palette, 1 << DEPTH);
     draw_static();
 #ifdef ALF_UI_SMOKE
     /* Test-only scripted calls use the same input adapters and renderer.
