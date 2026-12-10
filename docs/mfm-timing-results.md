@@ -236,6 +236,7 @@ while recording this evidence.
 
 The [completed scanner and parser update](scanner-parser-optimization.md)
 moves the remaining sync/ID/ID-CRC path into assembler and reduces native
-full-catalog parsing from 10.47 to 7.08 seconds. Its ADF is copied and ejected;
-its real-Amiga result remains pending. The 79.24-second ledger above continues
+full-catalog parsing from 10.47 to 7.08 seconds. Its ADF was copied and ejected;
+its [real-Amiga result](scanner-parser-optimization.md#real-amiga-result-6446-seconds)
+is now 64.46 seconds with the same counters and zero recorded failures. The 79.24-second ledger above continues
 to describe the earlier image, not the new build.

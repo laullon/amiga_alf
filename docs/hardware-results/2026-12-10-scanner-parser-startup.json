@@ -1,0 +1,62 @@
+{
+  "date": "2026-12-10",
+  "kind": "physical hardware startup, user-supplied photographs",
+  "source_commit_attributed": "29bc154",
+  "adf_sha256_at_deployment": "42aaec8b63e2cb2561ca3312b6c2af9450eb7159c64ba3af1f78f38ab101abd6",
+  "catalog_sha256_at_deployment": "f52b360d01e14cbe883c1393d24fc89fa5d35ed55df72bc2e650e79033d4b2d4",
+  "evidence_files": [
+    "B04C014D-6258-45B9-BF7E-26DB1FB569C9.heic",
+    "8F4EFFA4-3B09-420D-BEB5-0F2289E526AE.heic"
+  ],
+  "tick_ms": 20,
+  "total_ticks": 3223,
+  "phase_ticks": {
+    "other_remainder": 0,
+    "splash_setup": 32,
+    "fresh_boot_read": 15,
+    "disk_ownership": 13,
+    "motor_wait": 32,
+    "seek_to_255": 67,
+    "command_encode": 37,
+    "command_dma": 111,
+    "ack_settle": 128,
+    "status_capture": 915,
+    "status_decode": 70,
+    "data_capture": 931,
+    "data_decode": 359,
+    "parser": 378,
+    "seek_to_zero": 68,
+    "restore_verify": 40,
+    "model_splash_end": 15,
+    "first_menu_draw": 12
+  },
+  "counters": {
+    "mbr_superfloppy": 1,
+    "partition_bpb": 1,
+    "root_sectors": 2,
+    "fat_sectors": 6,
+    "file_sectors": 438,
+    "total_requests": 448,
+    "set_lba_attempts": 64,
+    "capture_cache_hits": 384,
+    "capture_cache_misses": 64,
+    "status_captures": 65,
+    "data_captures": 64,
+    "dma_timeouts": 0,
+    "ack_retries": 0,
+    "decode_failures": 0,
+    "command_dma_starts": 64,
+    "steps_out": 255,
+    "steps_back": 255,
+    "parser_input_bytes": 224021
+  },
+  "limits": [
+    "One reported run; PAL seconds use the existing 20 ms nominal conversion.",
+    "Build and catalog hashes are attributed from the immediately preceding verified deployment; hashes are not displayed in these photos.",
+    "Kickstart version and exact memory layout were not identified by these photos.",
+    "The menu game count, game launch, disk swaps and return behavior are not visible in these photos.",
+    "The previous 79.24-second record uses the same nominal PAL timing boundaries and has identical counters; this is one new run, not a repeatability study.",
+    "Capture buckets include synchronization, DMA and scheduler wait; decode buckets combine scanning, validation, extraction and copy."
+  ],
+  "comparison_record": "2026-12-10-library-startup.json"
+}

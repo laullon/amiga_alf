@@ -496,3 +496,28 @@ Games and firmware were not changed. The starter ZIP retains its prior hash.
 Safely ejected disk16 and confirmed the mount disappeared. The new physical
 result is pending: capture both F10 pages before Play, compare the 79.24-second
 baseline, then launch a familiar game and confirm Load Startup/reset return.
+
+## 2026-12-10 — Record the scanner/parser hardware result
+
+The user supplied two HEIC photos of the F10 startup reports. Read them through
+local PNG previews, magnified the numeric column, and transcribed all phases
+and counters into a [structured record](hardware-results/2026-12-10-scanner-parser-startup.json).
+Verified all 18 phases sum exactly to 64.46 s / 3,223 PAL ticks. Counter totals,
+438 sectors for 224,021 bytes, cache hits/misses, initial status plus 64 ACKs
+and the two-frame per-command settle all reconcile. Every counter equals the
+previous 79.24-second run, including zero DMA timeouts, ACK retries and decode
+failures. Source images and EXIF data remain local.
+
+Status decode fell 4.92 to 1.40 s, data decode 15.22 to 7.18 s, and parsing
+10.66 to 7.56 s. These CPU phases explain 14.66 s of the 14.78 s total saving;
+captures differ by +0.02 s and the remaining phases by -0.14 s. Recorded the
+complete [before/after interpretation](scanner-parser-optimization.md#real-amiga-result-6446-seconds),
+including attribution of the build/catalog to the verified preceding copy,
+unknown physical ROM/RAM layout and unconfirmed menu count/game launch/return.
+This is one startup result, not repeatability or broad compatibility evidence.
+
+Capture waits are now 36.92 s, about 57.3% of total. Reducing transferred catalog
+data and separately qualifying fast decrunching is the next major candidate.
+Compression remains outside the official runtime. No code change, firmware
+update, USB write, emulator run or starter ZIP rebuild was made while recording
+these photos.

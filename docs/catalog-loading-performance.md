@@ -1,6 +1,6 @@
 # Catalog loading investigation — 2026-12-10
 
-Status: compression prototypes remain separate; the [first MFM assembler kernels and timing ledger](mfm-timing-results.md) are implemented. The first real-Amiga run reports 79.24 seconds with zero recorded transport failures.
+Status: compression prototypes remain separate; the [first MFM assembler kernels and timing ledger](mfm-timing-results.md) are implemented. The first real-Amiga run reported 79.24 seconds; the completed scanner/parser update now reports 64.46 seconds, with unchanged counters and zero recorded transport failures.
 
 The user measured **160 seconds from the Copper Dreams splash to the library** with the full catalog. This excludes the initial Gotek directory scan before the Amiga launcher starts. That earlier deployed source was `69b9076`; its catalog is 224,021 bytes, 3,145 records and at least 55 aligned 4 KiB Direct Access windows. No game images are fingerprinted during this load: the mounted game is checked only after Play.
 
@@ -74,6 +74,14 @@ The [follow-up implementation](scanner-parser-optimization.md) completes the
 bounded assembly scanner/ID CRC and adds one-pass field/numeric/newline helpers
 for the ALF3 parser. Final native parsing is 7.075 seconds against 10.465 seconds
 for the frozen old parser on the same full catalog. All records match. The
-updated ADF is on the USB and ejected; compare its hardware F10 pages against
-the 79.24-second baseline before attributing an overall saving. Capture length,
+updated ADF was verified on the USB and ejected; its hardware F10 pages now
+report 64.46 seconds against the 79.24-second baseline. Capture length,
 transaction rules and compression are unchanged.
+
+The [new hardware comparison](scanner-parser-optimization.md#real-amiga-result-6446-seconds)
+saves 14.78 s overall: 11.56 s in scanning/decoding and 3.10 s in parsing,
+with the remaining phases accounting for 0.12 s net. All 448 sector requests,
+64 LBA selections and 129 captures remain; errors/retries are zero. Capture
+waits total 36.92 s / 57.3% of startup. Reducing transferred data is now the
+largest next candidate; existing compression prototypes still need runtime
+integration and separate CPU/physical validation.

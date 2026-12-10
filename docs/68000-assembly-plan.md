@@ -143,5 +143,5 @@ Do not flash firmware for this plan. A future requested hardware build will be c
 
 The [scanner/parser follow-up](scanner-parser-optimization.md) completes the
 remaining scan/ID work and documents the current native parser improvement.
-Its real hardware test is pending; the earlier 79.24-second ledger remains
-the measured comparison baseline.
+Its first hardware startup is now 64.46 seconds against the earlier
+79.24-second comparison baseline. Broader hardware qualification remains open.

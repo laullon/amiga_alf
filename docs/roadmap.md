@@ -93,5 +93,6 @@ broader qualification and a genuinely fast loading time remain open.
 The [completed scanner/parser update](scanner-parser-optimization.md) is now
 implemented and natively checked on KS1.3: 23 host tests, complete-record
 comparison, malformed helper inputs, ABI gates and full-library UI. It is
-deployed for the next physical comparison. Compression, additional ROM/memory
-coverage and this build's hardware game-launch/return confirmation remain open.
+now measured at 64.46 seconds on the real Amiga against 79.24 seconds, with
+unchanged counters and no recorded transport errors. Compression, additional
+ROM/memory coverage and hardware game-launch/return confirmation remain open.

@@ -1,8 +1,8 @@
 # Completed MFM scanner and parser optimization — 2026-12-10
 
-Status: built, checked natively on KS1.3 with the full catalog, copied to the
-Gotek USB and safely ejected. The real-Amiga result for this image is pending.
-Compare against the previous [79.24-second hardware ledger](mfm-timing-results.md#first-real-amiga-catalog-result).
+Status: native checks passed, and the real-Amiga startup report now measures
+64.46 seconds with unchanged counters and zero recorded transport failures.
+Game launch/return for this image remains unconfirmed. Compare against the previous [79.24-second hardware ledger](mfm-timing-results.md#first-real-amiga-catalog-result).
 
 ## MFM scanner
 
@@ -127,4 +127,62 @@ succeeded, and the USB mount disappeared. Local copy metadata is retained in
 
 The approximately 37 seconds of physical captures in the previous run remain
 a separate cost. This change does not implement compression or shorten a
-capture. Record the new hardware ledger before assigning end-to-end gains.
+capture. The resulting hardware ledger is recorded below.
+
+## Real-Amiga result: 64.46 seconds
+
+The user supplied the timing and counter photos after testing this image.
+Converted local HEIC previews and magnified the numeric column for transcription;
+the originals and EXIF metadata remain local. The structured
+[hardware record](hardware-results/2026-12-10-scanner-parser-startup.json)
+contains all phases, counters and evidence filenames.
+
+| Exclusive phase | Previous hardware run | New hardware run |
+| --- | ---: | ---: |
+| Other / remainder | 0.00 s | 0.00 s |
+| Splash setup | 0.64 s | 0.64 s |
+| Fresh boot read | 0.30 s | 0.30 s |
+| Disk ownership | 0.26 s | 0.26 s |
+| Motor wait | 0.64 s | 0.64 s |
+| Seek to 255 | 1.38 s | 1.34 s |
+| Command encode | 0.84 s | 0.74 s |
+| Command DMA | 2.26 s | 2.22 s |
+| ACK settle | 2.56 s | 2.56 s |
+| Status capture | 18.30 s | 18.30 s |
+| Status decode | 4.92 s | 1.40 s |
+| Data capture | 18.60 s | 18.62 s |
+| Data decode | 15.22 s | 7.18 s |
+| Parser | 10.66 s | 7.56 s |
+| Seek to zero | 1.34 s | 1.36 s |
+| Restore / verify | 0.78 s | 0.80 s |
+| Model / splash end | 0.30 s | 0.30 s |
+| First menu draw | 0.24 s | 0.24 s |
+| **Total** | **79.24 s** | **64.46 s** |
+
+Every phase sums exactly to the displayed total, 3,223 PAL ticks. All counters
+are identical to the previous run: 1 MBR, 1 BPB, 2 root, 6 FAT and 438 file
+reads (448 total); 64 SET_LBA attempts/command starts; 384 capture-cache hits
+and 64 misses; 65 status captures and 64 data captures; 255 steps each way;
+224,021 parser-input bytes. DMA timeouts, ACK retries and decode failures are
+all zero. Counter sums, file-sector rounding and the two-frame ACK settle
+also reconcile exactly.
+
+The 14.78-second reduction is about 18.7%. Scan/decode phases save 11.56 s
+and parsing saves 3.10 s: together they explain 14.66 s of the total change.
+Captures differ by only 0.02 s, and the other phases improve by 0.14 s. This
+supports the intended CPU improvements on the same recorded workload rather
+than an explanation based on fewer transfers or avoided retries. Individual
+quantized phases and run-to-run variation still limit finer attribution.
+
+Capturing now consumes 36.92 s, about 57.3% of the total. Scan/decode is 8.58 s,
+parsing 7.56 s, and other phases 11.40 s. The next large candidate is reducing
+transferred catalog data, with a separately measured fast decrunch path.
+Compression is still unimplemented in the official loader; no lower load-time
+promise follows from the earlier isolated compression experiments.
+
+These photos establish a startup/transport result, not a complete hardware
+qualification. Build/catalog hashes are attributed from the immediately
+preceding verified deployment; hashes, physical Kickstart/RAM layout, menu
+count and game-launch/return behavior are not independently visible in the
+two report pages. No runtime, USB or firmware changes or additional emulator
+runs were made while recording this evidence. The starter ZIP is unchanged.
