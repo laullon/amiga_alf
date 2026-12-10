@@ -521,3 +521,53 @@ data and separately qualifying fast decrunching is the next major candidate.
 Compression remains outside the official runtime. No code change, firmware
 update, USB write, emulator run or starter ZIP rebuild was made while recording
 these photos.
+
+## 2026-12-10 — Implement compressed loading and the 68000 decruncher
+
+The user requested production compression and a real-Amiga test. Selected ALZ1
+independent 16 KiB LZ4 blocks with exact lengths and raw block CRC, retaining
+ALF3 as the decoded record grammar. The current USB file becomes ALFCAT.BIN,
+with no plaintext fallback or multiple user formats. JSON remains editable.
+Recorded [ADR 0011](adr/0011-compressed-catalog.md), format, source specification,
+constraints and evidence in the [compression report](compressed-catalog.md).
+
+Wrote a deterministic package-free Python compressor, portable reference and
+stream state machine, bounded 68000 decruncher/alignment-safe copies and block
+CRC using the shared immutable game table. Game CRC behavior, protocol checks,
+freshness and drive timing remain unchanged. Scratch buffers total 32,848 bytes
+plus metadata; no whole expanded catalog or prior-block dictionary is retained.
+Each block is checked before parsing, with exact total/block/end validation.
+F10 ledger version 2 adds unpack/CRC phases and compressed-byte/block counters.
+
+All 28 host tests passed, including independent liblz4 decoding, malicious and
+truncated input, stream boundaries, capacity, CRC-before-parser, maximum size
+and existing regressions. ASan/UBSan passed container truncations/mutations and
+10,000 decoder fuzz cases. Native KS1.3/1 MB checks cover overlap offsets 1–4,
+alignment combinations, canaries, CRC vectors and saved registers/stack.
+The complete 3,145-record catalog matches the old parser's record CRC. Checked
+scratch plus records/splash plus the real DMA-sized Chip allocation together.
+UI/failure recovery and animation passed. No KS2.04 run was made.
+
+The packed pipeline took 13.362240 s including framing/copy, decrunch, CRC and
+current parsing; exclusive buckets were about 2.52/3.52/6.90 s for the three
+CPU phases. Reference timing is old parsing only, not a prior compressed load.
+A first C stream-copy loop measured 14.873 s overall; an alignment-safe assembly
+copy removed repeated structure reload overhead. Full-library size is 126,977
+bytes / 249 file sectors / 14 blocks, versus 224,021 bytes / 438 sectors before.
+No physical total is yet claimed.
+
+## 2026-12-10 — Deploy the compressed catalog and matching ADF
+
+The user connected the USB. Backed up the current 64.46-second ADF, text catalog
+and configuration locally under `.local/usb-config-backups/20261210-compressed-catalog-164641/`.
+Installed root ALFCAT.BIN first, then replaced only ALF/ALF.ADF. Reread both;
+host decompression matches every prior catalog byte. ADF SHA-256 is
+`5ba012acc6449711b717e7be70f006275d2d8800d21577b1b79989336172964c`;
+BIN SHA-256 is `31e29114dc5b0d7af2b46a26ed6610cd52be7b310d6f96c33d2f34b372904e4a`.
+Archived the old root text file under FFBACKUP/ALFDEV/20261210-compressed-catalog-164641/ALFCAT.TXT
+after verification. FF.CFG and both startup files remained identical; no games
+or firmware were modified. The starter ZIP remains byte-identical and was not
+rebuilt. Safely ejected disk16 and confirmed the mount disappeared. Rollback
+restores the prior ADF and TXT together. Next: capture both F10 pages before
+Play, confirm 3,145 games, 14 verified blocks, matching expanded bytes and fewer
+transfers, then test a familiar game and Load Startup/reset return.

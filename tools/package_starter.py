@@ -16,6 +16,7 @@ import zipfile
 
 from build_ui import ROOT, checksum
 from write_catalog import catalog_text
+from packed_catalog import pack_catalog
 
 FF_REV = '830edcda740a1582d3dc76e0ee774b71ad400053'
 FW_SHA = '85108b6354e8d650bd02310cba7ffcf38817291b906da471f12092044736aa83'
@@ -57,7 +58,7 @@ def package(upstream, output):
                             'genre': 'ACTION', 'year': 2013 if short == 'SOLIDGLD' else 2018})
         manifest = directory / 'catalog.json'
         manifest.write_text(json.dumps({'directory': str(directory), 'games': records}))
-        add('USBROOT/ALFCAT.TXT', catalog_text(manifest))
+        add('USBROOT/ALFCAT.BIN', pack_catalog(catalog_text(manifest).encode('ascii')))
         add('USBROOT/catalog.json', json.dumps({'directory': 'ALF', 'games': records}, indent=2) + '\n')
 
     launcher = (ROOT / 'build/ALF.adf').read_bytes()
@@ -106,7 +107,7 @@ def package(upstream, output):
     add('BUILD-INFO.json', json.dumps({'preview': 'starter-preview-2', 'alf_revision': revision,
         'flashfloppy_revision': FF_REV, 'firmware_target': 'STM32F105/Shugart',
         'launcher_sha256': digest(launcher), 'firmware_sha256': digest(firmware),
-        'catalog': 'ALFCAT.TXT/ALF3', 'hardware_retest': 'pending for latest launcher changes'}, indent=2) + '\n')
+        'catalog': 'ALFCAT.BIN/ALZ1', 'hardware_retest': 'pending for latest launcher changes'}, indent=2) + '\n')
     add('SHA256SUMS.txt', ''.join(f'{digest(data)}  {name}\n' for name, data in sorted(files.items())))
     output.parent.mkdir(parents=True, exist_ok=True)
     with zipfile.ZipFile(output, 'w', compression=zipfile.ZIP_DEFLATED) as archive:

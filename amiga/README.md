@@ -34,3 +34,10 @@ The [completed scanner/parser report](../docs/scanner-parser-optimization.md)
 describes the current implementation and comparison. `tests/catalog_reference.c`
 is a frozen old ALF3 parser for differential tests; both parsers use the same
 format. Test-only references and corpus data never enter the official ADF.
+
+## Compressed USB catalog
+
+`src/alf_packed.c` streams ALZ1 into the existing ALF3 grammar; `src/alf_lz4.c`
+is the checked codec bridge/portable test path. `asm/lz4_68000.S` supplies the
+native decrunch/copy/block-CRC loops. The runtime reads root `ALFCAT.BIN` only.
+See the [format, validation and deployment report](../docs/compressed-catalog.md).

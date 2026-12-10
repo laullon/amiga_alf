@@ -17,7 +17,7 @@ void alf_profile_begin(uint32_t (*clock)(void), uint32_t kind)
     read_clock = clock;
     current = ALF_P_OTHER;
     started = previous = clock();
-    alf_metrics.version = 1;
+    alf_metrics.version = 2;
     alf_metrics.kind = kind; /* 0=startup, 1=last launch attempt */
     alf_metrics.running = 1;
 }

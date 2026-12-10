@@ -15,6 +15,7 @@
 #include "model.h"
 #include "splash.h"
 #include "alf_profile.h"
+#include "alf_packed.h"
 static uint32_t profile_clock(void);
 static int diagnostic_key(UWORD code);
 static unsigned int diagnostic_page;
@@ -324,14 +325,14 @@ static int diagnostic_key(UWORD code)
         "MOTOR WAIT", "SEEK TO 255", "COMMAND ENCODE", "COMMAND DMA",
         "ACK SETTLE", "STATUS CAPTURE", "STATUS DECODE", "DATA CAPTURE",
         "DATA DECODE", "PARSER", "SEEK TO ZERO", "RESTORE / VERIFY",
-        "MODEL / SPLASH END", "FIRST MENU DRAW"
+        "MODEL / SPLASH END", "FIRST MENU DRAW", "LZ4 DECRUNCH", "BLOCK CRC32"
     };
     static const char *const counters[ALF_C_COUNT] = {
         "MBR / SUPERFLOPPY", "PARTITION BPB", "ROOT SECTORS", "FAT SECTORS",
         "FILE SECTORS", "TOTAL REQUESTS", "SET LBA ATTEMPTS", "CAPTURE CACHE HITS",
         "CAPTURE CACHE MISSES", "STATUS CAPTURES", "DATA CAPTURES", "DMA TIMEOUTS",
         "ACK RETRIES", "DECODE FAILURES", "COMMAND DMA STARTS", "STEPS OUT",
-        "STEPS BACK", "PARSER INPUT BYTES"
+        "STEPS BACK", "PARSER INPUT BYTES", "COMPRESSED INPUT BYTES", "VERIFIED BLOCKS"
     };
     if (code == 0x59 && !ui.modal) diagnostic_page = (diagnostic_page + 1) % 3;
     else if (diagnostic_page && code == 0x45) diagnostic_page = 0;
@@ -339,9 +340,9 @@ static int diagnostic_key(UWORD code)
     if (!diagnostic_page) { draw_static(); return 1; }
     box(0, 0, 320, 256, INK);
     label(8, 15, WHITE, alf_metrics.kind ? "LAST LAUNCH" : "LIBRARY STARTUP");
-    label(8, 29, WHITE, diagnostic_page == 1 ? "EXCLUSIVE SECONDS (20MS TICKS)" : "TRANSPORT COUNTERS");
+    label(8, 29, WHITE, diagnostic_page == 1 ? "EXCLUSIVE SECONDS / 20MS" : "TRANSPORT COUNTERS");
     for (unsigned int i = 0; i < (diagnostic_page == 1 ? ALF_P_COUNT : ALF_C_COUNT); i++) {
-        int y = 44 + i * 10;
+        int y = 44 + i * 9;
         label(8, y, MUTED, diagnostic_page == 1 ? phases[i] : counters[i]);
         if (diagnostic_page == 1) elapsed_label(236, y, alf_metrics.ticks[i]);
         else number(248, y, MINT, alf_metrics.count[i]);
@@ -523,22 +524,29 @@ static void load_usb_catalog(struct IOStdReq *boot_io)
 
 #ifdef ALF_EMULATOR
 #include "alf_catalog_emulator.inc"
-    unsigned int parse_parent = alf_profile_enter(ALF_P_PARSE);
 #if defined(ALF_UI_SMOKE) && defined(ALF_EMULATOR_PROBE)
-    result = alf_catalog_smoke(&parser, (const uint8_t *)fixture, sizeof(fixture) - 1,
+    result = alf_catalog_smoke(&parser, fixture, sizeof(fixture),
                                 scanlines, rp->BitMap) ? ALF_CATALOG_INVALID : ALF_CATALOG_READ;
 #else
-    result = alf_catalog_feed(&parser, (const uint8_t *)fixture, sizeof(fixture) - 1)
-        ? ALF_CATALOG_INVALID : ALF_CATALOG_READ;
+    struct alf_packed_stream *packed = AllocMem(sizeof(*packed), MEMF_PUBLIC);
+    if (!packed) { catalog_error = "NOT ENOUGH MEMORY FOR CATALOG"; return; }
+    alf_packed_begin(packed, &parser);
+    result = ALF_CATALOG_READ;
+    for (size_t at = 0; at < sizeof(fixture); at += 512) {
+        size_t take = sizeof(fixture)-at < 512 ? sizeof(fixture)-at : 512;
+        alf_metrics.count[ALF_C_INPUT_BYTES] += take;
+        if (alf_packed_feed(packed, fixture+at, take)) { result = ALF_CATALOG_INVALID; break; }
+    }
+    if (alf_packed_finish(packed)) result = ALF_CATALOG_INVALID;
+    FreeMem(packed, sizeof(*packed));
 #endif
-    alf_metrics.count[ALF_C_BYTES] += sizeof(fixture) - 1;
-    alf_profile_leave(parse_parent);
     (void)boot_io;
 #else
     result = alf_df0_read_catalog(boot_io, &parser, catalog_reading);
 #endif
     switch (result) {
     case ALF_CATALOG_READ: break;
+    case ALF_CATALOG_MEMORY: catalog_error = "NOT ENOUGH MEMORY FOR CATALOG"; return;
     case ALF_CATALOG_INVALID: catalog_error = "INVALID " ALF_CATALOG_NAME; return;
     case ALF_CATALOG_NOT_READ: catalog_error = "FLASHFLOPPY DID NOT REPLY"; return;
     case ALF_CATALOG_MISSING: catalog_error = ALF_CATALOG_NAME " MISSING FROM USB ROOT"; return;

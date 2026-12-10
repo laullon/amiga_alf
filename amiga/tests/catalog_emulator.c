@@ -4,7 +4,14 @@
  * Allocation, clearing, comparison CRCs and debugger output are not timed.
  */
 #include "alf_catalog.h"
+#include "alf_packed.h"
+#include "alf_profile.h"
+#include <exec/memory.h>
+#include <proto/exec.h>
 #include "alf_adf.h"
+int alf_lz4_reference_decode(const uint8_t *, uint32_t, uint8_t *, uint32_t);
+int alf_lz4_smoke(void);
+int alf_smoke_catalog_memory(void);
 void alf_reference_catalog_begin(struct alf_catalog_parser *, struct alf_catalog_game *, size_t);
 int alf_reference_catalog_feed(void *, const uint8_t *, size_t);
 int alf_reference_catalog_finish(struct alf_catalog_parser *);
@@ -78,40 +85,60 @@ static int malformed_and_abi(void)
         || alf_mfm_abi_check((void (*)(void))alf_catalog_find_lf_68000, (uint32_t)newline, 0, 0, 0)) return __LINE__;
     return 0;
 }
+static unsigned int be16(const uint8_t *p) { return ((unsigned int)p[0] << 8) | p[1]; }
 int alf_catalog_smoke(struct alf_catalog_parser *parser, const uint8_t *bytes, size_t length,
                        uint32_t (*clock)(void), void *bitmap)
 {
     struct alf_catalog_parser old;
+    struct alf_packed_stream *stream = 0;
     int count;
     uint32_t start;
-    result.magic = 0x43415431; /* CAT1 */
+    result.magic = 0x43415431; /* before=old parser only, after=complete packed pipeline */
     result.failure = malformed_and_abi();
+    if (!result.failure) result.failure = alf_lz4_smoke();
     if (result.failure) goto done;
+    stream = AllocMem(sizeof(*stream), MEMF_PUBLIC);
+    if (!stream || !alf_smoke_catalog_memory()) { result.failure = __LINE__; goto done; }
     clear_records(parser);
-    start = clock();
     alf_reference_catalog_begin(&old, parser->games, parser->capacity);
-    for (size_t at = 0; at < length; at += 512) {
-        size_t take = length - at < 512 ? length - at : 512;
-        if (alf_reference_catalog_feed(&old, bytes + at, take)) { result.failure = __LINE__; goto done; }
+    result.before = 0;
+    size_t position = 12;
+    if (length < 12) { result.failure = __LINE__; goto done; }
+    /* Decode each reference block outside the old-parser timer. This is a
+     * parser baseline, not a prior compressed product. No full text copy. */
+    for (unsigned int block = 0; block < be16(bytes+10); block++) {
+        if (length-position < 8) { result.failure = __LINE__; goto done; }
+        unsigned int raw = be16(bytes+position), packed = be16(bytes+position+2);
+        position += 8;
+        if (packed > length-position || alf_lz4_reference_decode(bytes+position, packed, stream->output, raw)) {
+            result.failure = __LINE__; goto done;
+        }
+        start = clock();
+        int invalid = alf_reference_catalog_feed(&old, stream->output, raw);
+        result.before += clock()-start;
+        if (invalid) { result.failure = __LINE__; goto done; }
+        position += packed;
     }
-    count = alf_reference_catalog_finish(&old);
-    result.before = clock() - start;
-    if (count < 1) { result.failure = __LINE__; goto done; }
+    start = clock(); count = alf_reference_catalog_finish(&old); result.before += clock()-start;
+    if (count < 1 || position != length) { result.failure = __LINE__; goto done; }
     result.records = count;
     result.before_crc = alf_adf_crc((const uint8_t *)parser->games, count * sizeof(*parser->games));
     clear_records(parser);
     start = clock();
     alf_catalog_begin(parser, parser->games, parser->capacity);
+    alf_packed_begin(stream, parser);
     for (size_t at = 0; at < length; at += 512) {
-        size_t take = length - at < 512 ? length - at : 512;
-        if (alf_catalog_feed(parser, bytes + at, take)) { result.failure = __LINE__; goto done; }
+        size_t take = length-at < 512 ? length-at : 512;
+        alf_metrics.count[ALF_C_INPUT_BYTES] += take;
+        if (alf_packed_feed(stream, bytes+at, take)) { result.failure = __LINE__; goto done; }
     }
     count = alf_catalog_finish(parser);
-    result.after = clock() - start;
-    if (count != (int)result.records) { result.failure = __LINE__; goto done; }
+    result.after = clock()-start;
+    if (alf_packed_finish(stream) || count != (int)result.records) { result.failure = __LINE__; goto done; }
     result.after_crc = alf_adf_crc((const uint8_t *)parser->games, count * sizeof(*parser->games));
     if (result.before_crc != result.after_crc) result.failure = __LINE__;
 done:
+    if (stream) FreeMem(stream, sizeof(*stream));
     alf_smoke_break(bitmap, (uint32_t)&result);
     return result.failure ? -1 : 0;
 }

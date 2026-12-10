@@ -79,3 +79,15 @@ its timing excludes clearing/comparison work. MFM checks include ID mutations
 and a valid sector beyond the 65,536-word DBEQ chunk boundary. See the
 [scanner/parser report](scanner-parser-optimization.md) for the latest KS1.3
 results and hardware copy. No new KS2.04 run was made for this update.
+
+## Compressed fixtures
+
+The fixture argument remains an ALF3 authoring text file, but the builder now
+packs it before embedding it. Normal and probe emulator images use the same
+ALZ1 consumer/decruncher as hardware. Probe smoke runs native LZ4 overlap,
+alignment, corruption, CRC and ABI cases, then compares every populated record
+checksum against the reference parser. `parser.json` identifies the distinct
+timing scopes: old plain parser only versus the complete new packed pipeline.
+Ledger version 2 separates unpack/CRC/parser time and expanded/compressed bytes.
+See the [compression report](compressed-catalog.md); do not interpret diagnostic
+startup TOTAL as a predicted physical load time.

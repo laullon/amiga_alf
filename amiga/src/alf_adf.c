@@ -4,7 +4,7 @@
  * Disk fingerprints are integrity checks, not authentication. A 1 KiB table
  * avoids eight branch/shift rounds per byte on the 68000 during game launch.
  * Entries use the same polynomial recurrence as the former bitwise routine. */
-static const uint32_t crc_table[256] = {
+const uint32_t alf_crc32_table[256] = {
     UINT32_C(0x00000000), UINT32_C(0x77073096), UINT32_C(0xee0e612c), UINT32_C(0x990951ba),
     UINT32_C(0x076dc419), UINT32_C(0x706af48f), UINT32_C(0xe963a535), UINT32_C(0x9e6495a3),
     UINT32_C(0x0edb8832), UINT32_C(0x79dcb8a4), UINT32_C(0xe0d5e91e), UINT32_C(0x97d2d988),
@@ -75,6 +75,6 @@ uint32_t alf_adf_crc(const uint8_t *data, size_t length)
 {
     uint32_t crc = UINT32_MAX;
     for (size_t offset = 0; offset < length; offset++)
-        crc = (crc >> 8) ^ crc_table[(crc ^ data[offset]) & 255u];
+        crc = (crc >> 8) ^ alf_crc32_table[(crc ^ data[offset]) & 255u];
     return crc ^ UINT32_MAX;
 }

@@ -102,10 +102,11 @@ class BootImageTests(unittest.TestCase):
             manifest.write_text(json.dumps({'games': [
                 {'title': 'One disk', 'image': 'ONE.ADF'},
             ]}))
-            output = directory / 'ALFCAT.TXT'
+            output = directory / 'ALFCAT.BIN'
             subprocess.run([sys.executable, str(Path(__file__).parents[1] / 'tools/write_catalog.py'),
                             str(manifest), str(output)], check=True, capture_output=True, text=True)
-            lines = output.read_text().splitlines()
+            from packed_catalog import unpack_catalog
+            lines = unpack_catalog(output.read_bytes()).decode('ascii').splitlines()
             self.assertEqual(lines[0], 'ALF3')
             self.assertRegex(lines[1], r'^One disk\|\|ONE\.ADF\|1\|[0-9a-f]{8}\|22\|[0-9a-f]{8}\|UNKNOWN\|\|0$')
 

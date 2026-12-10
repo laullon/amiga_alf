@@ -13,6 +13,7 @@
 #include <resources/disk.h>
 
 #include "alf_mfm.h"
+#include "alf_packed.h"
 #include "alf_adf.h"
 #include "transport.h"
 #include "alf_profile.h"
@@ -186,7 +187,7 @@ static enum swap_result select_target(uint16_t *words, uint8_t command_count, co
 
 struct catalog_request;
 struct catalog_request {
-    struct alf_catalog_parser *parser;
+    struct alf_packed_stream *stream;
     enum alf_catalog_read_result result;
     void (*on_reading)(void);
 };
@@ -292,7 +293,7 @@ static enum probe_result read_status(uint16_t *words, struct alf_da_status *stat
                         struct da_window window = {words, 0, status->command_count, 0, 0};
                         if (catalog->on_reading) catalog->on_reading();
                         catalog->result = alf_catalog_read_stream(read_usb_sector, &window, ALF_CATALOG_FAT_NAME,
-                            ALF_CATALOG_BYTES, alf_catalog_feed, catalog->parser);
+                            ALF_PACK_FILE_BYTES, alf_packed_feed, catalog->stream);
                         break;
                     }
                     const char *name = target->folder ? target->folder : target->name;
@@ -539,15 +540,19 @@ enum probe_result alf_probe_df0(struct IOStdReq *boot_io, struct alf_da_status *
 enum alf_catalog_read_result alf_df0_read_catalog(struct IOStdReq *boot_io, struct alf_catalog_parser *parser,
                                                  void (*on_reading)(void))
 {
-    struct catalog_request request = {parser, ALF_CATALOG_NOT_READ, on_reading};
+    struct alf_packed_stream *stream = AllocMem(sizeof(*stream), MEMF_PUBLIC);
+    if (!stream) return ALF_CATALOG_MEMORY;
+    alf_packed_begin(stream, parser);
+    struct catalog_request request = {stream, ALF_CATALOG_NOT_READ, on_reading};
     struct alf_da_status status;
     enum remount_result remount;
     enum swap_result swap;
     enum probe_result probe;
     probe = run_df0(boot_io, &status, &remount, &swap, 0, &request);
-    if (probe != PROBE_OK)
-        return ALF_CATALOG_NOT_READ;
-    if (remount != REMOUNT_OK)
-        return ALF_CATALOG_IO;
-    return request.result;
+    enum alf_catalog_read_result result = request.result;
+    if (probe != PROBE_OK) result = ALF_CATALOG_NOT_READ;
+    else if (remount != REMOUNT_OK) result = ALF_CATALOG_IO;
+    else if (result == ALF_CATALOG_READ && alf_packed_finish(stream)) result = ALF_CATALOG_INVALID;
+    FreeMem(stream, sizeof(*stream));
+    return result;
 }

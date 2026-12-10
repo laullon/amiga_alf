@@ -280,7 +280,7 @@ def read_game_catalog(path, maximum):
 
 
 def build(toolchain, emulator=False, smoke=False, probe=False,
-          catalog_name='ALFCAT.TXT', catalog_fixture=None, splash_preview=False):
+          catalog_name='ALFCAT.BIN', catalog_fixture=None, splash_preview=False):
     """Build the official launcher, or the same UI with emulator-only fixtures.
 
     Hardware always reads USB metadata and uses the verified game launch path.
@@ -289,18 +289,19 @@ def build(toolchain, emulator=False, smoke=False, probe=False,
     """
     if (smoke or probe or catalog_fixture or splash_preview) and not emulator:
         raise ValueError('--smoke, --probe and --catalog-fixture require --emulator')
-    if not re.fullmatch(r'[A-Z0-9_]{1,8}\.TXT', catalog_name):
-        raise ValueError('catalog name must be an uppercase 8.3 TXT name')
+    if not re.fullmatch(r'[A-Z0-9_]{1,8}\.BIN', catalog_name):
+        raise ValueError('catalog name must be an uppercase 8.3 BIN name')
     out = ROOT / 'build'
     out.mkdir(exist_ok=True)
     compiler = toolchain / 'bin/m68k-amigaos-gcc'
     objcopy = toolchain / 'bin/m68k-amigaos-objcopy'
     target = 'ALF'
-    common = [str(compiler), '-m68000', '-mcrt=nix13', '-DALF_CATALOG_68000',
+    common = [str(compiler), '-m68000', '-mcrt=nix13', '-DALF_CATALOG_68000', '-DALF_LZ4_68000', '-DALF_PROFILE_ENABLED',
               f'-DALF_CATALOG_NAME="{catalog_name}"',
-              f'-DALF_CATALOG_FAT_NAME="{catalog_name.split(".")[0].ljust(8)}TXT"']
+              f'-DALF_CATALOG_FAT_NAME="{catalog_name.split(".")[0].ljust(8)}BIN"']
     sources = ['amiga/ui/model.c', 'amiga/ui/main.c', 'amiga/ui/compact_font.c', 'amiga/ui/splash.c',
-               'amiga/src/alf_catalog.c', 'amiga/src/alf_profile.c', 'amiga/asm/catalog_68000.S']
+               'amiga/src/alf_catalog.c', 'amiga/src/alf_profile.c', 'amiga/asm/catalog_68000.S', 'amiga/asm/lz4_68000.S',
+               'amiga/src/alf_lz4.c', 'amiga/src/alf_packed.c', 'amiga/src/alf_adf.c']
     if emulator:
         target += '-emulator'
         common.extend(['-DALF_EMULATOR', '-iquote', str(out)])
@@ -310,12 +311,14 @@ def build(toolchain, emulator=False, smoke=False, probe=False,
         # Keep a large fixture in its own DATA hunk. Read-only constants join
         # CODE on this toolchain, which can exceed the boot loader's per-hunk
         # bound when the native MFM test corpus and full library coexist.
+        from packed_catalog import pack_catalog
+        packed = pack_catalog(fixture.encode('ascii'))
         (out / 'alf_catalog_emulator.inc').write_text(
-            f'static char fixture[] = {json.dumps(fixture)};\n')
+            'static uint8_t fixture[] = {' + ','.join(str(byte) for byte in packed) + '};\n')
     if not emulator or probe:
         sources.extend(['amiga/flashfloppy/transport.c', 'amiga/flashfloppy/reboot.S',
                         'amiga/src/alf_mfm.c', 'amiga/src/alf_da.c',
-                        'amiga/src/alf_adf.c', 'amiga/src/alf_fat32.c', 'amiga/asm/mfm_68000.S'])
+                        'amiga/src/alf_fat32.c', 'amiga/asm/mfm_68000.S'])
         common.extend(['-DALF_MFM_68000', '-DALF_PROFILE_ENABLED'])
     if probe:
         common.append('-DALF_EMULATOR_PROBE')
@@ -328,9 +331,12 @@ def build(toolchain, emulator=False, smoke=False, probe=False,
     if smoke and probe:
         from generate_mfm_fixture import generate
         generate(out / 'alf_mfm_fixture.inc')
+        from generate_lz4_fixture import generate as generate_lz4
+        generate_lz4(out / 'alf_lz4_fixture.inc')
         sources.extend(['amiga/tests/mfm_emulator.c', 'amiga/tests/mfm_reference.c',
                         'amiga/tests/mfm_abi.S', 'amiga/tests/catalog_reference.c',
-                        'amiga/tests/catalog_emulator.c'])
+                        'amiga/tests/catalog_emulator.c', 'amiga/tests/lz4_reference.c',
+                        'amiga/tests/lz4_emulator.c'])
     if smoke:
         common.append('-DALF_UI_SMOKE')
         target += '-smoke'
@@ -364,7 +370,7 @@ if __name__ == '__main__':
     parser.add_argument('--splash-preview', action='store_true', help='emulator splash holds until Enter/click')
     parser.add_argument('--smoke', action='store_true', help='emulator-only scripted framebuffer checks')
     parser.add_argument('--probe', action='store_true', help='exercise real no-DA launch failure in emulator')
-    parser.add_argument('--catalog-name', default='ALFCAT.TXT', help='USB root catalog filename')
+    parser.add_argument('--catalog-name', default='ALFCAT.BIN', help='USB root catalog filename')
     parser.add_argument('--catalog-fixture', type=Path, help='emulator-only catalog text fixture')
     args = parser.parse_args()
     try:

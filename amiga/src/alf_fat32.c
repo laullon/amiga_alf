@@ -17,14 +17,11 @@ static int consume_timed(alf_catalog_consumer consume, void *context,
                           const uint8_t *block, size_t take)
 {
 #ifdef ALF_PROFILE_ENABLED
-    unsigned int parent = alf_profile_enter(ALF_P_PARSE);
+    alf_metrics.count[ALF_C_INPUT_BYTES] += take;
 #endif
-    int result = consume(context, block, take);
-#ifdef ALF_PROFILE_ENABLED
-    alf_metrics.count[ALF_C_BYTES] += take;
-    alf_profile_leave(parent);
-#endif
-    return result;
+    /* The packed consumer times decrunch/CRC/parser separately. Its small
+     * framing/copy overhead stays with the enclosing ownership bucket. */
+    return consume(context, block, take);
 }
 
 #define SECTOR 512u

@@ -85,3 +85,15 @@ with the remaining phases accounting for 0.12 s net. All 448 sector requests,
 waits total 36.92 s / 57.3% of startup. Reducing transferred data is now the
 largest next candidate; existing compression prototypes still need runtime
 integration and separate CPU/physical validation.
+
+## Compressed runtime implemented
+
+[ADR 0011](adr/0011-compressed-catalog.md) and the
+[compressed catalog report](compressed-catalog.md) record the current ALZ1
+implementation, bounded 68000 decruncher and full-library checks. This replaces
+the earlier prototype-only status for LZ4 integration. The deployed compressed
+file is 126,977 bytes versus 224,021 expanded, with 14 independent blocks. A
+pure-Python compressor removes a native host dependency; the native packed
+pipeline measures 13.362 seconds including block CRC and parsing. Its physical
+transfer/total comparison against 64.46 seconds remains pending. Earlier
+prototype measurements remain historical and describe different workloads.

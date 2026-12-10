@@ -74,9 +74,9 @@ def run(kickstart, out=None, probe=False):
     pending = b''
     transcript = bytearray()
 
-    def prompt():
+    def prompt(timeout=40):
         nonlocal pending
-        deadline = time.monotonic() + 40
+        deadline = time.monotonic() + timeout
         while time.monotonic() < deadline:
             if pending.endswith(b'>'):
                 # FS-UAE's debugger truncates long command lines. Dump via a
@@ -115,7 +115,7 @@ def run(kickstart, out=None, probe=False):
     codecs, profiles, parser_report = {}, {}, {}
     try:
         for stage in stages:
-            state = prompt()
+            state = prompt(90 if stage == 'parser' else 40)
             addresses = re.findall(r'A0\s+([0-9A-Fa-f]{8})', state)
             elapsed = re.findall(r'A1\s+([0-9A-Fa-f]{8})', state)
             if not addresses or not elapsed:
@@ -129,6 +129,8 @@ def run(kickstart, out=None, probe=False):
                                           'before_crc', 'after_crc'], values))
                 if (values[0] != 0x43415431 or values[1] or not values[2] or values[5] != values[6]):
                     raise RuntimeError(f'native parser comparison failed: {parser_report}')
+                parser_report['timing_scopes'] = {'before': 'old plain parser, decoded 16KiB feeds',
+                    'after': 'packed input, decrunch, CRC and current parser'}
                 parser_report['before_ms'] = round(values[3] * 0.064, 3)
                 parser_report['after_ms'] = round(values[4] * 0.064, 3)
                 print(f'Verified native parser: {parser_report}', flush=True)
@@ -137,7 +139,7 @@ def run(kickstart, out=None, probe=False):
                 continue
             if stage.startswith(('mfm-', 'profile-')):
                 destination = out / f'{stage}.bin'
-                size = 48 if stage.startswith('mfm-') else 680
+                size = 48 if stage.startswith('mfm-') else 696
                 send(f'S {destination} {elapsed[-1]} {size:x}')
                 prompt()
                 values = struct.unpack(f'>{size // 4}I', destination.read_bytes())
@@ -155,13 +157,13 @@ def run(kickstart, out=None, probe=False):
                     print(f"Verified {stage}: {report['checks']} native checks", flush=True)
                 else:
                     version, kind, running, total = values[:4]
-                    ticks, counters = values[4:22], values[22:40]
-                    used, dropped = values[40:42]
-                    if version != 1 or running or sum(ticks) != total or used > 128:
+                    ticks, counters = values[4:24], values[24:44]
+                    used, dropped = values[44:46]
+                    if version != 2 or running or sum(ticks) != total or used > 128:
                         raise RuntimeError(f'{stage}: timing ledger does not reconcile')
                     profiles[stage] = {'kind': kind, 'total_pal_ticks': total,
                         'exclusive_pal_ticks': ticks, 'counters': counters,
-                        'lba_trace': values[42:42+used], 'trace_dropped': dropped}
+                        'lba_trace': values[46:46+used], 'trace_dropped': dropped}
                     print(f'Verified {stage}: exclusive ticks sum to {total}', flush=True)
                 send('g')
                 continue

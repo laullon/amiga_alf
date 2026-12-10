@@ -1,8 +1,9 @@
-"""Generate ALFCAT.TXT from ADFs and their local JSON catalog."""
+"""Generate ALFCAT.BIN from ADFs and their local JSON catalog."""
 import argparse
 from pathlib import Path
 import json
 import re
+from packed_catalog import pack_catalog
 from build_ui import USB_CATALOG_BYTES, USB_CATALOG_GAMES, read_game_catalog
 
 
@@ -42,6 +43,6 @@ if __name__ == '__main__':
     parser.add_argument('output', type=Path)
     args = parser.parse_args()
     try:
-        args.output.write_text(catalog_text(args.catalog), encoding='ascii')
+        args.output.write_bytes(pack_catalog(catalog_text(args.catalog).encode('ascii')))
     except (OSError, ValueError) as error:
         parser.exit(1, f'write-catalog: {error}\n')

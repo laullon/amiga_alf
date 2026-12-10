@@ -76,7 +76,7 @@ The 160-second splash-to-menu report remains unresolved. Follow the [assembly an
 - [x] Implement fused MFM decode/CRC/copy and bulk command encoding in 68000 assembly.
 - [ ] Validate KS1.3/2.04, 1 MB, realistic memory placement and interrupt behavior.
 - [x] Record the first real-Gotek catalog workload and reconcile the timing ledger.
-- [ ] Optimize separately measured CRC-32/decrunch/parser costs and integrate the selected packed catalog.
+- [x] Integrate the bounded compressed catalog and assembler decrunch/CRC path; physical acceptance remains pending.
 
 The first implementation and KS1.3 full-catalog results are in the
 [MFM timing report](mfm-timing-results.md). Phase/counter collection is
@@ -96,3 +96,9 @@ comparison, malformed helper inputs, ABI gates and full-library UI. It is
 now measured at 64.46 seconds on the real Amiga against 79.24 seconds, with
 unchanged counters and no recorded transport errors. Compression, additional
 ROM/memory coverage and hardware game-launch/return confirmation remain open.
+
+The [compressed catalog implementation](compressed-catalog.md) is now checked
+and deployed with its matching ADF for the next physical test. The generator,
+current tutorial and future packager use `ALFCAT.BIN`; historical starter ZIPs
+remain unchanged. Real compressed loading time, game launch and return remain
+open until the user's next report.

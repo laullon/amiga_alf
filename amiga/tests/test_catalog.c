@@ -199,8 +199,8 @@ int main(void)
     alf_profile_end();
     assert(alf_metrics.count[ALF_C_MBR] == 1 && alf_metrics.count[ALF_C_BPB] == 1);
     assert(alf_metrics.count[ALF_C_ROOT] == 2 && alf_metrics.count[ALF_C_FAT] == 2);
-    assert(alf_metrics.count[ALF_C_FILE] == 2 && alf_metrics.count[ALF_C_BYTES] == size);
-    assert(alf_metrics.ticks[ALF_P_PARSE] == 2);
+    assert(alf_metrics.count[ALF_C_FILE] == 2 && alf_metrics.count[ALF_C_INPUT_BYTES] == size);
+    assert(alf_metrics.ticks[ALF_P_PARSE] == 0);
 #endif
     {
         struct alf_catalog_parser parser;

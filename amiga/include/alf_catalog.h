@@ -26,7 +26,7 @@ int alf_catalog_parse(const char *text, size_t length, struct alf_catalog_game *
 
 enum alf_catalog_read_result {
     ALF_CATALOG_NOT_READ, ALF_CATALOG_READ, ALF_CATALOG_IO,
-    ALF_CATALOG_FAT, ALF_CATALOG_MISSING, ALF_CATALOG_SIZE, ALF_CATALOG_SCAN_LIMIT, ALF_CATALOG_INVALID
+    ALF_CATALOG_FAT, ALF_CATALOG_MISSING, ALF_CATALOG_SIZE, ALF_CATALOG_SCAN_LIMIT, ALF_CATALOG_INVALID, ALF_CATALOG_MEMORY
 };
 
 /* Incremental parser: bounded line storage, no whole-library text copy.
