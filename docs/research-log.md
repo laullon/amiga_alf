@@ -123,3 +123,21 @@ bounded native loader and complete pipeline timing. The [analysis](compression-f
 and [size record](research-results/2026-12-10-catalog-layout-size.json) preserve
 method, bounds, alternatives and next validation gates. No production format,
 source, ADF, USB or starter ZIP change resulted from this investigation.
+
+## 2026-12-10 — Boot-ADF catalog cache feasibility
+
+The user proposed saving prepared records in the boot ADF and using checksums
+to rebuild only after catalog changes. Inspected the raw image builder/boot
+loader, current mounted-image verification, record representation and exact
+v3.44 `adf_write_track`/`write_batch` source through `git show v3.44`. Consulted
+the published trackdisk CMD_READ, CMD_WRITE and CMD_UPDATE autodocs, including
+pre-V36 Chip-buffer requirements and buffered-write semantics.
+
+The existing 880 KiB artifact has 853 KiB of unused tail. Two explicit maximum
+4,096-record copies plus 1 KiB header allowances fit. A cached boot still needs
+to read prepared data; automatic external freshness detection still needs a
+short DA/FAT transaction unless a different desktop preparation contract is
+adopted. The current source container lacks a whole-catalog ID in its header.
+Recorded the [proposal](adf-catalog-cache-proposal.md), source links, header/ID
+requirements, C/trackdisk approach, bounded double-copy update and native/physical
+validation gates. This is proposed architecture, not implemented cache support.

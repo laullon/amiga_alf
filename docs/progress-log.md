@@ -609,3 +609,21 @@ starter ZIP are unchanged. No further emulator/KS2.04 run was needed for this
 analysis. Documentation checks cover JSON ledger/count identities, host fixture
 record equivalence and Markdown/local links; native checks belong to the next
 implementation, not to this evidence-recording step.
+
+## 2026-12-10 — Assess persistent prepared records in the boot ADF
+
+The user asked for an opinion on caching parsed records in ALF.ADF with source
+checksums. Confirmed sufficient free image space and writable-ADF support in
+pinned firmware source; verified the boot payload must remain separate from
+reserved cache data. Read trackdisk contracts for sector I/O, explicit dirty
+buffer update, and Chip RAM transfer buffers on Kickstart 1.3. No emulator or
+physical write was required to assess feasibility.
+
+Documented the [cache proposal](adf-catalog-cache-proposal.md) as proposed, with
+host-computed source IDs, short freshness checks, pointer-free/versioned records,
+integrity/compatibility checks, double-copy publication, graceful save failure,
+desktop pre-seeding and future performance/memory/interruption tests. Avoiding
+whole-source rehashing on each boot is essential. Remaining normal-floppy reads
+and the DA freshness round trip prevent claiming an instant menu. Current code,
+ADF, catalog, firmware, USB and starter archive are unchanged. Implementation
+and its acceptance decision remain a subsequent task.

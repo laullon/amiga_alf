@@ -10,6 +10,12 @@ The remaining costs are captures 22.02 s, MFM scan/decode/CRC/copy 5.28 s,
 text parsing 6.84 s, decrunching 2.46 s, block CRC 3.58 s and other phases 9.58 s.
 Use these measured buckets to rank changes; no new total is predicted here.
 
+Subsequent user proposal: [cache prepared records inside the boot ADF](adf-catalog-cache-proposal.md)
+and rebuild only when a host-generated source ID changes. This deserves evaluation
+before further hot-loop tuning: it can avoid repeated whole-catalog transfers
+and parsing. It remains a proposal; the recommendations below describe the
+uncached full-load path and may become refresh-only optimizations.
+
 ## 1. Prototype preprocessed binary fields
 
 The packed catalog still expands to ALF3 text. The 68000 then finds delimiters,
