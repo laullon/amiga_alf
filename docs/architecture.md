@@ -42,7 +42,9 @@ The copy installer validates the AppleDouble header before discarding sidecars o
 
 ## Quick keyboard browsing
 
-Mapped text cycles matching title initials inside the active filtered list.
+The RAWKEY-only window retains KS1.3 special keys; ROM RawKeyConvert supplies
+keymapped text for matching title initials inside the active filtered list.
+Mixed RAWKEY/VANILLAKEY fallback is V36-only and is not used.
 Space uses the existing saved-favourite action; Enter remains launch. Standalone
 Amiga modifier events are observed before Intuition filters them, without
 consuming any OS event. Only UI context applies the pending random selection.

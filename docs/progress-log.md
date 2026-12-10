@@ -861,3 +861,30 @@ Rebuilt official/local emulator/preview images and updated screenshots and the
 local prepared ADF/catalog pair. Formats and catalog content are unchanged.
 No physical USB, firmware, game, ROM publication or starter ZIP changes.
 Physical keyboard/host mapping remains a later hardware check.
+
+## 2026-12-10 — Fix cursor events on Kickstart 1.3
+
+The user reported that cursors did not work in the interactive emulator. Read
+FS-UAE settings and reproduced the failure independently of host input by adding
+actual guest arrow/Shift-arrow delivery probes. All six were dropped. The
+ModifyIDCMP documentation identifies mixed RAWKEY/VANILLAKEY special-key fallback
+as new in V36; using it on KS1.3 was an ALF regression introduced in the previous
+keyboard change, not evidence that FS-UAE misemulates the hardware.
+
+Changed the window to RAWKEY only and opened console.device unit -1 for ROM
+RawKeyConvert. Controls remain raw; text uses the current default keymap and
+copied dead-key context before ReplyMsg. The Amiga observer remains pass-through.
+The native eight-game test now requires all six cursor cases, raw letter/Space
+conversion and both Amiga observers. All ten delivery cases, 30 keyboard
+assertions, saved favourites/F9 and 38 host tests pass. Normal selection is
+10.240 ms in this sample. No large emulator/KS2.04/AROS run or hardware write.
+
+Built official/local emulator images, updated the local prepared pair and
+recorded [ADR 0015](adr/0015-ks13-raw-keyboard.md), current input documentation and
+[structured before/after evidence](research-results/2026-12-10-ks13-cursor-fix.json).
+Enabled capture-on-click/full keyboard mode for the interactive runner, keeping
+keyboard joystick emulation disabled. Stopped only the identified old ALF FS-UAE
+instance and reopened the fixed eight-game build. Click captures; F12 opens the
+menu/releases capture. Actual host arrow/mouse behavior awaits user confirmation.
+Catalog/settings/cache formats, USB, firmware, games, local ROM privacy and the
+existing starter ZIP remain unchanged.

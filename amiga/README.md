@@ -46,8 +46,8 @@ The host writes the source ID in the 64-byte header; the source callback can sto
 ## Quick keyboard navigation
 
 `model.c` provides bounded case-insensitive initial-letter cycling and filtered
-random selection, both through the existing viewport. `main.c` dispatches mapped
-VANILLAKEY text beside raw special keys, uses Space for saved favourites and
+random selection, both through the existing viewport. `main.c` requests raw events only, handles special keys directly and uses
+console.device RawKeyConvert for keymapped text on KS1.3. It uses Space for saved favourites and
 either Amiga key for a random selection. `ui/keyboard.c` observes modifier-only
 presses before Intuition filters them, returns all events unchanged and leaves
 selection changes to the UI task. `ui/keyboard_handler.S` is only its register

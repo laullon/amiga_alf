@@ -32,10 +32,18 @@ ordinary navigation; the OS retains its reset/system-key handling.
 
 ## Input and target implementation
 
-The window requests both IDCMP_RAWKEY and IDCMP_VANILLAKEY. Intuition delivers
-mapped printable characters as VANILLAKEY and special keys as RAWKEY. This uses
-the active console keymap without adding a keymap.library requirement or a
-physical QWERTY table. See the [Intuition keyboard documentation](https://wiki.amigaos.net/wiki/Intuition_Keyboard).
+The window requests **IDCMP_RAWKEY only**. Mixing RAWKEY and VANILLAKEY with
+raw special-key fallback was added in V36 and dropped cursor/function events
+on KS1.3. The user caught that compatibility regression. See
+[ADR 0015](adr/0015-ks13-raw-keyboard.md) and the
+[ModifyIDCMP contract](https://d0.se/autodocs/intuition.library/ModifyIDCMP).
+
+Printable raw keys use the ROM's
+[RawKeyConvert](https://d0.se/autodocs/console.device/RawKeyConvert) in console.device,
+opened at unit -1 for conversion only. A null KeyMap uses the active default
+map; single-byte output feeds the letter jump. This needs no Workbench or newer
+keymap.library. Dead-key context is copied before ReplyMsg. Arrows, function
+keys, Space, Enter and Escape retain their raw control handling.
 Raw codes 0x66 and 0x67 identify the two Amiga keys; see the classic
 [keyboard layout table](https://amigadev.elowar.com/read/ADCD_2.1/Libraries_Manual_guide/node0479.html).
 Only key-down events act; repeat events for Space/Amiga are suppressed.
@@ -43,7 +51,7 @@ Only key-down events act; repeat events for Space/Amiga are suppressed.
 `amiga/ui/model.c` searches bounded filtered IDs and chooses random positions.
 The random path uses xorshift32 and a 16-bit multiply to avoid a divide; the UI
 mixes VBlank/beam timing at keypress. The current game is excluded from selection.
-`amiga/ui/main.c` dispatches both message types after copying their scalar data,
+`amiga/ui/main.c` dispatches raw controls and ROM-converted text after copying message data,
 and routes Space through the existing persistence-aware favourite action.
 No message address is retained after ReplyMsg.
 
@@ -65,13 +73,15 @@ wrap, digits, no match, F as a letter, category/FAVS restrictions, random range
 and avoiding the current game, dialogs, empty/single-entry lists and IDs through
 4,095. Existing preference recovery and category tests still pass.
 
-The eight-game KS1.3 PAL A500/1 MB emulator run adds **29 native keyboard
+The eight-game KS1.3 PAL A500/1 MB emulator run adds **30 native keyboard
 assertions** through the same dispatch adapter as live input. It checks mapped
 text, Space/raw-Space, key-up and repeat suppression, both Amiga keys, Ctrl/Alt
 chords, Enter/Escape and modal guards, and random choices in a category/FAVS.
-A guest input.device test also verifies actual KS1.3 letter/Space delivery to
-Intuition and both Amiga presses reaching the pass-through observer (all four
-checks pass). Actual bitplanes capture letter/random selections and the revised footer.
+The expanded guest input.device test verifies actual raw letter/Space delivery
+with ROM conversion, both Amiga observers, and all four arrows plus Shift+Up/Down
+(all ten checks pass). There are now 30 native keyboard assertions. The earlier
+mixed-mode test checked no arrows and missed the regression; the [fix evidence](research-results/2026-12-10-ks13-cursor-fix.json)
+records the failing 0/6 cursor baseline and passing 6/6 result. Actual bitplanes capture letter/random selections and the revised footer.
 Star changes still save/read back in a disposable ADF, survive F9, and leave
 program/catalog banks unchanged. Normal selection redraw remains 10.240 ms in
 this sample. Native adapter checks do not prove physical host/Amiga key delivery.
@@ -89,3 +99,11 @@ The [structured result](research-results/2026-12-10-keyboard-navigation.json)
 contains exact sources/builds, native assertions and timing. Physical keyboard
 mapping remains a hardware check when available. ROMs stay local. Firmware,
 games and the starter ZIP are unchanged.
+
+## Interactive emulator input
+
+Click inside the emulator window to capture input; the runner now enables
+capture-on-click and full keyboard emulation. F12 opens the FS-UAE menu and
+releases capture. Keyboard joystick emulation stays disabled in the runner,
+so the arrows are available as Amiga cursor keys. Actual host input delivery
+still needs user confirmation; native tests inject guest input-device events.

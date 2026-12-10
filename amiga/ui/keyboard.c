@@ -1,5 +1,5 @@
-/* Input.device callback: observe, never consume. KS1.3 Intuition does not
- * forward standalone Amiga modifier presses to the window. Keep this handler
+/* Input.device callback: observe, never consume. Count Amiga modifiers
+ * independently of their window delivery. Keep this handler
  * allocation-free, with no graphics/OS calls or model changes in input context.
  */
 #include "keyboard.h"
@@ -7,6 +7,9 @@
 #include <devices/inputevent.h>
 #include <exec/interrupts.h>
 #include <proto/exec.h>
+#include <proto/console.h>
+struct Device *ConsoleDevice;
+static struct IOStdReq console_request;
 static volatile uint32_t sequence;
 static struct IOStdReq input_request;
 static struct Interrupt observer;
@@ -23,6 +26,11 @@ struct InputEvent *alf_keyboard_events(struct InputEvent *events)
 }
 int alf_keyboard_start(struct IOStdReq *boot)
 {
+    int status=0;
+    console_request.io_Message.mn_ReplyPort=boot->io_Message.mn_ReplyPort;
+    console_request.io_Message.mn_Length=sizeof(console_request);
+    if (OpenDevice((CONST_STRPTR)"console.device",(ULONG)-1,(struct IORequest *)&console_request,0)) status=-1;
+    else ConsoleDevice=console_request.io_Device;
     input_request.io_Message.mn_ReplyPort=boot->io_Message.mn_ReplyPort;
     input_request.io_Message.mn_Length=sizeof(input_request);
     if (OpenDevice((CONST_STRPTR)"input.device",0,(struct IORequest *)&input_request,0)) return -1;
@@ -35,7 +43,15 @@ int alf_keyboard_start(struct IOStdReq *boot)
     }
     /* Device, observer and code live until reset, like the boot launcher.
      * Sequence has one writer. UI keeps its own read cursor; no RMW race. */
-    return 0;
+    return status;
+}
+int alf_keyboard_character(unsigned int code,unsigned int qualifier,void *previous)
+{
+    if (!ConsoleDevice) return -1;
+    struct InputEvent event={0};UBYTE text[8];
+    event.ie_Class=IECLASS_RAWKEY;event.ie_Code=(UWORD)code;event.ie_Qualifier=(UWORD)qualifier;
+    event.ie_EventAddress=previous;
+    return RawKeyConvert(&event,(STRPTR)text,sizeof(text),0)==1?text[0]:-1;
 }
 uint32_t alf_keyboard_sequence(void) { return sequence; }
 #ifdef ALF_UI_SMOKE

@@ -152,7 +152,8 @@ def run(kickstart, out=None, probe=False, adf_cache_benchmark=False, adf_cache_w
             if stage == 'features-report':
                 destination = out / 'features.bin'
                 names = ['magic','failure','categories','pan_first','last_filter','startup_favourite',
-                         'startup_generation','saved_generation','save_lines','pending','first_favourite','second_favourite','background_moves','max_move_lines','keyboard_checks','letter_game','random_game','input_delivery']
+                         'startup_generation','saved_generation','save_lines','pending','first_favourite','second_favourite','background_moves','max_move_lines','keyboard_checks','letter_game','random_game','input_delivery','cursor_delivery',
+                         'cursor_up','cursor_down','cursor_left','cursor_right','shift_up','shift_down']
                 send(f'S {destination} {elapsed[-1]} {4*len(names):x}')
                 prompt()
                 feature_report = dict(zip(names,struct.unpack(f'>{len(names)}I',destination.read_bytes())))
@@ -163,7 +164,7 @@ def run(kickstart, out=None, probe=False, adf_cache_benchmark=False, adf_cache_w
                         or feature_report['categories'] < 1 or feature_report['pending']
                         or not feature_report['saved_generation']
                         or feature_report['first_favourite'] != 1 or feature_report['second_favourite'] != 1
-                        or feature_report['input_delivery'] != 15 or feature_report['keyboard_checks'] < 29 or feature_report['background_moves'] < 5 or feature_report['max_move_lines'] > 2500):
+                        or feature_report['input_delivery'] != 15 or feature_report['cursor_delivery'] != 63 or feature_report['keyboard_checks'] < 30 or feature_report['background_moves'] < 5 or feature_report['max_move_lines'] > 2500):
                     raise RuntimeError(f'native UI feature check failed: {feature_report}')
                 if expect_saved_favourites and (not feature_report['startup_generation'] or feature_report['startup_favourite'] != 1):
                     raise RuntimeError('fresh boot did not apply the saved favourite override')

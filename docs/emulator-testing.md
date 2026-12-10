@@ -147,10 +147,21 @@ second-game override before any input. See the [feature report](favourites-and-c
 ## Letter, Space and Amiga-key checks
 
 Use the standard eight-game fixture. The ordinary UI smoke now captures
-`letter-jump` and `random-jump` and records 29 keyboard assertions in
+`letter-jump` and `random-jump` and records 30 keyboard assertions in
 `features.json`. It exercises the shared mapped-text/raw-key dispatcher,
 including filtered selection, repeats/chords, Space without launch and modal
 Enter/Escape behavior. A guest input.device check verifies mapped letters/Space
 reach the window and both Amiga modifiers reach the pass-through observer.
 Host cases cover the largest IDs; no large native run is needed. See the [keyboard report](keyboard-navigation.md). These adapter
 checks retain the existing limitation on physical host key delivery.
+
+## KS1.3 cursor regression check
+
+The interactive user found that mixed RAWKEY/VANILLAKEY suppressed arrows under
+KS1.3. Routine eight-game smoke now requires real input.device delivery of all
+four arrows and Shift+Up/Down (`cursor_delivery = 63`), plus raw letter/Space
+ROM conversion and both Amiga observers. `cursor_*` fields record the received
+raw codes. Native keyboard assertions total 30. See [ADR 0015](adr/0015-ks13-raw-keyboard.md)
+and the [before/after record](research-results/2026-12-10-ks13-cursor-fix.json).
+The interactive runner captures on click and enables full keyboard emulation;
+F12 opens the menu/releases capture. Automated smoke keeps host capture off.

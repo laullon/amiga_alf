@@ -216,3 +216,20 @@ eight-game KS1.3 fixture. All 38 host checks, including high IDs, pass. The
 [report](keyboard-navigation.md) and [evidence](research-results/2026-12-10-keyboard-navigation.json)
 record exact sources/builds, guards, saved-favourite regression and limits.
 No large emulator run or hardware write; physical host/Amiga keys remain separate.
+
+## 2026-12-10 — RAWKEY/VANILLAKEY mixed mode is V36-only
+
+A real guest input.device probe reproduced the user's cursor-key failure:
+0/6 arrow and Shift-arrow events reached the mixed-mode KS1.3 window. The
+[ModifyIDCMP autodoc](https://d0.se/autodocs/intuition.library/ModifyIDCMP) explicitly
+marks raw special-key fallback with VANILLAKEY as new in V36. The earlier direct
+raw-handler tests could not detect dropped Intuition messages, and the previous
+input-chain test covered only printable/modifier keys.
+
+Replaced the input mode with RAWKEY and KS1.3
+[RawKeyConvert](https://d0.se/autodocs/console.device/RawKeyConvert). All six cursor
+cases now arrive, letters/Space convert through the ROM and both Amiga observers
+still pass. The [evidence](research-results/2026-12-10-ks13-cursor-fix.json) records
+all ten delivery cases, 30 native assertions, 38 host tests and exact builds.
+Read the FS-UAE capture/full-keyboard options and corrected the local interactive
+runner separately. Host input confirmation remains distinct from guest delivery.

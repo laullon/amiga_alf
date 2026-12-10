@@ -33,7 +33,7 @@ static unsigned int diagnostic_page;
 static struct {
     uint32_t magic, failure, categories, pan_first, last_filter, startup_favourite,
         startup_generation, saved_generation, save_lines, pending, first_favourite, second_favourite,
-        background_moves, max_move_lines, keyboard_checks, letter_game, random_game, input_delivery;
+        background_moves, max_move_lines, keyboard_checks, letter_game, random_game, input_delivery, cursor_delivery, cursor_events[6];
 } feature_report={.magic=0x41465531};
 #endif
 
@@ -92,7 +92,7 @@ static struct TextAttr font = {(STRPTR)"topaz.font", 8, 0, FPF_ROMFONT};
 static struct NewScreen ns = {0, 0, 320, 256, DEPTH, 6, 0, 0,
     CUSTOMSCREEN | SCREENQUIET, &font, 0, 0, 0};
 static struct NewWindow nw = {0, 0, 320, 256, 6, 0,
-    IDCMP_RAWKEY | IDCMP_VANILLAKEY | IDCMP_MOUSEBUTTONS,
+    IDCMP_RAWKEY | IDCMP_MOUSEBUTTONS,
     WFLG_BORDERLESS | WFLG_BACKDROP | WFLG_ACTIVATE | WFLG_RMBTRAP,
     0, 0, 0, 0, 0, 0, 0, 320, 256, CUSTOMSCREEN};
 
@@ -544,10 +544,10 @@ static int poll_amiga_keys(void)
     }
     return changed;
 }
-/* Intuition keymaps printable keys as VANILLAKEY; raw events retain cursor,
- * function and modifier keys. This honors the installed keyboard layout with
- * no hardcoded QWERTY table or keymap.library requirement on Kickstart 1.3. */
-static int keyboard_event(ULONG type,UWORD code,UWORD qualifier)
+/* Mixed RAWKEY/VANILLAKEY needs V36 and drops special keys on KS1.3.
+ * Request raw events only, keep controls raw, and convert text with the ROM's
+ * RawKeyConvert. Copy the message's dead-key context before ReplyMsg. */
+static int keyboard_event_context(ULONG type,UWORD code,UWORD qualifier,APTR previous)
 {
     const UWORD commands=IEQUALIFIER_CONTROL|IEQUALIFIER_LALT|IEQUALIFIER_RALT
         |IEQUALIFIER_LCOMMAND|IEQUALIFIER_RCOMMAND;
@@ -560,7 +560,10 @@ static int keyboard_event(ULONG type,UWORD code,UWORD qualifier)
             return action(ALF_PAGE_UP);
         if ((qualifier&(IEQUALIFIER_LSHIFT|IEQUALIFIER_RSHIFT)) && code==0x4d)
             return action(ALF_PAGE_DOWN);
-        return rawkey(code);
+        if (code>=0x40) return rawkey(code);
+        if (ui.modal || diagnostic_page) return 0;
+        int character=alf_keyboard_character(code,qualifier,previous);
+        return character>=0?alf_ui_jump(&ui,(unsigned int)character):0;
     }
     if (type!=IDCMP_VANILLAKEY || (qualifier&commands)) return 0;
     if (code==' ') return qualifier&IEQUALIFIER_REPEAT?0:rawkey(0x40);
@@ -569,6 +572,10 @@ static int keyboard_event(ULONG type,UWORD code,UWORD qualifier)
     if (ui.modal || diagnostic_page) return 0;
     return alf_ui_jump(&ui,code);
 }
+#ifdef ALF_UI_SMOKE
+static int keyboard_event(ULONG type,UWORD code,UWORD qualifier)
+{ return keyboard_event_context(type,code,qualifier,0); }
+#endif
 #if defined(ALF_UI_SMOKE) && defined(ALF_EMULATOR) && !defined(ALF_EMULATOR_PROBE) && !defined(ALF_ADF_CACHE_BENCHMARK)
 /* Test the actual ROM input.device -> Intuition mapping, in addition to
  * calling the dispatcher. These synthetic events exist only in emulator smoke;
@@ -576,23 +583,29 @@ static int keyboard_event(ULONG type,UWORD code,UWORD qualifier)
 static unsigned int keyboard_delivery(struct IOStdReq *boot)
 {
     struct IOStdReq request={0};struct InputEvent event={0};unsigned int passed=0;
-    static const UWORD codes[4]={0x28,0x40,0x66,0x67};
-    static const UWORD qualifiers[4]={0,0,IEQUALIFIER_LCOMMAND,IEQUALIFIER_RCOMMAND};
+    static const UWORD codes[10]={0x28,0x40,0x66,0x67,0x4c,0x4d,0x4f,0x4e,0x4c,0x4d};
+    static const UWORD qualifiers[10]={0,0,IEQUALIFIER_LCOMMAND,IEQUALIFIER_RCOMMAND,0,0,0,0,IEQUALIFIER_LSHIFT,IEQUALIFIER_LSHIFT};
     request.io_Message.mn_ReplyPort=boot->io_Message.mn_ReplyPort;
     request.io_Message.mn_Length=sizeof(request);
     if (OpenDevice((CONST_STRPTR)"input.device",0,(struct IORequest *)&request,0)) return 0;
-    for (unsigned int test=0;test<4;test++) {
+    for (unsigned int test=0;test<10;test++) {
         event.ie_Class=IECLASS_RAWKEY;event.ie_Code=codes[test];event.ie_Qualifier=qualifiers[test];
         request.io_Command=IND_WRITEEVENT;request.io_Data=&event;request.io_Length=sizeof(event);
         uint32_t before=alf_keyboard_sequence();
         if (DoIO((struct IORequest *)&request)) break;
-        ULONG expected_type=test<2?IDCMP_VANILLAKEY:IDCMP_RAWKEY;
-        UWORD expected_code=test==0?'l':test==1?' ':codes[test];
+        ULONG expected_type=IDCMP_RAWKEY;
+        UWORD expected_code=codes[test];
         for (unsigned int frame=0;frame<20 && !(passed&(1u<<test));frame++) {
-            if (test>=2 && alf_keyboard_sequence()!=before) passed|=1u<<test;
+            if (test>=2 && test<4 && alf_keyboard_sequence()!=before) passed|=1u<<test;
             struct IntuiMessage *message;
             while ((message=(struct IntuiMessage *)GetMsg(window->UserPort))) {
-                if (test<2 && message->Class==expected_type && message->Code==expected_code) passed|=1u<<test;
+                if ((test<2 || test>=4) && message->Class==expected_type && message->Code==expected_code
+                        && (test<4 || (message->Qualifier&IEQUALIFIER_LSHIFT)==qualifiers[test])) {
+                    if (test>=4 || alf_keyboard_character(message->Code,message->Qualifier,
+                            message->IAddress?*(APTR *)message->IAddress:0)==(test==0?'l':' ')) passed|=1u<<test;
+                }
+                if (test>=4 && (message->Class!=IDCMP_RAWKEY || !(message->Code&IECODE_UP_PREFIX)))
+                    feature_report.cursor_events[test-4]=(message->Class==IDCMP_RAWKEY?0x10000ul:0x20000ul)|message->Code;
                 ReplyMsg((struct Message *)message);
             }
             if (!(passed&(1u<<test))) WaitTOF();
@@ -602,7 +615,8 @@ static unsigned int keyboard_delivery(struct IOStdReq *boot)
     }
     CloseDevice((struct IORequest *)&request);
     keyboard_cursor=alf_keyboard_sequence();
-    return passed;
+    feature_report.cursor_delivery=(passed>>4)&63u;
+    return passed&15u;
 }
 static int smoke_amiga_key(unsigned int code,unsigned int qualifier)
 {
@@ -1069,6 +1083,7 @@ void ui_main(struct IOStdReq *boot_io)
 #define KEY_CHECK(test) do { feature_report.keyboard_checks++;FEATURE_CHECK(test); } while (0)
     feature_report.input_delivery=keyboard_delivery(boot_io);
     KEY_CHECK(feature_report.input_delivery==15);
+    KEY_CHECK(feature_report.cursor_delivery==63);
     alf_ui_set_filter(&ui,ALF_FILTER_ALL);alf_ui_select(&ui,0);
     unsigned int letter=(unsigned char)alf_games[1].title[0];
     uint32_t letter_start=scanlines();
@@ -1182,10 +1197,11 @@ void ui_main(struct IOStdReq *boot_io)
             UWORD code = message->Code;
             UWORD qualifier = message->Qualifier;
             WORD x = message->MouseX, y = message->MouseY;
+            APTR key_previous=type==IDCMP_RAWKEY && message->IAddress?*(APTR *)message->IAddress:0;
             ReplyMsg((struct Message *)message);
             last_user_frame=profile_clock();
             if (type==IDCMP_RAWKEY || type==IDCMP_VANILLAKEY)
-                dirty|=keyboard_event(type,code,qualifier);
+                dirty|=keyboard_event_context(type,code,qualifier,key_previous);
             if (type == IDCMP_MOUSEBUTTONS && code == SELECTDOWN) dirty |= mouse(x, y);
         }
         if (rebuild_requested) {

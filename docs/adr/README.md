@@ -17,4 +17,6 @@
 
 - [0014: Quick keyboard game navigation](0014-keyboard-quick-navigation.md)
 
+- [0015: KS1.3 raw keyboard with ROM text conversion](0015-ks13-raw-keyboard.md)
+
 Add a dated ADR for meaningful changes; supersede rather than silently erase old decisions.

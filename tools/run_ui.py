@@ -25,6 +25,7 @@ command = [str(emulator), str(ROOT / 'emulator/alf-ui.fs-uae'),
            f'--floppy_drive_0={image}',
            f'--kickstart_file={args.kickstart.resolve()}',
            f'--base-dir={base}', f'--screenshots_output_dir={screenshots}',
-           '--fullscreen=0', '--automatic_input_grab=0', '--initial_input_grab=0',
+           '--fullscreen=0', '--automatic_input_grab=1', '--initial_input_grab=0',
+           '--full_keyboard=1',
            '--joystick_port_1=none']
 os.execv(str(emulator), command)

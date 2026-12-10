@@ -1,5 +1,7 @@
 # ADR 0014 — Quick keyboard game navigation
 
+The mixed RAWKEY/VANILLAKEY input-mode choice below is superseded by [ADR 0015](0015-ks13-raw-keyboard.md) after the user found a KS1.3 cursor-key regression. Controls and model behavior are unchanged.
+
 Status: implemented; host and eight-game KS1.3 emulator checks pass. Date: 2026-12-10.
 
 ## Decision
