@@ -89,3 +89,9 @@ reconciled and no recorded transport failures. See the
 [hardware interpretation](mfm-timing-results.md#first-real-amiga-catalog-result).
 This closes the missing startup accounting for that run; game launch/return,
 broader qualification and a genuinely fast loading time remain open.
+
+The [completed scanner/parser update](scanner-parser-optimization.md) is now
+implemented and natively checked on KS1.3: 23 host tests, complete-record
+comparison, malformed helper inputs, ABI gates and full-library UI. It is
+deployed for the next physical comparison. Compression, additional ROM/memory
+coverage and this build's hardware game-launch/return confirmation remain open.

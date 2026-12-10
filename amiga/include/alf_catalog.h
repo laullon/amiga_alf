@@ -30,7 +30,9 @@ enum alf_catalog_read_result {
 };
 
 /* Incremental parser: bounded line storage, no whole-library text copy.
- * Feed accepts arbitrary sector boundaries; finish validates the final line. */
+ * Feed accepts arbitrary sector boundaries and never retains input pointers.
+ * Complete lines are consumed directly; only split lines use line[]. Finish
+ * validates the final line. The buffer may be reused immediately after feed. */
 struct alf_catalog_parser {
     struct alf_catalog_game *games;
     size_t capacity, count, used;

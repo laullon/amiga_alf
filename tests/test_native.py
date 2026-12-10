@@ -20,6 +20,15 @@ class NativeTests(unittest.TestCase):
                            cwd=ROOT, check=True, capture_output=True, text=True)
             subprocess.run([str(binary)], check=True)
 
+    def test_optimized_parser_matches_frozen_reference(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            binary = Path(temporary) / 'test_catalog_fast'
+            subprocess.run(['cc', '-std=c99', '-Wall', '-Wextra', '-Werror',
+                            '-pedantic', '-I', 'amiga/include', 'amiga/src/alf_catalog.c',
+                            'amiga/tests/catalog_reference.c', 'amiga/tests/test_catalog_fast.c',
+                            '-o', str(binary)], cwd=ROOT, check=True, capture_output=True, text=True)
+            subprocess.run([str(binary)], check=True)
+
     def test_native_codec(self):
         with tempfile.TemporaryDirectory() as temporary:
             binary = Path(temporary) / 'test_da'

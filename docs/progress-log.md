@@ -455,3 +455,44 @@ support making metadata caching the primary explanation or next large saving.
 No capture-freshness or CRC checks were weakened, and no new emulator run,
 source/runtime modification, USB write, firmware update or starter ZIP rebuild
 was made for this evidence-recording step.
+
+## 2026-12-10 — Finish the assembler scanner and optimize parsing
+
+The user requested completing the scanner/parser work and a real-Amiga test.
+Implemented assembly sync search, masked ID matching and seven-byte ID CRC,
+with bounded data fields and retained overlap/gap/cursor behavior. DBEQ chunks
+retain a full 32-bit remainder; the native test locates a valid field past
+word 65,536. C keeps protocol ownership and status/output acceptance. Existing
+waits, capture freshness, command encoding and mounted-game checks remain.
+
+Optimized ALF3 streaming to parse complete lines directly. The initial separate
+field-tokenization pass measured only 10.48 to 9.16 seconds, so removed it in
+favor of one-pass copy/validation helpers. Bounded field/decimal/CRC-text
+assembly measured about 8.01 seconds; adding the bounded newline helper
+reduced the final same-input native comparison to 10.465408 versus 7.075136 s.
+Kept grammar, limits, leading zeroes, CRLF, final-line and failure behavior.
+Only the parser C unit uses O2; other C stays Os.
+
+All 23 host tests passed. The frozen-parser differential corpus includes
+24,576 mutations plus chunk/capacity cases; it also passed ASan/UBSan. Native
+KS1.3 checks include 256 malformed/truncated records, string canaries,
+helper success/error register/stack checks and identical CRCs over every
+populated record. The full catalog reached ID 3,144 on the 1 MB profile;
+selection redraw was 33.344 ms, with splash motion, F10 restoration, concurrent
+DMA allocation and fresh ordinary boot read after no-DA failure passing.
+No KS2.04 run was made, following the user's preference. See the
+[implementation report](scanner-parser-optimization.md) for exact workloads,
+limits and retained artifacts.
+
+## 2026-12-10 — Deploy the scanner/parser build
+
+The user connected the USB while work continued. Backed up the prior
+79.24-second launcher and catalog/configuration in
+`.local/usb-config-backups/20261210-scanner-parser-160509/`. Replaced only
+`ALF/ALF.ADF`, verified it byte for byte, and preserved the exact full catalog,
+FF.CFG and both startup files. New image SHA-256 is
+`42aaec8b63e2cb2561ca3312b6c2af9450eb7159c64ba3af1f78f38ab101abd6`.
+Games and firmware were not changed. The starter ZIP retains its prior hash.
+Safely ejected disk16 and confirmed the mount disappeared. The new physical
+result is pending: capture both F10 pages before Play, compare the 79.24-second
+baseline, then launch a familiar game and confirm Load Startup/reset return.

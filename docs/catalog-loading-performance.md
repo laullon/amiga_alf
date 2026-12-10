@@ -67,3 +67,13 @@ importance of metadata churn in this run. The current remaining CPU targets
 are the C scanner/ID path and parsing; reducing capture count requires less
 transferred data or a separately validated transport change. The earlier
 160-second report remains an approximate comparison, not a phase baseline.
+
+## Scanner/parser implementation
+
+The [follow-up implementation](scanner-parser-optimization.md) completes the
+bounded assembly scanner/ID CRC and adds one-pass field/numeric/newline helpers
+for the ALF3 parser. Final native parsing is 7.075 seconds against 10.465 seconds
+for the frozen old parser on the same full catalog. All records match. The
+updated ADF is on the USB and ejected; compare its hardware F10 pages against
+the 79.24-second baseline before attributing an overall saving. Capture length,
+transaction rules and compression are unchanged.

@@ -109,9 +109,10 @@ def run(kickstart, out=None, probe=False):
     if probe:
         stages.insert(stages.index('splash-seek'), 'mfm-active')
         stages.insert(stages.index('seek-idle'), 'mfm-idle')
+        stages.insert(stages.index('mfm-idle'), 'parser')
         stages.insert(stages.index('timing-report'), 'profile-launch')
     scanlines = {}
-    codecs, profiles = {}, {}
+    codecs, profiles, parser_report = {}, {}, {}
     try:
         for stage in stages:
             state = prompt()
@@ -119,6 +120,21 @@ def run(kickstart, out=None, probe=False):
             elapsed = re.findall(r'A1\s+([0-9A-Fa-f]{8})', state)
             if not addresses or not elapsed:
                 raise RuntimeError('debugger did not report bitmap pointer and timing')
+            if stage == 'parser':
+                destination = out / 'parser.bin'
+                send(f'S {destination} {elapsed[-1]} 1c')
+                prompt()
+                values = struct.unpack('>7I', destination.read_bytes())
+                parser_report = dict(zip(['magic', 'failure_line', 'records', 'before', 'after',
+                                          'before_crc', 'after_crc'], values))
+                if (values[0] != 0x43415431 or values[1] or not values[2] or values[5] != values[6]):
+                    raise RuntimeError(f'native parser comparison failed: {parser_report}')
+                parser_report['before_ms'] = round(values[3] * 0.064, 3)
+                parser_report['after_ms'] = round(values[4] * 0.064, 3)
+                print(f'Verified native parser: {parser_report}', flush=True)
+                (out / 'parser.json').write_text(json.dumps(parser_report, indent=2) + '\n')
+                send('g')
+                continue
             if stage.startswith(('mfm-', 'profile-')):
                 destination = out / f'{stage}.bin'
                 size = 48 if stage.startswith('mfm-') else 680

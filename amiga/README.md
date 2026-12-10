@@ -9,8 +9,8 @@ There is one official runtime and an emulator variant using the same UI. Build `
 3. `ui/main.c` opens the screen, loads the catalog, handles input, and paints the original library layout. Emulator-only code supplies fixture data and optional smoke checkpoints.
 4. `ui/model.c` maps filtered list positions to game IDs. ALL, ACTION, RACING and FAVS share this model in runtime and emulator builds. Favourites live in memory.
 5. `flashfloppy/transport.c` owns the raw disk-controller handoff, Direct Access window and verified game selection. `flashfloppy/reboot.S` restarts only after the mount check passes.
-6. `src/alf_mfm.c` bounds and validates raw IBM MFM fields; `asm/mfm_68000.S` fuses data extraction/CRC/copy and bulk command encoding. Portable C remains a test oracle. `src/alf_da.c` encodes SET_LBA/name commands and decodes status. Logical selection is distinct from mounted media.
-7. `src/alf_fat32.c` follows a bounded FAT32 root/file chain through a sector-reader callback. `src/alf_catalog.c` parses ALF3 launch fields and UI metadata into caller-owned records.
+6. `src/alf_mfm.c` bounds and validates raw IBM MFM fields; `asm/mfm_68000.S` scans sync/ID fields, checks ID CRC, fuses data extraction/CRC/copy and encodes whole commands. Portable C remains a test oracle. `src/alf_da.c` encodes SET_LBA/name commands and decodes status. Logical selection is distinct from mounted media.
+7. `src/alf_fat32.c` follows a bounded FAT32 root/file chain through a sector-reader callback. `src/alf_catalog.c` drives the ALF3 grammar and streaming state; `asm/catalog_68000.S` handles bounded newline/field/numeric loops.
 8. `tools/write_catalog.py` calls manifest/disk verification helpers in `tools/build_ui.py`. The build tool also packs the bootblock and executable into the final ADF.
 
 ## Memory and errors
@@ -29,3 +29,8 @@ the UI shows the last startup/launch report. Native codec differential/ABI
 checks live under `tests/mfm_*` and are linked only into probe smoke builds.
 See the [implementation and results](../docs/mfm-timing-results.md) for phase
 boundaries, timing resolution, benchmark fixtures and hardware test steps.
+
+The [completed scanner/parser report](../docs/scanner-parser-optimization.md)
+describes the current implementation and comparison. `tests/catalog_reference.c`
+is a frozen old ALF3 parser for differential tests; both parsers use the same
+format. Test-only references and corpus data never enter the official ADF.

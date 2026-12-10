@@ -5,9 +5,9 @@ reports 79.24 seconds and no recorded transport errors. Game launch and return
 for this image remain unconfirmed. The user requested hardware testing instead
 of further KS2.04 runs. See the hardware result below.
 
-## Implementation
+## First implementation — 5ac4ff9
 
-The official build uses `ALF_MFM_68000` and
+That first build uses `ALF_MFM_68000` and
 [`mfm_68000.S`](../amiga/asm/mfm_68000.S). The bounded sync/ID scanner and
 seven-byte ID CRC stay in C. Two plain-68000 kernels handle the expensive work:
 
@@ -231,3 +231,11 @@ The loading problem remains: 79 seconds is substantially better, but still
 far from the intended quick library startup. No additional emulator runs,
 runtime changes, firmware updates, USB writes or archive rebuilds were made
 while recording this evidence.
+
+## Scanner/parser follow-up
+
+The [completed scanner and parser update](scanner-parser-optimization.md)
+moves the remaining sync/ID/ID-CRC path into assembler and reduces native
+full-catalog parsing from 10.47 to 7.08 seconds. Its ADF is copied and ejected;
+its real-Amiga result remains pending. The 79.24-second ledger above continues
+to describe the earlier image, not the new build.

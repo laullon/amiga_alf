@@ -471,6 +471,8 @@ static uint32_t profile_clock(void) { return vblank.frames; }
 #ifdef ALF_UI_SMOKE
 #ifdef ALF_EMULATOR_PROBE
 extern void alf_mfm_smoke(void *, uint32_t (*)(void), unsigned int);
+extern int alf_catalog_smoke(struct alf_catalog_parser *, const uint8_t *, size_t,
+                              uint32_t (*)(void), void *);
 #endif
 extern void alf_smoke_break(struct BitMap *bitmap, ULONG value);
 static ULONG scanlines(void)
@@ -522,8 +524,13 @@ static void load_usb_catalog(struct IOStdReq *boot_io)
 #ifdef ALF_EMULATOR
 #include "alf_catalog_emulator.inc"
     unsigned int parse_parent = alf_profile_enter(ALF_P_PARSE);
+#if defined(ALF_UI_SMOKE) && defined(ALF_EMULATOR_PROBE)
+    result = alf_catalog_smoke(&parser, (const uint8_t *)fixture, sizeof(fixture) - 1,
+                                scanlines, rp->BitMap) ? ALF_CATALOG_INVALID : ALF_CATALOG_READ;
+#else
     result = alf_catalog_feed(&parser, (const uint8_t *)fixture, sizeof(fixture) - 1)
         ? ALF_CATALOG_INVALID : ALF_CATALOG_READ;
+#endif
     alf_metrics.count[ALF_C_BYTES] += sizeof(fixture) - 1;
     alf_profile_leave(parse_parent);
     (void)boot_io;

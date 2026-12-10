@@ -68,3 +68,14 @@ See the [current measurement report](mfm-timing-results.md) for exact coverage
 and limits. The user requested real hardware next; no further KS2.04 run was
 completed for the final full-library build. Emulator startup totals include
 diagnostic workloads and the simulated wait; they are not USB timings.
+
+## Scanner/parser comparisons
+
+Probe smoke builds also compare a frozen old ALF3 parser with the optimized
+one using the same 512-byte feeds and record allocation. Native malformed
+records, canaries and helper ABI checks run before the timed full-catalog
+comparison. Record CRCs must match. The parser checkpoint writes `parser.json`;
+its timing excludes clearing/comparison work. MFM checks include ID mutations
+and a valid sector beyond the 65,536-word DBEQ chunk boundary. See the
+[scanner/parser report](scanner-parser-optimization.md) for the latest KS1.3
+results and hardware copy. No new KS2.04 run was made for this update.

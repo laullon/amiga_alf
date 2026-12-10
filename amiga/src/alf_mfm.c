@@ -4,6 +4,7 @@
  * field CRCs before handing a sector to the payload codec. */
 #include "alf_mfm.h"
 
+#ifndef ALF_MFM_68000
 static uint8_t mfm_byte(uint16_t word)
 {
     /* IBM MFM interleaves clock and data, starting with a clock bit. */
@@ -33,9 +34,15 @@ static uint16_t field_crc(const uint16_t *field, size_t count)
     return crc;
 }
 
+#endif
+
 #ifdef ALF_MFM_68000
 /* These kernels have fixed-size, prevalidated inputs. Keep the bounded
- * mark/ID scanner and the controller protocol in C for this first step. */
+ * controller protocol in C; the bounded scanner/ID CRC is in assembler. */
+/* Position is a word offset; on success it advances to mark+1 for retry.
+ * Narrow public sector arguments are widened before crossing the stack ABI. */
+extern const uint16_t *alf_mfm_find_field(const uint16_t *words, uint32_t count,
+                                         uint32_t sector, size_t *position);
 extern uint32_t alf_mfm_decode_data(const uint16_t *field, uint8_t *payload);
 extern void alf_mfm_encode_command(uint16_t *words, const uint8_t *payload);
 #endif
@@ -43,6 +50,22 @@ extern void alf_mfm_encode_command(uint16_t *words, const uint8_t *payload);
 static int read_sector(const uint16_t *words, size_t count, uint8_t sector,
                        uint8_t *payload, struct alf_da_status *status, size_t *cursor)
 {
+#ifdef ALF_MFM_68000
+    size_t position = cursor ? *cursor : 0;
+    const uint16_t *field;
+    if (!words || !payload || position > count || count > UINT32_MAX / 2u)
+        return -1;
+    while ((field = alf_mfm_find_field(words, (uint32_t)count, (uint32_t)sector, &position))) {
+        if (alf_mfm_decode_data(field, payload) == 0
+            && (!status || alf_da_decode(payload, ALF_DA_SECTOR_SIZE, status) == 0)) {
+            if (cursor) *cursor = position + ALF_DA_SECTOR_SIZE + 2;
+            return 0;
+        }
+        /* A rejected data field cannot carry its preceding ID into a retry.
+         * The next scanner invocation starts at mark+1 with no matching ID. */
+    }
+    return -1;
+#else
     size_t i = cursor ? *cursor : 0, after_id = 0;
     if (!words || !payload || i > count)
         return -1;
@@ -62,14 +85,10 @@ static int read_sector(const uint16_t *words, size_t count, uint8_t sector,
                 after_id = i + 7;
         } else if (mark == 0xfbu && after_id && i >= after_id && i - after_id <= 64
                    && count - i >= 1 + ALF_DA_SECTOR_SIZE + 2) {
-#ifdef ALF_MFM_68000
-            if (alf_mfm_decode_data(words + i, payload) == 0) {
-#else
             if (field_crc(words + i, 1 + ALF_DA_SECTOR_SIZE + 2) == 0) {
                 size_t j;
                 for (j = 0; j < ALF_DA_SECTOR_SIZE; j++)
                     payload[j] = mfm_byte(words[i+1+j]);
-#endif
                 if (!status || alf_da_decode(payload, ALF_DA_SECTOR_SIZE, status) == 0) {
                     if (cursor) *cursor = i + 1 + ALF_DA_SECTOR_SIZE + 2;
                     return 0;
@@ -80,6 +99,7 @@ static int read_sector(const uint16_t *words, size_t count, uint8_t sector,
         i++;
     }
     return -1;
+#endif
 }
 
 int alf_mfm_sector(const uint16_t *words, size_t count, uint8_t sector, uint8_t *payload)

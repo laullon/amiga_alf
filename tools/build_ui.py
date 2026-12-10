@@ -296,11 +296,11 @@ def build(toolchain, emulator=False, smoke=False, probe=False,
     compiler = toolchain / 'bin/m68k-amigaos-gcc'
     objcopy = toolchain / 'bin/m68k-amigaos-objcopy'
     target = 'ALF'
-    common = [str(compiler), '-m68000', '-mcrt=nix13',
+    common = [str(compiler), '-m68000', '-mcrt=nix13', '-DALF_CATALOG_68000',
               f'-DALF_CATALOG_NAME="{catalog_name}"',
               f'-DALF_CATALOG_FAT_NAME="{catalog_name.split(".")[0].ljust(8)}TXT"']
     sources = ['amiga/ui/model.c', 'amiga/ui/main.c', 'amiga/ui/compact_font.c', 'amiga/ui/splash.c',
-               'amiga/src/alf_catalog.c', 'amiga/src/alf_profile.c']
+               'amiga/src/alf_catalog.c', 'amiga/src/alf_profile.c', 'amiga/asm/catalog_68000.S']
     if emulator:
         target += '-emulator'
         common.extend(['-DALF_EMULATOR', '-iquote', str(out)])
@@ -329,7 +329,8 @@ def build(toolchain, emulator=False, smoke=False, probe=False,
         from generate_mfm_fixture import generate
         generate(out / 'alf_mfm_fixture.inc')
         sources.extend(['amiga/tests/mfm_emulator.c', 'amiga/tests/mfm_reference.c',
-                        'amiga/tests/mfm_abi.S'])
+                        'amiga/tests/mfm_abi.S', 'amiga/tests/catalog_reference.c',
+                        'amiga/tests/catalog_emulator.c'])
     if smoke:
         common.append('-DALF_UI_SMOKE')
         target += '-smoke'

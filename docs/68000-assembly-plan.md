@@ -1,6 +1,6 @@
 # 68000 assembly and startup performance plan
 
-Status: first kernels and bounded timing ledger implemented, 2026-12-10. See [measured implementation and hardware test](mfm-timing-results.md). The detailed plan below records the original gates. The first hardware catalog run now reports 79.24 seconds; game launch/return and broader qualification remain open.
+Status: bounded timing ledger, complete scanner/ID kernels and optimized parser implemented, 2026-12-10. See [measured implementation and hardware test](mfm-timing-results.md). The detailed plan below records the original gates. The first hardware catalog run now reports 79.24 seconds; game launch/return and broader qualification remain open.
 
 ## Problem and evidence
 
@@ -140,3 +140,8 @@ Do not flash firmware for this plan. A future requested hardware build will be c
 - [Native entry/interrupt code](../amiga/ui/start.S): existing assembly and register preservation.
 - [Build](../tools/build_ui.py): optimization flags, compiler/assembler integration and HUNK validation.
 - [Independent vectors](../amiga/tests/test_mfm.c): framing, expected CRCs and failure cases.
+
+The [scanner/parser follow-up](scanner-parser-optimization.md) completes the
+remaining scan/ID work and documents the current native parser improvement.
+Its real hardware test is pending; the earlier 79.24-second ledger remains
+the measured comparison baseline.

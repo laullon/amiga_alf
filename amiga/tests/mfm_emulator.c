@@ -8,6 +8,7 @@
 #include "alf_mfm.h"
 #include "alf_profile.h"
 #include "alf_mfm_fixture.inc"
+const uint16_t *alf_mfm_find_field(const uint16_t *, uint32_t, uint32_t, size_t *);
 int alf_reference_sector(const uint16_t *, size_t, uint8_t, uint8_t *);
 int alf_reference_status(const uint16_t *, size_t, struct alf_da_status *);
 int alf_reference_command(uint16_t *, size_t, const uint8_t *);
@@ -36,6 +37,8 @@ static void rotate(unsigned int offset)
 void alf_mfm_smoke(void *bitmap, uint32_t (*clock)(void), unsigned int animation)
 {
     uint32_t start;
+    uint16_t *wide = 0;
+    const uint32_t wide_words = 65536u + mfm_ends[0] + 4;
     struct alf_da_status status, expected_status;
     size_t cursor;
     int a, b;
@@ -98,6 +101,27 @@ void alf_mfm_smoke(void *bitmap, uint32_t (*clock)(void), unsigned int animation
         CHECK(alf_mfm_command(encoded + 1, ALF_MFM_COMMAND_WORDS - 1, output + 1) == -1);
         CHECK(alf_mfm_command(0, ALF_MFM_COMMAND_WORDS, output + 1) == -1);
         CHECK(alf_mfm_command(encoded + 1, ALF_MFM_COMMAND_WORDS, 0) == -1);
+        /* Validate every ID component and ID CRC, retaining only one copy. */
+        for (unsigned int component = 1; component < 7; component++) {
+            raw[27 + component] ^= 1;
+            CHECK(alf_reference_sector(raw, mfm_ends[0], 0, reference + 1) == -1);
+            CHECK(alf_mfm_sector(raw, mfm_ends[0], 0, output + 1) == -1);
+            raw[27 + component] ^= 1;
+        }
+        /* DBEQ uses a 16-bit counter per chunk. A late field beyond 65536
+         * words proves the longword remainder is retained across chunks. */
+        wide = AllocMem(wide_words * sizeof(*wide), MEMF_PUBLIC);
+        CHECK(wide != 0);
+        for (uint32_t i = 0; i < wide_words; i++) wide[i] = 0xaaaa;
+        for (unsigned int i = 0; i < mfm_ends[0]; i++) wide[65536u + i] = raw[i];
+        CHECK(alf_mfm_sector(wide, wide_words, 0, output + 1) == 0);
+        CHECK(equal(output + 1, mfm_expected, 512));
+        FreeMem(wide, wide_words * sizeof(*wide)); wide = 0;
+        /* Direct scanner success/failure paths preserve the complete ABI. */
+        cursor = 0;
+        CHECK(alf_mfm_abi_check((void (*)(void))alf_mfm_find_field, (uint32_t)raw, 8192, 0, (uint32_t)&cursor) == 0);
+        cursor = 0;
+        CHECK(alf_mfm_abi_check((void (*)(void))alf_mfm_find_field, (uint32_t)raw, 3, 0, (uint32_t)&cursor) == 0);
         /* Deterministic random bytes cover every possible byte and preceding
          * data-bit state; compare every command word, including final gaps. */
         uint32_t random = 0x12345678;
@@ -149,6 +173,7 @@ void alf_mfm_smoke(void *bitmap, uint32_t (*clock)(void), unsigned int animation
     CHECK(equal(golden, encoded + 1, sizeof(golden)));
     CHECK(raw[-1] == 0x1234 && raw[8192] == 0xabcd);
 done:
+    if (wide) FreeMem(wide, wide_words * sizeof(*wide));
     if (raw) FreeMem(raw - 1, (8192 + 2) * sizeof(*raw));
     alf_smoke_break(bitmap, (uint32_t)&result);
 }
