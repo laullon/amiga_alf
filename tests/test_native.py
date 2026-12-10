@@ -11,6 +11,15 @@ ROOT = Path(__file__).resolve().parents[1]
 
 @unittest.skipUnless(shutil.which('cc'), 'host C compiler unavailable')
 class NativeTests(unittest.TestCase):
+    def test_exclusive_timing_ledger_and_rollover(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            binary = Path(temporary) / 'test_profile'
+            subprocess.run(['cc', '-std=c99', '-Wall', '-Wextra', '-Werror',
+                            '-pedantic', '-I', 'amiga/include', 'amiga/src/alf_profile.c',
+                            'amiga/tests/test_profile.c', '-o', str(binary)],
+                           cwd=ROOT, check=True, capture_output=True, text=True)
+            subprocess.run([str(binary)], check=True)
+
     def test_native_codec(self):
         with tempfile.TemporaryDirectory() as temporary:
             binary = Path(temporary) / 'test_da'
@@ -51,7 +60,8 @@ class NativeTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as temporary:
             binary = Path(temporary) / 'test_catalog'
             subprocess.run(['cc', '-std=c99', '-Wall', '-Wextra', '-Werror',
-                            '-pedantic', '-I', 'amiga/include', 'amiga/src/alf_catalog.c',
+                            '-pedantic', '-DALF_PROFILE_ENABLED', '-I', 'amiga/include',
+                            'amiga/src/alf_profile.c', 'amiga/src/alf_catalog.c',
                             'amiga/src/alf_fat32.c', 'amiga/tests/test_catalog.c', '-o', str(binary)],
                            cwd=ROOT, check=True, capture_output=True, text=True)
             subprocess.run([str(binary)], check=True)

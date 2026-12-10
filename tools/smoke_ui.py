@@ -100,12 +100,18 @@ def run(kickstart, out=None, probe=False):
         process.stdin.write((command + '\n').encode())
         process.stdin.flush()
 
-    stages = ['splash-early', 'splash-late', 'menu', 'selected', 'launch', 'dismiss', 'favourite', 'empty', 'mouse', 'scroll', 'catalog-last']
+    stages = ['splash-early', 'splash-late', 'menu', 'selected', 'launch', 'dismiss', 'favourite', 'empty', 'mouse', 'scroll', 'catalog-last', 'timing-report', 'counter-report', 'report-closed']
     if probe:
         stages.insert(1, 'splash-seek')
         stages[3:3] = ['seek-idle', 'cylinder-crc']
         stages.insert(stages.index('launch') + 1, 'result')
+    stages.insert(stages.index('selected'), 'profile-startup')
+    if probe:
+        stages.insert(stages.index('splash-seek'), 'mfm-active')
+        stages.insert(stages.index('seek-idle'), 'mfm-idle')
+        stages.insert(stages.index('timing-report'), 'profile-launch')
     scanlines = {}
+    codecs, profiles = {}, {}
     try:
         for stage in stages:
             state = prompt()
@@ -113,6 +119,36 @@ def run(kickstart, out=None, probe=False):
             elapsed = re.findall(r'A1\s+([0-9A-Fa-f]{8})', state)
             if not addresses or not elapsed:
                 raise RuntimeError('debugger did not report bitmap pointer and timing')
+            if stage.startswith(('mfm-', 'profile-')):
+                destination = out / f'{stage}.bin'
+                size = 48 if stage.startswith('mfm-') else 680
+                send(f'S {destination} {elapsed[-1]} {size:x}')
+                prompt()
+                values = struct.unpack(f'>{size // 4}I', destination.read_bytes())
+                if stage.startswith('mfm-'):
+                    names = ['magic', 'failure_line', 'checks', 'clock_checks',
+                        'reference_status', 'assembly_status', 'reference_window',
+                        'assembly_window', 'cursor_window', 'reference_encode',
+                        'assembly_encode', 'animation']
+                    report = dict(zip(names, values))
+                    if report['magic'] != 0x4d464d31 or report['failure_line'] or not report['checks']:
+                        raise RuntimeError(f'{stage}: MFM differential/ABI test failed: {report}')
+                    if stage == 'mfm-active' and not report['clock_checks']:
+                        raise RuntimeError('fine clock rollover checks did not execute')
+                    codecs[stage] = report
+                    print(f"Verified {stage}: {report['checks']} native checks", flush=True)
+                else:
+                    version, kind, running, total = values[:4]
+                    ticks, counters = values[4:22], values[22:40]
+                    used, dropped = values[40:42]
+                    if version != 1 or running or sum(ticks) != total or used > 128:
+                        raise RuntimeError(f'{stage}: timing ledger does not reconcile')
+                    profiles[stage] = {'kind': kind, 'total_pal_ticks': total,
+                        'exclusive_pal_ticks': ticks, 'counters': counters,
+                        'lba_trace': values[42:42+used], 'trace_dropped': dropped}
+                    print(f'Verified {stage}: exclusive ticks sum to {total}', flush=True)
+                send('g')
+                continue
             scanlines[stage] = int(elapsed[-1], 16)
             if scanlines[stage] == 0xffffffff:
                 raise RuntimeError(f'{stage}: VBlank signal did not reach the launcher task')
@@ -162,6 +198,20 @@ def run(kickstart, out=None, probe=False):
         scanlines['splash-setup'] = scanlines.pop('splash-early')
         scanlines.pop('splash-late')
         verify_frame_changes(out)
+        for plane in range(3):
+            if (out / f'catalog-last-p{plane}.bin').read_bytes() != (out / f'report-closed-p{plane}.bin').read_bytes():
+                raise RuntimeError('closing F10 report did not restore the menu')
+        print('Verified F10 timing/counter pages and menu restoration', flush=True)
+        (out / 'profiles.json').write_text(json.dumps(profiles, indent=2) + '\n')
+        if codecs:
+            for report in codecs.values():
+                report['pal_ms'] = {name: round(report[name] * 0.064, 3) for name in
+                    ['reference_status', 'assembly_status', 'reference_window',
+                     'assembly_window', 'cursor_window', 'reference_encode', 'assembly_encode']}
+                if report['pal_ms']['cursor_window'] > 200:
+                    raise RuntimeError('assembly eight-sector decode exceeded 200 ms')
+                print(f"MFM animation={report['animation']}: {report['pal_ms']}", flush=True)
+            (out / 'mfm.json').write_text(json.dumps(codecs, indent=2) + '\n')
         measurements = {stage: round(count * 0.064, 3) for stage, count in scanlines.items()}
         (out / 'timing.json').write_text(json.dumps({'scanlines': scanlines, 'pal_ms': measurements}, indent=2) + '\n')
         if probe:

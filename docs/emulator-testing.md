@@ -52,3 +52,19 @@ The emulator verifies native graphics, input adapters, state transitions and neg
 The model and streaming parser have host checks at 4,096 entries, record/sector boundaries, capacity overflow and IDs crossing 255. A generated emulator-only fixture can be supplied through `--catalog-fixture`; the smoke runner checks the actual last ID and captures the bottom of the native list. Full metadata still needs the ordinary USB reader on real hardware. Large-directory selection also needs hardware coverage; ordinary FS-UAE cannot model FlashFloppy's native sort arena.
 
 The probe smoke also allocates and frees the actual DMA-sized Chip RAM buffer while the parsed-record allocation and splash are active. This checks concurrent memory headroom without pretending to exchange Direct Access data.
+
+## MFM assembly and timing reports
+
+Probe smoke builds now link test-only C reference codecs and a register/stack
+ABI gate beside the shipping assembly backend. Synthetic Python/binascii
+vectors exercise rotations, corrupt/truncated fields, odd payload addresses,
+canaries and random command encodes. Timings compare the same Chip RAM
+capture with the splash active and ended. Command timing averages eight
+encodes. The smoke checks exclusive ledger totals, both F10 pages and exact
+menu restoration, retaining `mfm.json` and `profiles.json` beside captures.
+Normal hardware images contain neither the corpus nor the C oracle.
+
+See the [current measurement report](mfm-timing-results.md) for exact coverage
+and limits. The user requested real hardware next; no further KS2.04 run was
+completed for the final full-library build. Emulator startup totals include
+diagnostic workloads and the simulated wait; they are not USB timings.

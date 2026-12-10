@@ -1,4 +1,8 @@
 #include "alf_catalog.h"
+#ifdef ALF_PROFILE_ENABLED
+#include "alf_profile.h"
+static uint32_t clock_tick(void) { static uint32_t tick; return tick++; }
+#endif
 #include <assert.h>
 #include <string.h>
 
@@ -186,8 +190,18 @@ int main(void)
     memcpy(disk.first, header, sizeof(header) - 1);
     memcpy(disk.second, next, sizeof(next) - 1);
 
+#ifdef ALF_PROFILE_ENABLED
+    alf_profile_begin(clock_tick, 0);
+#endif
     assert(alf_catalog_read(read_sector, &disk, "ALFCAT  TXT", file, sizeof(file), &length) == ALF_CATALOG_READ);
     assert(length == size);
+#ifdef ALF_PROFILE_ENABLED
+    alf_profile_end();
+    assert(alf_metrics.count[ALF_C_MBR] == 1 && alf_metrics.count[ALF_C_BPB] == 1);
+    assert(alf_metrics.count[ALF_C_ROOT] == 2 && alf_metrics.count[ALF_C_FAT] == 2);
+    assert(alf_metrics.count[ALF_C_FILE] == 2 && alf_metrics.count[ALF_C_BYTES] == size);
+    assert(alf_metrics.ticks[ALF_P_PARSE] == 2);
+#endif
     {
         struct alf_catalog_parser parser;
         alf_catalog_begin(&parser, games, 2);

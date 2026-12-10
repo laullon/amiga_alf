@@ -1,6 +1,6 @@
 # 68000 assembly and startup performance plan
 
-Status: planning requested by the user, 2026-12-10. No new runtime or hardware result is claimed.
+Status: first kernels and bounded timing ledger implemented, 2026-12-10. See [measured implementation and hardware test](mfm-timing-results.md). The detailed plan below records the original gates; positive hardware results remain pending.
 
 ## Problem and evidence
 

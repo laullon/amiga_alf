@@ -12,10 +12,10 @@ _start:
         .globl _alf_vblank
 _alf_vblank:
         movem.l d0-d7/a0-a6,-(sp)
+        addq.l  #1,8(a1)
         move.l  a1,-(sp)
         jsr     _alf_splash_tick
         move.l  (sp)+,a1
-        addq.l  #1,8(a1)
         move.l  4(a1),d0
         move.l  (a1),a1
         move.l  4.w,a6

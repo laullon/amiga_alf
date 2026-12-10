@@ -1,5 +1,31 @@
 /* Read one short-name file in a FAT32 root. The transport only reads blocks. */
 #include "alf_catalog.h"
+#include "alf_profile.h"
+
+/* Purpose counts include failed requests, rather than only successful reads. */
+static int read_counted(alf_sector_reader reader, void *context, uint32_t lba,
+                         uint8_t *block, enum alf_counter purpose)
+{
+#ifdef ALF_PROFILE_ENABLED
+    alf_metrics.count[purpose]++;
+#else
+    (void)purpose;
+#endif
+    return reader(context, lba, block);
+}
+static int consume_timed(alf_catalog_consumer consume, void *context,
+                          const uint8_t *block, size_t take)
+{
+#ifdef ALF_PROFILE_ENABLED
+    unsigned int parent = alf_profile_enter(ALF_P_PARSE);
+#endif
+    int result = consume(context, block, take);
+#ifdef ALF_PROFILE_ENABLED
+    alf_metrics.count[ALF_C_BYTES] += take;
+    alf_profile_leave(parent);
+#endif
+    return result;
+}
 
 #define SECTOR 512u
 #define FAT_MASK UINT32_C(0x0fffffff)
@@ -65,7 +91,7 @@ static enum alf_catalog_read_result open_volume(alf_sector_reader reader, void *
                                                  uint8_t *block, struct volume *volume)
 {
     unsigned int i;
-    if (reader(context, 0, block))
+    if (read_counted(reader, context, 0, block, ALF_C_MBR))
         return ALF_CATALOG_IO;
     if (read_bpb(block, 0, UINT32_MAX, volume))
         return ALF_CATALOG_READ;
@@ -75,7 +101,7 @@ static enum alf_catalog_read_result open_volume(alf_sector_reader reader, void *
         const uint8_t *partition = block + 446 + 16 * i;
         uint32_t start = le32(partition + 8), length = le32(partition + 12);
         if ((partition[4] == 0x0b || partition[4] == 0x0c) && start && length) {
-            if (reader(context, start, block))
+            if (read_counted(reader, context, start, block, ALF_C_BPB))
                 return ALF_CATALOG_IO;
             return read_bpb(block, start, length, volume) ? ALF_CATALOG_READ : ALF_CATALOG_FAT;
         }
@@ -92,7 +118,7 @@ static int next_cluster(alf_sector_reader reader, void *context, const struct vo
                         uint8_t *block, uint32_t *cluster)
 {
     uint32_t offset = *cluster * 4;
-    if (reader(context, volume->fat + offset / SECTOR, block))
+    if (read_counted(reader, context, volume->fat + offset / SECTOR, block, ALF_C_FAT))
         return 0;
     *cluster = le32(block + offset % SECTOR) & FAT_MASK;
     return 1;
@@ -111,9 +137,9 @@ static enum alf_catalog_read_result read_file(alf_sector_reader reader, void *co
             return ALF_CATALOG_FAT;
         for (sector = 0; sector < volume->cluster_sectors && length; sector++) {
             size_t take = length < SECTOR ? length : SECTOR;
-            if (reader(context, first_sector(volume, cluster) + sector, block))
+            if (read_counted(reader, context, first_sector(volume, cluster) + sector, block, ALF_C_FILE))
                 return ALF_CATALOG_IO;
-            if (consume(consumer_context, block, take))
+            if (consume_timed(consume, consumer_context, block, take))
                 return ALF_CATALOG_INVALID;
             length -= take;
         }
@@ -143,7 +169,7 @@ enum alf_catalog_read_result alf_catalog_read_stream(alf_sector_reader reader, v
             unsigned int offset;
             if (!sectors_left--)
                 return ALF_CATALOG_SCAN_LIMIT;
-            if (reader(context, first_sector(&volume, cluster) + sector, block))
+            if (read_counted(reader, context, first_sector(&volume, cluster) + sector, block, ALF_C_ROOT))
                 return ALF_CATALOG_IO;
             for (offset = 0; offset < SECTOR; offset += 32) {
                 const uint8_t *entry = block + offset;

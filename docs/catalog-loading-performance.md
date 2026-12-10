@@ -1,6 +1,6 @@
 # Catalog loading investigation — 2026-12-10
 
-Status: measured prototypes; runtime integration and real Gotek comparison remain open.
+Status: compression prototypes remain separate; the [first MFM assembler kernels and timing ledger](mfm-timing-results.md) are implemented. Their real Gotek comparison is pending.
 
 The user measured **160 seconds from the Copper Dreams splash to the library** with the full catalog. This excludes the initial Gotek directory scan before the Amiga launcher starts. The deployed source is `69b9076`; its catalog is 224,021 bytes, 3,145 records and at least 55 aligned 4 KiB Direct Access windows. No game images are fingerprinted during this load: the mounted game is checked only after Play.
 
@@ -10,14 +10,14 @@ The production reader exchanges SET_LBA/status and a fresh raw capture for each 
 
 The native codec also does substantial work. Isolated benchmarks with the existing splash active on the PAL A500/1 MB/Kickstart 1.3 profile measured:
 
-| Work | Current implementation | CRC lookup prototype |
+| Work | Pre-assembly C baseline | CRC lookup prototype |
 | --- | ---: | ---: |
 | Decode one synthetic status sector | 96.64 ms | 53.50 ms |
 | Decode all eight data sectors from a representative raw capture | 1,219.46 ms | 862.91 ms |
 | Encode a 512-byte command | 188.99 ms | 133.12 ms |
 | Allocate, parse and bind the actual complete text fixture | 10,607.62 ms | 10,624.26 ms |
 
-Multiplying 1.22 seconds by 55 windows suggests roughly 67 seconds of decoder work, but this is an extrapolation from a synthetic capture, not a traced hardware breakdown. Real capture phase, cache misses, FAT requests, retries and memory access can change it. The implementation uses bitwise CRC-16 and scans raw captures again for each requested sector. The game's separate CRC-32 verification is already deferred until launch. Moving protocol CRC checks after menu creation would not address these distinctions; table calculation retains the same check.
+Multiplying 1.22 seconds by 55 windows suggests roughly 67 seconds of decoder work, but this is an extrapolation from a synthetic capture, not a traced hardware breakdown. Real capture phase, cache misses, FAT requests, retries and memory access can change it. That baseline uses bitwise CRC-16 and scans raw captures again for each requested sector. The game's separate CRC-32 verification is already deferred until launch. Moving protocol CRC checks after menu creation would not address these distinctions; table calculation retains the same check.
 
 ## Compression experiments
 
@@ -46,3 +46,10 @@ The investigation ran in an isolated source snapshot under `/private/tmp`. Raw t
 ## Assembly follow-up
 
 The user requested assembly planning after reviewing the unresolved 160-second result. The [68000 plan](68000-assembly-plan.md) starts with complete hardware accounting and then fused MFM/CRC and bulk command kernels. [ADR 0010](adr/0010-68000-hot-paths.md) records the direction; compression and protocol changes remain separate comparisons.
+
+The first implemented assembler comparison, full KS1.3 validation, exclusive
+F10 phase/counter definitions and verified USB deployment are recorded in
+[the MFM timing results](mfm-timing-results.md). The new measurements retain
+CRC checks and the post-ACK freshness capture; they do not establish an overall
+hardware startup time. The [independent review assessment](code-review-assessment-2026-12-10.md)
+corrects several claims in the supplied performance review.

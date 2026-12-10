@@ -15,6 +15,7 @@
 #include "alf_mfm.h"
 #include "alf_adf.h"
 #include "transport.h"
+#include "alf_profile.h"
 
 struct DiskResource *DiskBase;
 static volatile struct Custom *const custom = (volatile struct Custom *)0xdff000;
@@ -109,11 +110,15 @@ static int wait_disk_dma(void)
         WaitTOF();
     }
     custom->dsklen = DSKDMAOFF;
+    if (frame == DMA_TIMEOUT_FRAMES) alf_metrics.count[ALF_C_DMA_TIMEOUT]++;
     return frame < DMA_TIMEOUT_FRAMES;
 }
 
-static int capture(uint16_t *words)
+static int capture(uint16_t *words, int data)
 {
+    unsigned int parent = alf_profile_enter(data ? ALF_P_DATA_DMA : ALF_P_STATUS_DMA);
+    int result;
+    alf_metrics.count[data ? ALF_C_DATA_CAPTURE : ALF_C_STATUS_CAPTURE]++;
     const UWORD length = 0x8000u | CAPTURE_WORDS; /* DMA enabled, write bit clear. */
     custom->adkcon = DISK_CONTROL;
     custom->adkcon = ADKF_SETCLR | ADKF_FAST | ADKF_WORDSYNC;
@@ -122,7 +127,18 @@ static int capture(uint16_t *words)
     custom->dskpt = words;
     custom->dsklen = length;
     custom->dsklen = length;
-    return wait_disk_dma();
+    result = wait_disk_dma();
+    alf_profile_leave(parent);
+    return result;
+}
+
+static int decode_status(const uint16_t *words, struct alf_da_status *reply)
+{
+    unsigned int parent = alf_profile_enter(ALF_P_STATUS_DECODE);
+    int result = alf_mfm_status(words, CAPTURE_WORDS, reply);
+    if (result) alf_metrics.count[ALF_C_DECODE_FAIL]++;
+    alf_profile_leave(parent);
+    return result;
 }
 
 /* Commands are sent only to virtual sector zero after a valid status reply. */
@@ -130,10 +146,12 @@ static enum swap_result send_command(uint16_t *words, const uint8_t *payload, ui
                                      struct alf_da_status *reply)
 {
     const UWORD length = 0xc000u | ALF_MFM_COMMAND_WORDS;
-    unsigned int attempt;
-
-    if (alf_mfm_command(words, CAPTURE_WORDS, payload))
-        return SWAP_NOT_SENT;
+    unsigned int attempt, parent = alf_profile_enter(ALF_P_ENCODE);
+    int encoded = alf_mfm_command(words, CAPTURE_WORDS, payload);
+    alf_profile_leave(parent);
+    if (encoded) return SWAP_NOT_SENT;
+    alf_metrics.count[ALF_C_COMMANDS]++;
+    parent = alf_profile_enter(ALF_P_WRITE_DMA);
 
     custom->intreq = DISK_IRQS;
     custom->adkcon = DISK_CONTROL;
@@ -141,12 +159,16 @@ static enum swap_result send_command(uint16_t *words, const uint8_t *payload, ui
     custom->dskpt = words;
     custom->dsklen = length;
     custom->dsklen = length;
-    if (!wait_disk_dma())
-        return SWAP_DMA_TIMEOUT;
+    int completed = wait_disk_dma();
+    alf_profile_leave(parent);
+    if (!completed) return SWAP_DMA_TIMEOUT;
 
+    parent = alf_profile_enter(ALF_P_ACK_WAIT);
     frames(2);
+    alf_profile_leave(parent);
     for (attempt = 0; attempt < 2; attempt++) {
-        if (capture(words) && alf_mfm_status(words, CAPTURE_WORDS, reply) == 0
+        if (attempt) alf_metrics.count[ALF_C_ACK_RETRY]++;
+        if (capture(words, 0) && decode_status(words, reply) == 0
             && reply->command_count == (uint8_t)(command_count + 1))
             return reply->command_status == 0 ? SWAP_ACK : SWAP_REJECTED;
     }
@@ -174,7 +196,17 @@ struct da_window {
     uint32_t base;
     uint8_t command_count;
     int cached;
+    size_t cursor; /* valid only until words are overwritten */
 };
+
+static int decode_sector(struct da_window *window, uint8_t index, uint8_t *sector)
+{
+    unsigned int parent = alf_profile_enter(ALF_P_DATA_DECODE);
+    int result = alf_mfm_sector_next(window->words, CAPTURE_WORDS, index, sector, &window->cursor);
+    if (result) alf_metrics.count[ALF_C_DECODE_FAIL]++;
+    alf_profile_leave(parent);
+    return result;
+}
 
 /* SET_LBA maps eight USB sectors into DA sectors 1..8; sector 0 remains
  * the command/status channel. Cached captures are valid only for this base. */
@@ -184,11 +216,15 @@ static int read_usb_sector(void *context, uint32_t lba, uint8_t *sector)
     uint32_t base = lba & ~UINT32_C(7);
     uint8_t index = (uint8_t)(lba - base + 1);
     unsigned int attempt;
+    alf_profile_request(lba);
 
     if (!window->cached || base != window->base) {
         uint8_t command[ALF_DA_SECTOR_SIZE];
         struct alf_da_status reply;
+        alf_metrics.count[ALF_C_CACHE_MISS]++;
+        alf_metrics.count[ALF_C_SET_LBA]++;
         window->cached = 0;
+        window->cursor = 0; /* command encoding destroys the capture */
         if (alf_da_encode(command, sizeof(command), ALF_DA_SET_LBA, base)
             || send_command(window->words, command, window->command_count, &reply) != SWAP_ACK
             || reply.lba != base || reply.data_sectors != 8)
@@ -196,12 +232,17 @@ static int read_usb_sector(void *context, uint32_t lba, uint8_t *sector)
         window->command_count = reply.command_count;
         window->base = base;
         /* Read a fresh revolution after the firmware has acknowledged the LBA. */
-    } else if (alf_mfm_sector(window->words, CAPTURE_WORDS, index, sector) == 0) {
+    } else if (decode_sector(window, index, sector) == 0) {
+        alf_metrics.count[ALF_C_CACHE_HIT]++;
         return 0;
+    } else {
+        alf_metrics.count[ALF_C_CACHE_MISS]++;
     }
 
     for (attempt = 0; attempt < 2; attempt++) {
-        if (capture(window->words) && alf_mfm_sector(window->words, CAPTURE_WORDS, index, sector) == 0) {
+        window->cursor = 0; /* every DMA replaces all raw words */
+        window->cached = 0;
+        if (capture(window->words, 1) && decode_sector(window, index, sector) == 0) {
             window->cached = 1;
             return 0;
         }
@@ -228,21 +269,27 @@ static enum probe_result read_status(uint16_t *words, struct alf_da_status *stat
     ciab->ciaprb = idle;
     ciab->ciaprb = (idle | CIAF_DSKSIDE) & ~CIAF_DSKMOTOR;
     ciab->ciaprb &= ~CIAF_DSKSEL0;  /* latch motor on, select side 0 */
+    unsigned int parent = alf_profile_enter(ALF_P_MOTOR);
     frames(32);
+    alf_profile_leave(parent);
     if (track_zero()) {
+        parent = alf_profile_enter(ALF_P_SEEK_OUT);
         ciab->ciaprb &= ~CIAF_DSKDIREC;
         WaitTOF();
-        for (cylinder = 0; cylinder < DA_CYLINDER; cylinder++)
+        for (cylinder = 0; cylinder < DA_CYLINDER; cylinder++) {
             step();
+            alf_metrics.count[ALF_C_STEPS_OUT]++;
+        }
         frames(2);
+        alf_profile_leave(parent);
 
         result = PROBE_TIMEOUT;
         for (attempt = 0; attempt < 2; attempt++) {
-            if (capture(words)) {
-                if (alf_mfm_status(words, CAPTURE_WORDS, status) == 0) {
+            if (capture(words, 0)) {
+                if (decode_status(words, status) == 0) {
                     result = PROBE_OK;
                     if (catalog) {
-                        struct da_window window = {words, 0, status->command_count, 0};
+                        struct da_window window = {words, 0, status->command_count, 0, 0};
                         if (catalog->on_reading) catalog->on_reading();
                         catalog->result = alf_catalog_read_stream(read_usb_sector, &window, ALF_CATALOG_FAT_NAME,
                             ALF_CATALOG_BYTES, alf_catalog_feed, catalog->parser);
@@ -256,13 +303,17 @@ static enum probe_result read_status(uint16_t *words, struct alf_da_status *stat
             }
         }
 
+        parent = alf_profile_enter(ALF_P_SEEK_BACK);
         ciab->ciaprb |= CIAF_DSKDIREC;
         frames(2);
-        for (cylinder = 0; cylinder < DA_CYLINDER && !track_zero(); cylinder++)
+        for (cylinder = 0; cylinder < DA_CYLINDER && !track_zero(); cylinder++) {
             step();
+            alf_metrics.count[ALF_C_STEPS_BACK]++;
+        }
         if (!track_zero())
             result = PROBE_RETURN_TRACK;
         frames(2);
+        alf_profile_leave(parent);
     }
 
     /* Latch motor off before returning the controller to disk.resource. */
@@ -378,6 +429,7 @@ static enum probe_result probe_with_port(struct IOStdReq *boot_io, struct MsgPor
     uint16_t *words;
     uint8_t *boot_block;
     int booted_df0;
+    unsigned int parent;
     enum probe_result result;
 
     df0.io_Message.mn_Node.ln_Type = NT_REPLYMSG;
@@ -397,6 +449,7 @@ static enum probe_result probe_with_port(struct IOStdReq *boot_io, struct MsgPor
     if (!words)
         return PROBE_MEMORY;
 
+    parent = alf_profile_enter(ALF_P_BOOT_READ);
     boot_block = (uint8_t *)(words + CAPTURE_WORDS);
     if (!read_disk(boot_io, boot_block, 0, BOOT_BLOCK_BYTES)) {
         stop_motor(boot_io);
@@ -414,6 +467,8 @@ static enum probe_result probe_with_port(struct IOStdReq *boot_io, struct MsgPor
         goto release_buffer;
     }
 
+    alf_profile_leave(parent);
+    parent = alf_profile_enter(ALF_P_OWNER);
     owner.dru_Message.mn_Node.ln_Type = NT_MESSAGE;
     owner.dru_Message.mn_Node.ln_Name = "A.L.F. disk transport";
     owner.dru_Message.mn_ReplyPort = port;
@@ -427,6 +482,8 @@ static enum probe_result probe_with_port(struct IOStdReq *boot_io, struct MsgPor
     }
     result = read_status(words, status, swap, target, catalog);
     GiveUnit();
+    alf_profile_leave(parent);
+    parent = alf_profile_enter(ALF_P_RESTORE);
     if (result == PROBE_OK || result == PROBE_TIMEOUT || result == PROBE_NO_STATUS) {
         if (*swap != SWAP_NOT_SENT) {
             *remount = verify_target(boot_io, (uint8_t *)words, target);
@@ -442,6 +499,7 @@ static enum probe_result probe_with_port(struct IOStdReq *boot_io, struct MsgPor
     if (result == PROBE_RETURN_TRACK && *swap != SWAP_NOT_SENT)
         result = PROBE_RESTORE_LAUNCHER;
 release_buffer:
+    alf_profile_leave(parent);
     boot_io->io_Data = 0;
     FreeMem(words, BUFFER_BYTES);
     return result;

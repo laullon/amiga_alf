@@ -33,11 +33,18 @@ static uint16_t field_crc(const uint16_t *field, size_t count)
     return crc;
 }
 
+#ifdef ALF_MFM_68000
+/* These kernels have fixed-size, prevalidated inputs. Keep the bounded
+ * mark/ID scanner and the controller protocol in C for this first step. */
+extern uint32_t alf_mfm_decode_data(const uint16_t *field, uint8_t *payload);
+extern void alf_mfm_encode_command(uint16_t *words, const uint8_t *payload);
+#endif
+
 static int read_sector(const uint16_t *words, size_t count, uint8_t sector,
-                       uint8_t *payload, struct alf_da_status *status)
+                       uint8_t *payload, struct alf_da_status *status, size_t *cursor)
 {
-    size_t i = 0, after_id = 0;
-    if (!words || !payload)
+    size_t i = cursor ? *cursor : 0, after_id = 0;
+    if (!words || !payload || i > count)
         return -1;
     while (count - i >= 4) {
         uint8_t mark;
@@ -55,12 +62,18 @@ static int read_sector(const uint16_t *words, size_t count, uint8_t sector,
                 after_id = i + 7;
         } else if (mark == 0xfbu && after_id && i >= after_id && i - after_id <= 64
                    && count - i >= 1 + ALF_DA_SECTOR_SIZE + 2) {
+#ifdef ALF_MFM_68000
+            if (alf_mfm_decode_data(words + i, payload) == 0) {
+#else
             if (field_crc(words + i, 1 + ALF_DA_SECTOR_SIZE + 2) == 0) {
                 size_t j;
                 for (j = 0; j < ALF_DA_SECTOR_SIZE; j++)
                     payload[j] = mfm_byte(words[i+1+j]);
-                if (!status || alf_da_decode(payload, ALF_DA_SECTOR_SIZE, status) == 0)
+#endif
+                if (!status || alf_da_decode(payload, ALF_DA_SECTOR_SIZE, status) == 0) {
+                    if (cursor) *cursor = i + 1 + ALF_DA_SECTOR_SIZE + 2;
                     return 0;
+                }
             }
             after_id = 0;
         }
@@ -71,7 +84,22 @@ static int read_sector(const uint16_t *words, size_t count, uint8_t sector,
 
 int alf_mfm_sector(const uint16_t *words, size_t count, uint8_t sector, uint8_t *payload)
 {
-    return read_sector(words, count, sector, payload, 0);
+    return read_sector(words, count, sector, payload, 0, 0);
+}
+
+/* A cursor belongs to one immutable capture. Fall back to the beginning for
+ * out-of-order requests or a field cut by the capture boundary. No field is
+ * stitched across the end; a complete later copy must exist in the buffer. */
+int alf_mfm_sector_next(const uint16_t *words, size_t count, uint8_t sector,
+                        uint8_t *payload, size_t *cursor)
+{
+    size_t start;
+    if (!cursor || *cursor > count) return -1;
+    start = *cursor;
+    if (read_sector(words, count, sector, payload, 0, cursor) == 0) return 0;
+    *cursor = 0;
+    if (start) return read_sector(words, count, sector, payload, 0, cursor);
+    return -1;
 }
 
 int alf_mfm_status(const uint16_t *words, size_t count, struct alf_da_status *out)
@@ -79,9 +107,10 @@ int alf_mfm_status(const uint16_t *words, size_t count, struct alf_da_status *ou
     uint8_t payload[ALF_DA_SECTOR_SIZE];
     if (!out)
         return -1;
-    return read_sector(words, count, 0, payload, out);
+    return read_sector(words, count, 0, payload, out, 0);
 }
 
+#ifndef ALF_MFM_68000
 static uint16_t encode_mfm(uint8_t byte, unsigned int *previous)
 {
     unsigned int mask;
@@ -94,12 +123,19 @@ static uint16_t encode_mfm(uint8_t byte, unsigned int *previous)
     return word;
 }
 
+#endif
+
 int alf_mfm_command(uint16_t *words, size_t count, const uint8_t *payload)
 {
+#ifndef ALF_MFM_68000
     unsigned int i, previous = 1;
     uint16_t crc = 0xffffu;
+#endif
     if (!words || count < ALF_MFM_COMMAND_WORDS || !payload)
         return -1;
+#ifdef ALF_MFM_68000
+    alf_mfm_encode_command(words, payload);
+#else
     for (i = 0; i < 12; i++)
         *words++ = 0xaaaau;
     for (i = 0; i < 3; i++) {
@@ -117,5 +153,6 @@ int alf_mfm_command(uint16_t *words, size_t count, const uint8_t *payload)
     *words++ = encode_mfm((uint8_t)crc, &previous);
     for (i = 0; i < 4; i++)
         *words++ = encode_mfm(0x4eu, &previous);
+#endif
     return 0;
 }

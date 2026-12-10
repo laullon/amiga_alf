@@ -14,6 +14,10 @@
 #include <proto/intuition.h>
 #include "model.h"
 #include "splash.h"
+#include "alf_profile.h"
+static uint32_t profile_clock(void);
+static int diagnostic_key(UWORD code);
+static unsigned int diagnostic_page;
 
 #include "../flashfloppy/transport.h"
 static struct alf_launch_target alf_game_targets[ALF_GAME_COUNT];
@@ -78,7 +82,7 @@ static void label(int x, int baseline, int color, const char *s)
 }
 static void number(int x, int y, int color, unsigned int n)
 {
-    char text[6];
+    char text[11];
     unsigned int at = sizeof(text) - 1;
     text[at] = 0;
     do { text[--at] = '0' + n % 10; n /= 10; } while (n && at);
@@ -260,7 +264,9 @@ static void launch_from_menu(uint16_t game)
     launch_needs_restore = 0;
     draw_dialog(game);
     WaitBlit();
+    alf_profile_begin(profile_clock, 1);
     probe = alf_probe_df0(launcher_disk, &status, &remount, &swap, target);
+    alf_profile_end();
     /* ACK means the command was queued. Only the independent media check
      * makes it safe to reboot into the selected game. */
     if (probe == PROBE_OK && swap == SWAP_ACK && remount == REMOUNT_OK) {
@@ -297,8 +303,53 @@ static void draw_static(void)
     draw_list(1);
     box(8, 224, 304, 1, RULE);
     label(8, 236, WHITE, "ARROWS MOVE / SHIFT PAGE");
-    label(8, 249, GOLD, "F FAVOURITE   ENTER PLAY");
+    label(8, 249, GOLD, "F FAVOURITE / F10 TIMING");
     draw_play();
+}
+/* Development report: F10 cycles timings/counters/menu; Escape closes.
+ * These are exclusive elapsed PAL ticks, including preemption. The last
+ * launch replaces the startup report. No logging or file writes during I/O. */
+static void elapsed_label(int x, int y, uint32_t ticks)
+{
+    number(x, y, MINT, ticks / 50);
+    label(x + 36, y, MINT, ".");
+    unsigned int fraction = (ticks % 50) * 2;
+    if (fraction < 10) label(x + 42, y, MINT, "0");
+    number(x + (fraction < 10 ? 48 : 42), y, MINT, fraction);
+}
+static int diagnostic_key(UWORD code)
+{
+    static const char *const phases[ALF_P_COUNT] = {
+        "OTHER / REMAINDER", "SPLASH SETUP", "FRESH BOOT READ", "DISK OWNERSHIP",
+        "MOTOR WAIT", "SEEK TO 255", "COMMAND ENCODE", "COMMAND DMA",
+        "ACK SETTLE", "STATUS CAPTURE", "STATUS DECODE", "DATA CAPTURE",
+        "DATA DECODE", "PARSER", "SEEK TO ZERO", "RESTORE / VERIFY",
+        "MODEL / SPLASH END", "FIRST MENU DRAW"
+    };
+    static const char *const counters[ALF_C_COUNT] = {
+        "MBR / SUPERFLOPPY", "PARTITION BPB", "ROOT SECTORS", "FAT SECTORS",
+        "FILE SECTORS", "TOTAL REQUESTS", "SET LBA ATTEMPTS", "CAPTURE CACHE HITS",
+        "CAPTURE CACHE MISSES", "STATUS CAPTURES", "DATA CAPTURES", "DMA TIMEOUTS",
+        "ACK RETRIES", "DECODE FAILURES", "COMMAND DMA STARTS", "STEPS OUT",
+        "STEPS BACK", "PARSER INPUT BYTES"
+    };
+    if (code == 0x59 && !ui.modal) diagnostic_page = (diagnostic_page + 1) % 3;
+    else if (diagnostic_page && code == 0x45) diagnostic_page = 0;
+    else return diagnostic_page != 0;
+    if (!diagnostic_page) { draw_static(); return 1; }
+    box(0, 0, 320, 256, INK);
+    label(8, 15, WHITE, alf_metrics.kind ? "LAST LAUNCH" : "LIBRARY STARTUP");
+    label(8, 29, WHITE, diagnostic_page == 1 ? "EXCLUSIVE SECONDS (20MS TICKS)" : "TRANSPORT COUNTERS");
+    for (unsigned int i = 0; i < (diagnostic_page == 1 ? ALF_P_COUNT : ALF_C_COUNT); i++) {
+        int y = 44 + i * 10;
+        label(8, y, MUTED, diagnostic_page == 1 ? phases[i] : counters[i]);
+        if (diagnostic_page == 1) elapsed_label(236, y, alf_metrics.ticks[i]);
+        else number(248, y, MINT, alf_metrics.count[i]);
+    }
+    label(8, 231, WHITE, "TOTAL SECONDS");
+    elapsed_label(236, 231, alf_metrics.total);
+    label(8, 249, GOLD, "F10 NEXT / ESC BACK");
+    return 1;
 }
 /* Snapshot only visible rows. Copying all 4,096 IDs and favourite flags on
  * every cursor move would make a large library slower than a small one. */
@@ -362,6 +413,7 @@ static void redraw(void)
 static int rawkey(UWORD code)
 {
     if (code & 0x80) return 0;
+    if (diagnostic_key(code)) return 0;
     switch (code) {
     case 0x4c: return alf_ui_action(&ui, ALF_UP);
     case 0x4d: return alf_ui_action(&ui, ALF_DOWN);
@@ -375,6 +427,7 @@ static int rawkey(UWORD code)
 }
 static int mouse(int x, int y)
 {
+    if (diagnostic_page) { diagnostic_key(0x45); return 0; }
     if (ui.modal) return alf_ui_action(&ui, ALF_BACK);
     for (int tab = 0; tab < 4; tab++) {
         int left = tab_edges[tab];
@@ -403,9 +456,10 @@ extern void alf_vblank(void);
 static void install_vblank(void)
 {
     LONG signal_bit = AllocSignal(-1);
-    if (signal_bit < 0) return;
+    /* Keep the timing clock alive even if Exec has no free signal bit.
+     * The input loop can fall back to WaitTOF; Signal(task, 0) is harmless. */
     vblank.task = FindTask(0);
-    vblank.mask = 1UL << signal_bit;
+    vblank.mask = signal_bit < 0 ? 0 : 1UL << signal_bit;
     vblank_server.is_Node.ln_Type = NT_INTERRUPT;
     vblank_server.is_Node.ln_Pri = -10;
     vblank_server.is_Node.ln_Name = "A.L.F. joystick tick";
@@ -413,15 +467,23 @@ static void install_vblank(void)
     vblank_server.is_Code = alf_vblank;
     AddIntServer(INTB_VERTB, &vblank_server);
 }
+static uint32_t profile_clock(void) { return vblank.frames; }
 #ifdef ALF_UI_SMOKE
+#ifdef ALF_EMULATOR_PROBE
+extern void alf_mfm_smoke(void *, uint32_t (*)(void), unsigned int);
+#endif
 extern void alf_smoke_break(struct BitMap *bitmap, ULONG value);
 static ULONG scanlines(void)
 {
-    ULONG frames, beam;
+    ULONG frames;
+    UWORD high, low, check;
     do {
         frames = vblank.frames;
-        beam = *(volatile ULONG *)0xdff004;
-    } while (frames != vblank.frames);
+        high = *(volatile UWORD *)0xdff004;
+        low = *(volatile UWORD *)0xdff006;
+        check = *(volatile UWORD *)0xdff004;
+    } while (frames != vblank.frames || ((high ^ check) & 1));
+    ULONG beam = ((ULONG)(high & 1) << 16) | low;
     /* The smoke runner explicitly uses non-interlaced PAL on an A500 profile. */
     return frames * 312 + ((beam >> 8) & 511);
 }
@@ -459,8 +521,11 @@ static void load_usb_catalog(struct IOStdReq *boot_io)
 
 #ifdef ALF_EMULATOR
 #include "alf_catalog_emulator.inc"
+    unsigned int parse_parent = alf_profile_enter(ALF_P_PARSE);
     result = alf_catalog_feed(&parser, (const uint8_t *)fixture, sizeof(fixture) - 1)
         ? ALF_CATALOG_INVALID : ALF_CATALOG_READ;
+    alf_metrics.count[ALF_C_BYTES] += sizeof(fixture) - 1;
+    alf_profile_leave(parse_parent);
     (void)boot_io;
 #else
     result = alf_df0_read_catalog(boot_io, &parser, catalog_reading);
@@ -475,9 +540,11 @@ static void load_usb_catalog(struct IOStdReq *boot_io)
     case ALF_CATALOG_FAT: catalog_error = "FAT32 USB VOLUME COULD NOT BE READ"; return;
     default: catalog_error = "USB READ FAILED"; return;
     }
+    unsigned int parent = alf_profile_enter(ALF_P_MODEL);
     count = alf_catalog_finish(&parser);
     if (count < 0) {
         catalog_error = "INVALID " ALF_CATALOG_NAME;
+        alf_profile_leave(parent);
         return;
     }
     for (i = 0; i < count; i++) {
@@ -495,6 +562,7 @@ static void load_usb_catalog(struct IOStdReq *boot_io)
         alf_game_targets[i].sample_crc = entry->sample_crc;
     }
     alf_game_count = count;
+    alf_profile_leave(parent);
 }
 
 void ui_main(struct IOStdReq *boot_io)
@@ -526,7 +594,10 @@ void ui_main(struct IOStdReq *boot_io)
 #ifdef ALF_UI_SMOKE
     start = scanlines();
 #endif
+    alf_profile_begin(profile_clock, 0);
+    unsigned int profile_parent = alf_profile_enter(ALF_P_SPLASH);
     alf_splash_begin(screen, rp);
+    alf_profile_leave(profile_parent);
 #ifdef ALF_UI_SMOKE
     ULONG splash_setup = scanlines() - start;
 #endif
@@ -555,6 +626,7 @@ void ui_main(struct IOStdReq *boot_io)
             alf_splash_break(rp->BitMap, frame == 60 ? splash_setup : frame, alf_splash_capture_palette());
 #ifdef ALF_EMULATOR_PROBE
             if (frame == 60) {
+                alf_mfm_smoke(rp->BitMap, scanlines, 1);
                 ULONG measured = scanlines();
                 alf_smoke_seek_pacing();
                 alf_splash_break(rp->BitMap, scanlines() - measured, alf_splash_capture_palette());
@@ -566,6 +638,7 @@ void ui_main(struct IOStdReq *boot_io)
 #endif
 #endif
     load_usb_catalog(boot_io);
+    profile_parent = alf_profile_enter(ALF_P_MODEL);
     alf_splash_status("PREPARING LIBRARY");
     alf_ui_init(&ui);
     remember_display();
@@ -576,7 +649,9 @@ void ui_main(struct IOStdReq *boot_io)
     init_rows();
     alf_splash_end();
     LoadRGB4(&screen->ViewPort, palette, 1 << DEPTH);
+    alf_profile_leave(profile_parent);
 #if defined(ALF_UI_SMOKE) && defined(ALF_EMULATOR_PROBE)
+    alf_mfm_smoke(rp->BitMap, scanlines, 0);
     start = scanlines();
     alf_smoke_seek_pacing();
     alf_smoke_break(rp->BitMap, scanlines() - start);
@@ -585,12 +660,17 @@ void ui_main(struct IOStdReq *boot_io)
     alf_smoke_break(rp->BitMap, crc == UINT32_C(0xe32b3905) ? scanlines() - start : ~0UL);
     start = scanlines();
 #endif
+    profile_parent = alf_profile_enter(ALF_P_DRAW);
     draw_static();
+    WaitBlit();
+    alf_profile_leave(profile_parent);
+    alf_profile_end();
 #ifdef ALF_UI_SMOKE
     /* Test-only scripted calls use the same input adapters and renderer.
      * Break after completed frames so the host can read actual chip planes. */
     {
         capture_frame(start);
+        alf_smoke_break(rp->BitMap, (ULONG)&alf_metrics);
         WaitTOF();
         start = scanlines();
         rawkey(0x4d); redraw();
@@ -626,6 +706,12 @@ void ui_main(struct IOStdReq *boot_io)
         alf_ui_select(&ui, ui.count ? ui.count - 1 : 0);
         redraw();
         alf_smoke_break(rp->BitMap, (ULONG)alf_game_count << 16 | alf_ui_game(&ui));
+#ifdef ALF_EMULATOR_PROBE
+        alf_smoke_break(rp->BitMap, (ULONG)&alf_metrics);
+#endif
+        start = scanlines(); rawkey(0x59); capture_frame(start);
+        start = scanlines(); rawkey(0x59); capture_frame(start);
+        start = scanlines(); rawkey(0x45); capture_frame(start);
     }
 #endif
     for (;;) {
@@ -648,7 +734,7 @@ void ui_main(struct IOStdReq *boot_io)
             }
             if (type == IDCMP_MOUSEBUTTONS && code == SELECTDOWN) dirty |= mouse(x, y);
         }
-        if (!vblank.mask || (signals & vblank.mask)) {
+        if ((!vblank.mask || (signals & vblank.mask)) && !diagnostic_page) {
             /* Port 2 digital joystick runs at video cadence. */
             unsigned int state = 0;
             unsigned int joy = *(volatile UWORD *)0xdff00c;

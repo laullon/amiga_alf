@@ -357,3 +357,69 @@ Measured independent 16 KiB compression blocks and tested native decrunching, CR
 The user stated that 2:40 remains too slow, suspects unobserved problems and plans to inspect the code. Requested assembly planning. Kept the whole hardware duration unresolved rather than treating microbenchmark extrapolations as a complete explanation. Generated the current codec's actual assembly with the pinned compiler and production `-m68000 -Os` flags into ignored `build/assembly-review/alf_mfm-current.s`. Confirmed per-byte helper calls, a CRC stack temporary, and six-register save/restore on each encoding helper call. The portable decoder also repeats scans and payload extraction.
 
 Wrote the assembly plan and ADR 0010: a non-overlapping hardware timing ledger and transaction/cache/retry counters; ABI and independent/differential tests; fused scan/decode/CRC/copy and bulk command encoding; then measured CRC-32/decrunch/parser work. Included stack/register/alignment/HUNK rules, both Kickstarts and memory configurations, interrupt-on tests, real-buffer comparisons without game writes, provisional kernel budgets and controlled hardware comparisons. Added a code-review map and roadmap entries. Direction is accepted; interfaces and numeric targets are still proposed, and no new speed result or runtime fix is claimed. This turn changes planning documentation only; the deployed ADF, firmware, USB and starter ZIP remain unchanged.
+
+## 2026-12-10 — Implement timing counters and first 68000 MFM kernels
+
+Implemented a constant-space exclusive PAL VBlank timing ledger, 18 counters,
+128-LBA prefix trace and F10 timing/counter pages. Added FAT request-purpose
+and parser scopes, DMA/timeouts, command/ACK/decode phases, both seek counts,
+fresh boot/restore reads, splash/model preparation and first menu drawing.
+The bucket sum reconciles exactly; OTHER retains unclassified work. Startup
+begins just before splash setup; launch reporting stops after media validation
+and excludes the intentional reboot delay. Kept timing independent of CIA
+ownership and drive waits. Preserved proven STEP pacing and ACK freshness.
+
+Added commented plain-68000 fused data extraction/CRC/copy and bulk command
+encoding, generated immutable tables and a bounded advancing raw-capture
+cursor. The sync/ID scanner stays in C. Portable C is the test oracle and is
+not linked into the official runtime. The command CRC loop was refined from
+word shifts to split byte tables after the first emulator measurement.
+
+All 22 host tests passed, including exclusive nesting/rollover/trace bounds
+and FAT purpose counts. Native tests exercise independent synthetic vectors,
+rotational cuts, corrupt/truncated fields, later copies, null/short input, odd
+payloads, canaries, random whole-command comparisons, saved registers and
+stack balance. The final KS1.3 PAL A500/1 MB run passed with the exact 3,145-game
+catalog and ID 3,144. Eight-sector decoding improved from 1,177.984 to 162.112 ms
+with the splash active; eight-encode-average command time improved from
+174.656 to 11.008 ms. The latter narrowly misses the provisional 10 ms goal.
+F10 restoration, motion, ordinary boot reread and negative DA passed; selection
+redraw was 33.47 ms. These are native CPU/ordinary-floppy results, not a positive
+Gotek pass. Results and observation boundaries are in
+[the implementation report](mfm-timing-results.md).
+
+An earlier eight-game test passed on KS2.04. The user then requested stopping
+further KS2.04 work and moving to hardware. The final KS1.3 full-catalog run
+completed while the remaining sequence was cancelled; no final full-library
+KS2.04 or maximum-entry rerun is claimed.
+
+## 2026-12-10 — Independently assess the supplied code review
+
+At the user's explicit request, a subagent assessed the pasted review against
+its actual target revision, 049581c, separately from current uncommitted code.
+Confirmed the FAT metadata reread and duplicate MFM extraction observations.
+Corrected already-existing early return, ordinary/status separation, filter
+and repaint claims. Rejected unsupported cost rankings and removal of blitter
+synchronization. A dedicated 512-byte FAT cache is a candidate; its benefit
+needs actual traces. Recorded root-scan/cluster-size context and other factual
+corrections in [the review assessment](code-review-assessment-2026-12-10.md).
+No speculative review optimization or wait removal was applied.
+
+## 2026-12-10 — Deploy assembler/timing build for the real Amiga
+
+Identified the mounted AMIGA_GOTEK by UUID and backed up the prior launcher,
+catalog and configuration locally in
+`.local/usb-config-backups/20261210-mfm-counters-151847/`. Replaced only
+`ALF/ALF.ADF` with the official default-filename build, rereading it byte for
+byte. SHA-256 is
+`f9a0703dfc8ca3de21f2ba292466133ab5b2ab94a3332cc119d79c086c7d9974`.
+Verified the exact 224,021-byte/3,145-game root catalog, FF.CFG and both startup
+files remained byte-identical. Game data and firmware were not changed.
+Safely ejected disk16 and confirmed the mount disappeared. The starter ZIP
+retains its prior SHA-256 and was not rebuilt. Local deployment metadata is
+in ignored `build/hardware-mfm-counters/deployment.json`.
+
+Next: cold boot, measure splash-to-library, record both F10 pages before Play,
+launch a familiar game, and confirm Load Startup plus keyboard reset returns.
+The 160-second startup remains unresolved until the physical timing ledger
+is received. Hardware success for this image is not yet claimed.

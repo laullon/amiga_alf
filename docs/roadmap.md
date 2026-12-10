@@ -72,8 +72,14 @@ The 160-second splash-to-menu report remains unresolved. Follow the [assembly an
 - [x] Inspect the actual `-m68000 -Os` codec output and document helper-call/stack overhead.
 - [x] Define assembly scope, ABI/memory constraints, evidence gates and review map.
 - [ ] Account for the complete hardware load with phase timings and transaction/retry/cache counters.
-- [ ] Add the native C/assembly ABI and differential harness.
-- [ ] Implement fused MFM decode/CRC/copy and bulk command encoding in 68000 assembly.
+- [x] Add the native C/assembly ABI and differential harness.
+- [x] Implement fused MFM decode/CRC/copy and bulk command encoding in 68000 assembly.
 - [ ] Validate KS1.3/2.04, 1 MB, realistic memory placement and interrupt behavior.
 - [ ] Compare one controlled real-Gotek workload and reconcile the timing ledger.
 - [ ] Optimize separately measured CRC-32/decrunch/parser costs and integrate the selected packed catalog.
+
+The first implementation and KS1.3 full-catalog results are in the
+[MFM timing report](mfm-timing-results.md). Phase/counter collection is
+implemented and the ADF deployed; accounting for the real hardware duration
+remains unchecked above. Further KS2.04 testing was stopped at the user's
+request in favor of the real Amiga.

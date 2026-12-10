@@ -41,7 +41,7 @@ The target is an A500/68000 with 1 MB RAM, PAL display, no HDD and a Gotek as DF
 
 ![A.L.F. development UI in FS-UAE](docs/screenshots/alf-library.png)
 
-The official runtime uses this layout: ALL, ACTION, RACING and FAVS tabs, with genre, year and disk count columns. Press F to toggle a favourite for the current session. Optional catalog metadata supplies genre, year and initial favourites; omitted metadata is filled by the generator. No artwork or timing/debug panels appear in the runtime UI.
+The official runtime uses this layout: ALL, ACTION, RACING and FAVS tabs, with genre, year and disk count columns. Press F to toggle a favourite for the current session. Optional catalog metadata supplies genre, year and initial favourites; omitted metadata is filled by the generator. No artwork is shown. Press F10 to view the loading timing report and transport counters; Escape returns to the library. See the [timing and assembler test notes](docs/mfm-timing-results.md).
 
 ## For developers
 

@@ -300,19 +300,23 @@ def build(toolchain, emulator=False, smoke=False, probe=False,
               f'-DALF_CATALOG_NAME="{catalog_name}"',
               f'-DALF_CATALOG_FAT_NAME="{catalog_name.split(".")[0].ljust(8)}TXT"']
     sources = ['amiga/ui/model.c', 'amiga/ui/main.c', 'amiga/ui/compact_font.c', 'amiga/ui/splash.c',
-               'amiga/src/alf_catalog.c']
+               'amiga/src/alf_catalog.c', 'amiga/src/alf_profile.c']
     if emulator:
         target += '-emulator'
         common.extend(['-DALF_EMULATOR', '-iquote', str(out)])
         fixture = (catalog_fixture or ROOT / 'emulator/catalog.txt').read_text(encoding='ascii')
         if len(fixture) > USB_CATALOG_BYTES:
             raise ValueError('emulator catalog exceeds the runtime buffer')
+        # Keep a large fixture in its own DATA hunk. Read-only constants join
+        # CODE on this toolchain, which can exceed the boot loader's per-hunk
+        # bound when the native MFM test corpus and full library coexist.
         (out / 'alf_catalog_emulator.inc').write_text(
-            f'static const char fixture[] = {json.dumps(fixture)};\n')
+            f'static char fixture[] = {json.dumps(fixture)};\n')
     if not emulator or probe:
         sources.extend(['amiga/flashfloppy/transport.c', 'amiga/flashfloppy/reboot.S',
                         'amiga/src/alf_mfm.c', 'amiga/src/alf_da.c',
-                        'amiga/src/alf_adf.c', 'amiga/src/alf_fat32.c'])
+                        'amiga/src/alf_adf.c', 'amiga/src/alf_fat32.c', 'amiga/asm/mfm_68000.S'])
+        common.extend(['-DALF_MFM_68000', '-DALF_PROFILE_ENABLED'])
     if probe:
         common.append('-DALF_EMULATOR_PROBE')
         target += '-probe'
@@ -321,6 +325,11 @@ def build(toolchain, emulator=False, smoke=False, probe=False,
             raise ValueError('--splash-preview cannot be combined with --smoke')
         common.append('-DALF_SPLASH_PREVIEW')
         target += '-preview'
+    if smoke and probe:
+        from generate_mfm_fixture import generate
+        generate(out / 'alf_mfm_fixture.inc')
+        sources.extend(['amiga/tests/mfm_emulator.c', 'amiga/tests/mfm_reference.c',
+                        'amiga/tests/mfm_abi.S'])
     if smoke:
         common.append('-DALF_UI_SMOKE')
         target += '-smoke'
