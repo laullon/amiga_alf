@@ -1,8 +1,9 @@
 # MFM assembler and loading counters — 2026-12-10
 
-Status: implemented and tested on the native KS1.3 emulator; copied to the
-user's Gotek USB and safely ejected. Positive hardware validation is pending.
-The user requested moving to the real Amiga instead of further KS2.04 tests.
+Status: native KS1.3 checks passed; the first real-Amiga catalog measurement
+reports 79.24 seconds and no recorded transport errors. Game launch and return
+for this image remain unconfirmed. The user requested hardware testing instead
+of further KS2.04 runs. See the hardware result below.
 
 ## Implementation
 
@@ -115,7 +116,7 @@ Native smoke totals include fixture waits and diagnostic workloads; they are
 not predictions of hardware startup time. Raw artifacts remain under ignored
 `build/mfm-full-ks13/`.
 
-## Hardware deployment and next test
+## Hardware deployment and requested test
 
 Copied and reread the official image at `ALF/ALF.ADF` on UUID
 `4136CF10-6524-349A-93CC-620E4DF85F29`, then safely ejected `disk16` and verified
@@ -135,8 +136,98 @@ and firmware were not changed. The starter ZIP was not rebuilt.
 4. Return to the menu and launch a familiar single-disk game; note its delay.
 5. Use Gotek Load Startup, then Ctrl–Amiga–Amiga, and confirm the menu returns.
 
-The unresolved 160-second load needs this real ledger. Use its phases and
-capture/SET_LBA counts to choose the next change: a dedicated 512-byte FAT
-cache, lazy decoded-sector storage, parser optimization or compression. The
-separate [assessment of the supplied review](code-review-assessment-2026-12-10.md)
+The steps above were the deployment instructions; the resulting startup
+photos are transcribed below. Game-launch/return confirmation remains open.
+The separate [assessment of the supplied review](code-review-assessment-2026-12-10.md)
 explains why cost rankings and additional caches need this evidence.
+
+## First real-Amiga catalog result
+
+The user supplied the two F10 startup pages on 2026-12-10. All 18 phase values
+were transcribed from the photo, with a magnified view used to distinguish
+faint digits. Their sum is exactly **79.24 seconds**, or 3,962 PAL ticks.
+The structured [hardware record](hardware-results/2026-12-10-library-startup.json)
+contains every phase/counter and source-photo filename. Original photos remain
+local; no original photographs, EXIF data, ROMs or game data were added to Git.
+
+| Exclusive phase | Seconds |
+| --- | ---: |
+| Other / remainder | 0.00 |
+| Splash setup | 0.64 |
+| Fresh boot read | 0.30 |
+| Disk ownership | 0.26 |
+| Motor wait | 0.64 |
+| Seek to 255 | 1.38 |
+| Command encode | 0.84 |
+| Command DMA | 2.26 |
+| ACK settle | 2.56 |
+| Status capture | 18.30 |
+| Status decode | 4.92 |
+| Data capture | 18.60 |
+| Data decode | 15.22 |
+| Parser | 10.66 |
+| Seek to zero | 1.34 |
+| Restore / verify | 0.78 |
+| Model / splash end | 0.30 |
+| First menu draw | 0.24 |
+| **Total** | **79.24** |
+
+| Group | Seconds | Share |
+| --- | ---: | ---: |
+| Status + data capture | 36.90 | 46.57% |
+| Status + data scan/decode/CRC/copy | 20.14 | 25.42% |
+| Parser | 10.66 | 13.45% |
+| All remaining phases | 11.54 | 14.56% |
+
+Counter relationships reconcile without unexplained extra captures:
+
+- 1 MBR + 1 BPB + 2 root + 6 FAT + 438 file reads = **448 logical requests**.
+- 384 capture-cache hits + 64 misses = the same 448 requests.
+- 224,021 parser-input bytes require exactly 438 512-byte file reads.
+- 64 SET_LBA attempts = 64 command DMA starts = 64 fresh data captures.
+- 65 status captures = one initial probe plus one acknowledgement per command.
+- DMA timeouts, ACK retries and decode failures are all **zero**.
+- Both outbound and return seeks count 255 STEP pulses.
+
+The 64 window selections exceed the ideal aligned file-only minimum of 55 by
+nine. That difference includes metadata and possible alignment/window revisits;
+the photos do not provide the LBA sequence needed to assign each extra window.
+There is no observed retry storm. A separate FAT cache can reduce repeated
+metadata work, but only six FAT reads were issued in this run. It is not the
+main measured cost.
+
+Status and data captures average 281.54 ms and 290.63 ms respectively. The
+fixed 8,192-word capture and inspected FlashFloppy MFM 2-microsecond bit cell
+imply 262.144 ms of encoded data alone. Across 129 captures that is about
+33.82 seconds before sync and scheduling, consistent with the measured
+36.90 seconds. These values describe the current floppy transfer path; they
+do not measure the USB stick's bulk read speed.
+
+Status scan/decode averages 75.69 ms per capture, versus 19.46 ms for the
+emulator's early-position synthetic status. The difference is real at the
+bucket level; capture position, C scan distance, ID checks, interrupt load
+and memory placement were not separately measured. Do not attribute all of
+it to one cause. Data scan/decode averages 33.97 ms per logical request.
+The ordinary parser still consumes 10.66 seconds. Encoding now totals only
+0.84 seconds for all 64 commands.
+
+Relative to the earlier approximate 160-second splash-to-menu report, this
+run is about twice as fast. Observation boundaries differ slightly because
+the new ledger includes splash setup; there is no timed old-code ledger
+that assigns the improvement to individual changes. One successful catalog
+transfer is not a game-launch or release-qualification result. Exact physical
+ROM/memory layout and the displayed menu count are not established by these
+two diagnostic photos.
+
+Next work should finish the bounded MFM scanner/ID path and measure parser hot
+loops, preserving the existing CRC/freshness checks. Compression can reduce
+the dominant capture count; its native decrunch/CRC/parse cost must be measured
+separately. Assembler alone cannot remove the approximately 34 seconds of
+encoded transfer implied by this unchanged 129-buffer workload. Shortening
+captures or consuming potentially mixed pre-ACK data requires separate
+protocol evidence and remains a separate experiment.
+
+The loading problem remains: 79 seconds is substantially better, but still
+far from the intended quick library startup. No additional emulator runs,
+runtime changes, firmware updates, USB writes or archive rebuilds were made
+while recording this evidence.

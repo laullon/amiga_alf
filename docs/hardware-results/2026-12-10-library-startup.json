@@ -1,0 +1,61 @@
+{
+  "date": "2026-12-10",
+  "kind": "physical hardware startup, user-supplied photographs",
+  "source_commit_attributed": "5ac4ff9",
+  "adf_sha256_at_deployment": "f9a0703dfc8ca3de21f2ba292466133ab5b2ab94a3332cc119d79c086c7d9974",
+  "catalog_sha256_at_deployment": "f52b360d01e14cbe883c1393d24fc89fa5d35ed55df72bc2e650e79033d4b2d4",
+  "evidence_files": [
+    "9DBB4706-9B35-47C2-A0ED-7DED3D971F87_1_102_o.jpeg",
+    "2A0C1950-EFCA-437C-B6AE-E7B74B1757CE_1_102_o.jpeg"
+  ],
+  "tick_ms": 20,
+  "total_ticks": 3962,
+  "phase_ticks": {
+    "other_remainder": 0,
+    "splash_setup": 32,
+    "fresh_boot_read": 15,
+    "disk_ownership": 13,
+    "motor_wait": 32,
+    "seek_to_255": 69,
+    "command_encode": 42,
+    "command_dma": 113,
+    "ack_settle": 128,
+    "status_capture": 915,
+    "status_decode": 246,
+    "data_capture": 930,
+    "data_decode": 761,
+    "parser": 533,
+    "seek_to_zero": 67,
+    "restore_verify": 39,
+    "model_splash_end": 15,
+    "first_menu_draw": 12
+  },
+  "counters": {
+    "mbr_superfloppy": 1,
+    "partition_bpb": 1,
+    "root_sectors": 2,
+    "fat_sectors": 6,
+    "file_sectors": 438,
+    "total_requests": 448,
+    "set_lba_attempts": 64,
+    "capture_cache_hits": 384,
+    "capture_cache_misses": 64,
+    "status_captures": 65,
+    "data_captures": 64,
+    "dma_timeouts": 0,
+    "ack_retries": 0,
+    "decode_failures": 0,
+    "command_dma_starts": 64,
+    "steps_out": 255,
+    "steps_back": 255,
+    "parser_input_bytes": 224021
+  },
+  "limits": [
+    "One reported run; PAL seconds use the existing 20 ms nominal conversion.",
+    "Build and catalog hashes are attributed from the immediately preceding verified deployment; hashes are not displayed in these photos.",
+    "Kickstart version and exact memory layout were not identified by these photos.",
+    "The menu game count, game launch, disk swaps and return behavior are not visible in these photos.",
+    "The earlier 160-second measurement was a user stopwatch report, without a phase ledger.",
+    "Capture buckets include synchronization, DMA and scheduler wait; decode buckets combine scanning, validation, extraction and copy."
+  ]
+}

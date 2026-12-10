@@ -1,6 +1,6 @@
 # 68000 assembly and startup performance plan
 
-Status: first kernels and bounded timing ledger implemented, 2026-12-10. See [measured implementation and hardware test](mfm-timing-results.md). The detailed plan below records the original gates; positive hardware results remain pending.
+Status: first kernels and bounded timing ledger implemented, 2026-12-10. See [measured implementation and hardware test](mfm-timing-results.md). The detailed plan below records the original gates. The first hardware catalog run now reports 79.24 seconds; game launch/return and broader qualification remain open.
 
 ## Problem and evidence
 

@@ -1,8 +1,8 @@
 # Catalog loading investigation — 2026-12-10
 
-Status: compression prototypes remain separate; the [first MFM assembler kernels and timing ledger](mfm-timing-results.md) are implemented. Their real Gotek comparison is pending.
+Status: compression prototypes remain separate; the [first MFM assembler kernels and timing ledger](mfm-timing-results.md) are implemented. The first real-Amiga run reports 79.24 seconds with zero recorded transport failures.
 
-The user measured **160 seconds from the Copper Dreams splash to the library** with the full catalog. This excludes the initial Gotek directory scan before the Amiga launcher starts. The deployed source is `69b9076`; its catalog is 224,021 bytes, 3,145 records and at least 55 aligned 4 KiB Direct Access windows. No game images are fingerprinted during this load: the mounted game is checked only after Play.
+The user measured **160 seconds from the Copper Dreams splash to the library** with the full catalog. This excludes the initial Gotek directory scan before the Amiga launcher starts. That earlier deployed source was `69b9076`; its catalog is 224,021 bytes, 3,145 records and at least 55 aligned 4 KiB Direct Access windows. No game images are fingerprinted during this load: the mounted game is checked only after Play.
 
 ## Where time goes
 
@@ -50,6 +50,20 @@ The user requested assembly planning after reviewing the unresolved 160-second r
 The first implemented assembler comparison, full KS1.3 validation, exclusive
 F10 phase/counter definitions and verified USB deployment are recorded in
 [the MFM timing results](mfm-timing-results.md). The new measurements retain
-CRC checks and the post-ACK freshness capture; they do not establish an overall
-hardware startup time. The [independent review assessment](code-review-assessment-2026-12-10.md)
+CRC checks and the post-ACK freshness capture. A subsequent hardware report now
+establishes a 79.24-second instrumented startup on that setup, without recording
+an old-code phase ledger or proving broader compatibility. The [independent review assessment](code-review-assessment-2026-12-10.md)
 corrects several claims in the supplied performance review.
+
+## Hardware ledger received
+
+The [first real-Amiga timing result](mfm-timing-results.md#first-real-amiga-catalog-result)
+accounts for all 79.24 seconds: 36.90 s of status/data captures, 20.14 s of
+scan/decode/CRC/copy, 10.66 s parsing and 11.54 s in the other phases. It records
+448 requests, 64 SET_LBA attempts, 384 capture-cache hits, 65 status captures
+and 64 data captures, with no DMA timeout, ACK retry or decode failure. Six
+FAT reads and nine selections above the aligned file-only minimum bound the
+importance of metadata churn in this run. The current remaining CPU targets
+are the C scanner/ID path and parsing; reducing capture count requires less
+transferred data or a separately validated transport change. The earlier
+160-second report remains an approximate comparison, not a phase baseline.

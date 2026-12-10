@@ -423,3 +423,35 @@ Next: cold boot, measure splash-to-library, record both F10 pages before Play,
 launch a familiar game, and confirm Load Startup plus keyboard reset returns.
 The 160-second startup remains unresolved until the physical timing ledger
 is received. Hardware success for this image is not yet claimed.
+
+## 2026-12-10 — Record the first assembler build's real hardware timing
+
+The user supplied photos of both F10 startup pages. Transcribed every phase
+and counter, using a local magnified view for the faint numbers. Correct values
+include fresh boot read 0.30 s, data capture 18.60 s and parser 10.66 s. Verified
+the 18 exclusive phases sum exactly to 79.24 seconds / 3,962 nominal PAL ticks.
+Stored the complete [structured hardware record](hardware-results/2026-12-10-library-startup.json)
+and [interpretation](mfm-timing-results.md#first-real-amiga-catalog-result).
+
+Read 224,021 bytes through 438 file sectors, with 10 metadata requests making
+448 total. Cache hits/misses are 384/64; 64 SET_LBA commands correspond exactly
+to 64 fresh data captures and 65 status captures including the initial probe.
+All recorded DMA timeouts, ACK retries and decode failures are zero. Both seeks
+count 255 pulses. Capture phases total 36.90 s, scan/decode/CRC/copy 20.14 s,
+parsing 10.66 s, and remaining work 11.54 s. The unchanged capture length and
+inspected 2-us MFM cell account for about 33.82 s of encoded transfer before
+sync/scheduling; this is not a measurement of USB bulk speed.
+
+The new result is roughly twice as fast as the earlier 160-second stopwatch
+report. Kept the observation-boundary difference, missing old-code ledger,
+unknown physical ROM/RAM layout and unconfirmed menu count/game launch/return
+explicit. The photos do not establish those separate passes. The deployed
+image/catalog hashes are attributed from the preceding verified copy; no hash
+is visible on the report. Source photos and metadata remain local.
+
+The next CPU work is the remaining bounded scanner/ID path and parser hot
+loops. Compression can separately reduce capture count. Six FAT reads do not
+support making metadata caching the primary explanation or next large saving.
+No capture-freshness or CRC checks were weakened, and no new emulator run,
+source/runtime modification, USB write, firmware update or starter ZIP rebuild
+was made for this evidence-recording step.
