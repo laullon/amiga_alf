@@ -766,3 +766,57 @@ no USB, games or firmware were changed. Updated future package metadata only;
 the existing starter ZIP remains byte-identical and is rebuilt only on release.
 Next: deploy the matched pair when requested, then qualify first save, reuse,
 changed catalog, F9, write protection and game launch/return on the real Gotek.
+
+## 2026-12-10 — Saved favourites and scrolling genre categories
+
+The user deferred hardware work and requested favourites plus more categories
+than fit on screen. Implemented alphabetical filters from all distinct genre
+names, 16-bit filter IDs, pinned ALL/FAVS, mouse strip panning and automatic
+reveal during keyboard/joystick filter changes. Panning redraws only the tab
+strip. F1 opens FAVS; F or a row-star click toggles a favourite. Removing a star
+keeps the nearest remaining entry selected. Visual inspection found the compact
+font lacked a left chevron; added the glyph and checked the actual screenshots.
+
+Added exact folder/ADF-stem ON/OFF overrides independent of catalog/cache IDs.
+The store has 4,116 slots across 147 two-copy pages and a two-copy directory in
+unused ADF space. Flush/invalidate/readback precede directory commit; CRCs apply
+only to these small preference pages. Old roots and unchanged cache/program
+sectors are preserved. I/O uncertainty blocks later writes until reload. A
+read-only or full store leaves stars usable in memory with FAVS NOT SAVED.
+
+A synchronous prototype took about 4.25 s to save two pages and blocked input.
+Replaced it with a priority -1 KS1.3 Exec task, private reply port/signals and
+immutable snapshots. Per-page revisions retain edits made during an older
+snapshot. The UI applies completion; launch/F9 drain even an in-flight writer
+when a separate preference error occurs, before handing DF0 to raw DA. Added
+saving/saved/error status. Worker uses no DOS/Workbench services or new assembly.
+
+The first large-library model sorted all 4,096 games and added about ten seconds.
+Changed it to deduplicate genre names with a 16 KiB hash/rank table and sort only
+the 8 KiB distinct-name directory. Model/splash-end now takes 1.336256 s in the
+4,096-game fixture, with a 23.520128-second cache segment and 31.744 ms normal
+selection. This includes new settings/category startup overhead and excludes
+real Gotek freshness lookup. Final memory and an extra 11 KiB Chip DMA allocation
+pass. The previous cache-only 20.675776 s remains a historical result, not a
+claim for this expanded UI.
+
+All 38 host tests pass, including ASan/UBSan preference collisions/full capacity,
+OFF overrides, interrupted/dropped writes, concurrent-edit snapshots and 4,096
+unique categories. Native 300-category tests reach filter 301 and pan ordinal
+298. Actual disposable ADF saves leave boot/program/catalog banks identical;
+a separate process loads the saved override before input and F9 preserves the
+exact resulting menu. Small-catalog background saves process 124 selection
+moves, maximum 63.296 ms; 300-category direct drawing reaches 134.720 ms under
+floppy contention. Save duration remains seconds while navigation continues.
+
+The user then requested small catalogs to speed tests. Remaining UI checks used
+the standard eight-game fixture (five genres, 10.240 ms normal selection); no
+further large emulator runs are planned for routine UI changes. Host boundary
+coverage remains. Added the [guide](favourites-and-categories.md),
+[ADR 0013](adr/0013-favourites-and-scrolling-categories.md),
+[structured results](research-results/2026-12-10-favourites-categories.json),
+new screenshots and current tutorial/source maps. Rebuilt official/emulator
+images and updated the local prepared pair. No physical USB, firmware, games,
+ROM publication, KS2.04/AROS run or starter ZIP rebuild occurred. Replacing the
+entire ADF resets preferences; keep its backup. Physical background-save/input,
+return/reset, write protection and single/multidisk launch remain deferred.

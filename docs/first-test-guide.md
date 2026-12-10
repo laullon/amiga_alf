@@ -81,7 +81,7 @@ Optional JSON fields restore the original menu metadata:
 }
 ```
 
-This object is one entry inside the `games` array, not a separate manifest. Genre is 1–9 uppercase letters/spaces; ACTION and RACING select those tabs, while other genres appear in ALL and optionally FAVS. Year is four digits or omitted; favourite is a JSON boolean and defaults to false. F toggles favourites in memory only; reset reloads the catalog's initial choices. The generator emits the single supported USB format: ALZ2 compressed blocks in `ALFCAT.BIN`.
+This object is one entry inside the `games` array, not a separate manifest. Genre is 1–9 uppercase letters/spaces; each distinct genre becomes an alphabetical category. ALL and FAVS stay visible while the genre strip scrolls. Year is four digits or omitted; favourite is a JSON boolean and defaults to false. This value is an initial default: F or a click in the star column creates a saved ON/OFF user override. F1 opens FAVS. Same-path choices survive catalog changes, F9 and reset; wait for FAVOURITES SAVED before power-off. Left/right changes filters; the < / > buttons pan the category strip without changing the game list. The generator emits the single supported USB format: ALZ2 compressed blocks in `ALFCAT.BIN`.
 
 Titles allow up to 23 printable ASCII characters. Do not use the `|` character. Use `image` for one disk or `disks` for an ordered set, never both. The launcher accepts up to 4,096 entries; the expanded catalog must fit 512 KiB. It reads compressed blocks into about 33 KiB of scratch memory and parses one block at a time. Keeping the manifest under ignored `build/` prevents private paths and library details from being committed accidentally.
 
@@ -174,7 +174,7 @@ The path starts at the USB root with no leading slash. The [startup example](../
 
 Safely eject the USB from your computer. Insert it into the Gotek and power on the Amiga. The Gotek should select `ALF.ADF`. On first boot ALF reads and validates `ALFCAT.BIN`, saves its prepared library in the ADF, and displays your games. Wait for SAVING GAME LIST to finish. On later unchanged boots it checks the small source identifier and loads the saved records. This still involves Direct Access seeks to cylinder 255 and back; it avoids the full source transfer, decrunch and parse. The actual cached hardware time remains to be measured.
 
-Press **F10** after startup: CACHE SAVED means the refresh was stored, SAVED LIBRARY means reuse, and CACHE NOT SAVED means the list is usable but will be read again next boot. Press **F9** to force a full reread and rebuild, or hold the **left mouse button** while ALF starts. Regenerating a changed catalog automatically causes one refresh; replacing the launcher ADF starts with an empty cache. Session favourites reset on reload. See the [cache guide](identifier-based-adf-cache.md) for the accepted integrity policy and emulator measurements.
+Press **F10** after startup: CACHE SAVED means the refresh was stored, SAVED LIBRARY means reuse, and CACHE NOT SAVED means the list is usable but will be read again next boot. Press **F9** to force a full reread and rebuild, or hold the **left mouse button** while ALF starts. Regenerating a changed catalog automatically causes one refresh; replacing the launcher ADF starts with an empty cache. Saved favourites remain through F9 and catalog regeneration while game paths and the same launcher ADF are kept. Replacing the ADF resets its cache and preferences; back it up. FAVS NOT SAVED means the current choices are only in memory. See the [favourites and category guide](favourites-and-categories.md). See the [cache guide](identifier-based-adf-cache.md) for the accepted integrity policy and emulator measurements.
 
 ## 6. Optional: install the Load Startup firmware
 
@@ -215,6 +215,7 @@ With the custom firmware, open the Gotek eject menu, choose **Load Startup**, wa
 | Catalog missing | Put `ALFCAT.BIN` at the USB root and confirm the ADF was built for that filename. |
 | Invalid catalog | Regenerate `ALFCAT.BIN` from JSON with the current tool and install its matching ADF. This build requires ALZ2. |
 | Wrong/stale saved list | Press F9, or hold the left mouse button during startup, to reread the source and rebuild. Regenerate the source if its contents are wrong. |
+| FAVS NOT SAVED | Check writable media and the current ALF image. Current stars remain usable in memory; restart after fixing the cause to retry. |
 | CACHE NOT SAVED or full load every boot | Check that `ALF.ADF` is writable in FlashFloppy and on FAT. A failed save does not prevent use of the current list. |
 | Root search limit reached | The bounded FAT32 root scan ended early. Try a spare test USB with fewer root entries; the file may exist beyond the scan limit. |
 | FlashFloppy did not reply | Confirm compatible firmware and Gotek DF0 setup. An ordinary emulator ADF does not supply Direct Access. |
@@ -232,6 +233,7 @@ Record your Amiga model, Kickstart version, memory, PAL/NTSC, Gotek MCU, firmwar
 - Power-on reaches the menu after a game was previously selected.
 - First refresh reports CACHE SAVED; the next boot reports SAVED LIBRARY with the correct count. Record F10 for each separately.
 - Changing/regenerating one catalog entry causes one refresh, then reuse; F9 forces another rebuild.
+- F/row-star changes persist after SAVED and reset; F1 works, F9 retains overrides and overflowing categories remain reachable.
 - A single-disk game launches and reaches its startup screen.
 - A multidisk game launches, accepts disk two and continues.
 - Stock manual return or Load Startup followed by Ctrl–Amiga–Amiga returns to A.L.F.

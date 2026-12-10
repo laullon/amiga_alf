@@ -176,3 +176,24 @@ probe pass. Exact source/artifact hashes and previous strict-CRC results are
 preserved. Real Gotek freshness-query overhead, persistence and complete startup
 remain hypotheses until hardware tests. No USB/firmware/game changes or new
 KS2.04/AROS tests; the starter ZIP is unchanged.
+
+## 2026-12-10 — Favourite settings without blocking the UI
+
+Implemented [ADR 0013](adr/0013-favourites-and-scrolling-categories.md). Read the
+[Exec AddTask contract](https://d0.se/autodocs/exec.library/AddTask), initialized
+the task stack/memory list and private reply port explicitly, and used only
+Exec/trackdisk services. A 4.25-second blocking save prototype was replaced by
+an immutable-snapshot worker; host checks cover newer edits arriving during I/O.
+Final native tests also drain an in-flight writer despite a separate settings
+error before DA handoff. No claim of physical power-loss durability is made.
+
+The [report](favourites-and-categories.md) and
+[evidence](research-results/2026-12-10-favourites-categories.json) preserve 38 host
+tests, native five/300-category cases, exact settings-region persistence, fresh
+process override loading and F9. The 4,096-game check found and removed a full-game
+sorting regression by deduplicating genres first. It records 23.520128 s for
+the expanded UI cache segment, 31.744 ms selection, final memory and DMA headroom.
+Background-save contention is measured separately (63.296 ms small / 134.720 ms
+large maximum moves). User preference is now routine eight-game emulator checks;
+large boundaries stay in fast host tests unless needed for a specific change.
+Hardware is unavailable; USB/firmware/games and existing starter ZIP are unchanged.

@@ -13,4 +13,6 @@
 - [0011: Compressed catalog with bounded 68000 decoding](0011-compressed-catalog.md)
 - [0012: Automatic ADF cache with identifier-based reuse](0012-identifier-based-adf-cache.md)
 
+- [0013: Saved favourites and scrolling genre categories](0013-favourites-and-scrolling-categories.md)
+
 Add a dated ADR for meaningful changes; supersede rather than silently erase old decisions.

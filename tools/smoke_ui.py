@@ -33,11 +33,15 @@ def verify_frame_changes(out):
                     yield ((offset % 40) * 8 + bit, offset // 40)
 
     cases = [
+        ('category-origin', 'category-overflow', [(8, 47, 312, 65)]),
         ('menu', 'selected', [(8, 86, 304, 106), (8, 108, 304, 128)]),
         ('selected', 'dismiss', []),
-        ('dismiss', 'favourite', [(8, 108, 304, 128)]),
+        ('dismiss', 'favourite', [(8, 108, 304, 128), (106, 25, 312, 36)]),
     ]
     for before, after, bounds in cases:
+        if not (out / f'{before}-p0.bin').exists(): continue
+        if before == 'category-origin' and all((out / f'{before}-p{i}.bin').read_bytes() == (out / f'{after}-p{i}.bin').read_bytes() for i in range(3)):
+            continue  # A single-category catalog has no overflow.
         changed_regions = set()
         for x, y in changed_pixels(before, after):
             for index, (left, top, right, bottom) in enumerate(bounds):
@@ -46,12 +50,14 @@ def verify_frame_changes(out):
                     break
             else:
                 raise RuntimeError(f'{before} → {after}: unexpected pixel change at {x},{y}')
-        if len(changed_regions) != len(bounds):
+        if (before == 'dismiss' and 0 not in changed_regions) or (before != 'dismiss' and len(changed_regions) != len(bounds)):
             raise RuntimeError(f'{before} → {after}: expected changes in all affected regions')
     print('Verified selection, dialog restoration and favourite frame differences', flush=True)
 
 
-def run(kickstart, out=None, probe=False, adf_cache_benchmark=False, adf_cache_write_test=False, image_override=None):
+def run(kickstart, out=None, probe=False, adf_cache_benchmark=False, adf_cache_write_test=False, image_override=None, favourites_write_test=False, expect_saved_favourites=False):
+    if favourites_write_test and (probe or adf_cache_benchmark):
+        raise ValueError('favourites write test uses the ordinary UI build')
     if adf_cache_write_test and not adf_cache_benchmark:
         raise ValueError('write test requires --adf-cache-benchmark')
     if probe and adf_cache_benchmark:
@@ -68,8 +74,8 @@ def run(kickstart, out=None, probe=False, adf_cache_benchmark=False, adf_cache_w
         raise ValueError('build with --emulator --smoke'
             + (' --adf-cache-benchmark' if adf_cache_benchmark else ' --probe' if probe else ''))
     original_image = image.read_bytes()
-    if adf_cache_write_test:
-        destination_image = out / 'writable-cache.adf'
+    if adf_cache_write_test or favourites_write_test:
+        destination_image = out / ('writable-cache.adf' if adf_cache_write_test else 'writable-favourites.adf')
         if destination_image.resolve() == image.resolve():
             raise ValueError('write tests need a separate output directory to preserve the input image')
         image = destination_image
@@ -77,13 +83,13 @@ def run(kickstart, out=None, probe=False, adf_cache_benchmark=False, adf_cache_w
     if not kickstart.is_file():
         raise ValueError('Kickstart file does not exist')
     rom = str(kickstart.resolve())
-    base = out / 'fs-uae' if (adf_cache_write_test or image_override) else ROOT / f'build/fs-uae-smoke-{mode}'
+    base = out / 'fs-uae'
     command = [EMULATOR, str(ROOT / 'emulator/alf-ui.fs-uae'),
         f'--floppy_drive_0={image}', f'--kickstart_file={rom}',
         f'--base-dir={base}', '--fullscreen=0',
         '--automatic_input_grab=0', '--initial_input_grab=0', '--joystick_port_1=none',
         '--console_debugger=1', '--uae_boot_rom_uae=full', '--ntsc_mode=0', '--floppy_speed=100']
-    if adf_cache_write_test: command.append('--writable_floppy_images=1')
+    if adf_cache_write_test or favourites_write_test: command.append('--writable_floppy_images=1')
     process = subprocess.Popen(command, cwd=ROOT, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
                                stderr=subprocess.STDOUT)
     captures = tempfile.TemporaryDirectory(prefix='alf-capture-', dir='/tmp')
@@ -131,7 +137,9 @@ def run(kickstart, out=None, probe=False, adf_cache_benchmark=False, adf_cache_w
         stages.insert(stages.index('mfm-idle'), 'parser')
         stages.insert(stages.index('timing-report'), 'profile-launch')
     if adf_cache_write_test: stages.append('cache-write-report')
-    if not probe and not adf_cache_benchmark: stages.append('rebuild-menu')
+    if not probe and not adf_cache_benchmark:
+        stages.extend(['category-origin','category-overflow','category-selected','favourites-view',
+                       'features-report','favourites-ready','rebuild-menu'])
     scanlines = {}
     codecs, profiles, parser_report = {}, {}, {}
     try:
@@ -141,6 +149,30 @@ def run(kickstart, out=None, probe=False, adf_cache_benchmark=False, adf_cache_w
             elapsed = re.findall(r'A1\s+([0-9A-Fa-f]{8})', state)
             if not addresses or not elapsed:
                 raise RuntimeError('debugger did not report bitmap pointer and timing')
+            if stage == 'features-report':
+                destination = out / 'features.bin'
+                names = ['magic','failure','categories','pan_first','last_filter','startup_favourite',
+                         'startup_generation','saved_generation','save_lines','pending','first_favourite','second_favourite','background_moves','max_move_lines']
+                send(f'S {destination} {elapsed[-1]} {4*len(names):x}')
+                prompt()
+                feature_report = dict(zip(names,struct.unpack(f'>{len(names)}I',destination.read_bytes())))
+                # 160 ms bounds a direct-painted large-catalog move during
+                # KS1.3 floppy task activity. Small tile-cached moves are faster;
+                # this is a contention budget, not the normal cursor target.
+                if (feature_report['magic'] != 0x41465531 or feature_report['failure']
+                        or feature_report['categories'] < 1 or feature_report['pending']
+                        or not feature_report['saved_generation']
+                        or feature_report['first_favourite'] != 1 or feature_report['second_favourite'] != 1
+                        or feature_report['background_moves'] < 5 or feature_report['max_move_lines'] > 2500):
+                    raise RuntimeError(f'native UI feature check failed: {feature_report}')
+                if expect_saved_favourites and (not feature_report['startup_generation'] or feature_report['startup_favourite'] != 1):
+                    raise RuntimeError('fresh boot did not apply the saved favourite override')
+                feature_report['max_move_ms'] = round(feature_report['max_move_lines'] * 0.064,3)
+                feature_report['save_ms'] = round(feature_report['save_lines'] * 0.064,3)
+                (out / 'features.json').write_text(json.dumps(feature_report,indent=2)+'\n')
+                print(f'Verified categories and saved favourites: {feature_report}',flush=True)
+                send('g')
+                continue
             if stage == 'cache-write-report':
                 destination = out / 'cache-write.bin'
                 names = ['magic','failure','verified_bytes','source_slot','generation','records',
@@ -288,14 +320,28 @@ def run(kickstart, out=None, probe=False, adf_cache_benchmark=False, adf_cache_w
                         or OFFSET+slot*STRIDE <= i < OFFSET+slot*STRIDE+303104):
                     raise RuntimeError(f'cache wrote outside its inactive reserved bank at {i}')
             print('Verified actual ADF persistence and unchanged boot/code/active bank', flush=True)
+        if favourites_write_test:
+            changed = image.read_bytes()
+            def reserved(offset):
+                return (78848 <= offset < 229376 or 236544 <= offset < 237056
+                        or 242176 <= offset < 242688)
+            if changed == original_image:
+                raise RuntimeError('favourites did not change the actual disposable ADF')
+            for i,(before,after) in enumerate(zip(original_image,changed)):
+                if before != after and not reserved(i):
+                    raise RuntimeError(f'favourites changed an unrelated ADF byte at {i}')
+            roots = [changed[offset:offset+512] for offset in (236544,242176)]
+            if not any(h[:8] == b'ALFPREF1' and zlib.crc32(h[:508]) == struct.unpack_from('>I',h,508)[0] for h in roots):
+                raise RuntimeError('no valid favourites directory persisted')
+            print('Verified actual favourites ADF persistence; boot, program and catalog banks unchanged',flush=True)
         if not probe and not adf_cache_benchmark:
             rebuilt = scanlines.pop('rebuild-menu')
             if not (rebuilt >> 16) or (rebuilt & 65535) != 0:
                 raise RuntimeError(f'F9 did not rebuild/reset the menu: {rebuilt:08x}')
             for plane in range(3):
-                if (out / f'menu-p{plane}.bin').read_bytes() != (out / f'rebuild-menu-p{plane}.bin').read_bytes():
-                    raise RuntimeError('F9 rebuild did not restore the original library/menu')
-            print('Verified F9 reload and exact original-menu restoration', flush=True)
+                if (out / f'favourites-ready-p{plane}.bin').read_bytes() != (out / f'rebuild-menu-p{plane}.bin').read_bytes():
+                    raise RuntimeError('F9 rebuild did not preserve the saved favourites/menu')
+            print('Verified F9 reload and exact saved-favourites menu restoration', flush=True)
         last = scanlines.pop('catalog-last')
         if not (last >> 16) or (last & 65535) != (last >> 16) - 1:
             raise RuntimeError(f'catalog count/last ID mismatch: {last:08x}')
@@ -365,8 +411,10 @@ if __name__ == '__main__':
     parser.add_argument('--adf-cache-benchmark', action='store_true', help='measure actual ADF prepared-record reads')
     parser.add_argument('--adf-cache-write-test', action='store_true', help='write and verify an inactive bank in a COPY of the benchmark ADF')
     parser.add_argument('--image', type=Path, help='optional emulator image, for persistence follow-up runs')
+    parser.add_argument('--favourites-write-test', action='store_true', help='save favourites into a disposable ordinary UI ADF copy')
+    parser.add_argument('--expect-saved-favourites', action='store_true', help='require persisted overrides at startup of the written image')
     args = parser.parse_args()
     try:
-        run(args.kickstart, args.output, args.probe, args.adf_cache_benchmark, args.adf_cache_write_test, args.image)
+        run(args.kickstart, args.output, args.probe, args.adf_cache_benchmark, args.adf_cache_write_test, args.image, args.favourites_write_test, args.expect_saved_favourites)
     except (OSError, ValueError, RuntimeError, TimeoutError) as error:
         raise SystemExit(f'ui-smoke: {error}')

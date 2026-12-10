@@ -121,3 +121,25 @@ See the [current implementation and measured 20.676-second cache segment](identi
 [strict-CRC 24.742-second C optimization](adf-cache-c-optimization.md).
 The ordinary eight-entry UI smoke also forces F9 reload and verifies the
 restored initial menu. No new KS2.04/AROS run is required for these checks.
+
+## Saved favourites and category overflow
+
+Use the default eight-game catalog for routine UI checks, as requested by the user. It already has five genres and exercises overflow. Keep large-count boundaries in fast host tests; repeat large emulator runs only for a specific size/memory change or explicit request.
+
+Ordinary UI smoke now captures category-strip panning, a far genre, the pinned
+FAVS view, a background save with concurrent selection redraws, actual readback
+and F9 with retained stars. The worker's main-task snapshot has a revision so
+edits during a save remain pending. A private KS1.3 task owns its reply port.
+
+```sh
+python3 tools/build_ui.py --emulator --smoke
+python3 tools/smoke_ui.py --favourites-write-test --output build/favourites-write-ks13
+python3 tools/smoke_ui.py --image build/favourites-write-ks13/writable-favourites.adf --expect-saved-favourites --output build/favourites-cold-ks13
+```
+
+`features.json` records native assertions, category counts/positions, startup
+and saved generation, concurrent redraw count/maximum time and save duration.
+Only the write-test copy uses direct FS-UAE ADF writes. Other smoke output uses
+a private emulator base directory. The host inspects the actual settings regions
+and unchanged boot/code/cache banks. The fresh-process run must load the saved
+second-game override before any input. See the [feature report](favourites-and-categories.md).

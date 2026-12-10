@@ -117,3 +117,12 @@ transport failures. The generator, current tutorial and future packager use
 launch/return with this build are not established by the timing screens.
 The [follow-up analysis](compression-followup-analysis.md) ranks the next work
 and separates host-only binary size experiments from native/hardware results.
+
+## Saved favourites and scrolling categories — ADR 0013
+
+- [x] Generate alphabetical genre categories with 16-bit IDs and a bounded tab viewport.
+- [x] Keep ALL/FAVS pinned; pan overflow without repainting the game list.
+- [x] Add stable-path ON/OFF overrides, F1 shortcut and clickable star column.
+- [x] Save through a low-priority KS1.3 task with immutable snapshots and revision checks.
+- [x] Show saving/saved/failure state; drain saves before launch/F9.
+- [ ] Qualify background saves, input, reset/return and writable-media behavior on hardware when available.

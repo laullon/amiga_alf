@@ -3,6 +3,7 @@
  * An 11 KiB Chip bounce buffer covers Kickstart 1.3's memory restriction.
  */
 #include "cache_disk.h"
+#include "alf_preferences.h"
 #include "alf_profile.h"
 #include <exec/memory.h>
 #include <proto/exec.h>
@@ -60,6 +61,7 @@ static int read_bytes(void *d, uint32_t offset, void *memory, size_t length)
 { return transfer(d,offset,memory,length,0); }
 static int allowed_write(uint32_t offset, size_t length)
 {
+    if (alf_preferences_write_allowed(offset,length)) return 1;
     if (length==512 && (offset==ALF_CACHE_DESCRIPTOR0 || offset==ALF_CACHE_DESCRIPTOR1)) return 1;
     for (unsigned int slot=0;slot<2;slot++) {
         uint32_t base=alf_cache_data_offset(slot),size=ALF_CACHE_MAX_GAMES*ALF_CACHE_RECORD_BYTES;

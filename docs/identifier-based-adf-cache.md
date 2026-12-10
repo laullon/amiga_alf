@@ -1,5 +1,7 @@
 # Automatic ADF catalog cache — 2026-12-10
 
+Later UI work adds [independent saved favourites and scrolling genres](favourites-and-categories.md). The benchmark below describes its original cache-only revision; it does not include subsequent settings startup work.
+
 Status: integrated in the official launcher; host and KS1.3 emulator checks pass.
 Physical Gotek cache writes and complete cached startup remain unverified.
 [ADR 0012](adr/0012-identifier-based-adf-cache.md) records the accepted speed policy.
@@ -15,7 +17,7 @@ a separate launcher for each collection is unnecessary.
 
 Press **F9** in the library, including the catalog error screen, to force a
 full reread and rebuild. Alternatively hold the **left mouse button** while
-ALF starts. Both work from the source catalog; they reset session favourites.
+ALF starts. Both work from the source catalog. The later [saved-favourites implementation](favourites-and-categories.md) keeps user star overrides through these rebuilds.
 They do not change game disk contents. F10 startup titles distinguish SAVED
 LIBRARY, CACHE SAVED and CACHE NOT SAVED. A failed save still permits browsing
 and launching the successfully validated in-memory list.

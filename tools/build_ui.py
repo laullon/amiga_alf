@@ -307,10 +307,11 @@ def build(toolchain, emulator=False, smoke=False, probe=False,
     common = [str(compiler), '-m68000', '-mcrt=nix13', '-DALF_CATALOG_68000', '-DALF_LZ4_68000', '-DALF_PROFILE_ENABLED',
               f'-DALF_CATALOG_NAME="{catalog_name}"',
               f'-DALF_CATALOG_FAT_NAME="{catalog_name.split(".")[0].ljust(8)}BIN"']
-    sources = ['amiga/ui/model.c', 'amiga/ui/main.c', 'amiga/ui/compact_font.c', 'amiga/ui/splash.c',
+    sources = ['amiga/ui/favourites_worker.c', 'amiga/ui/model.c', 'amiga/ui/main.c', 'amiga/ui/compact_font.c', 'amiga/ui/splash.c',
                'amiga/src/alf_catalog.c', 'amiga/src/alf_profile.c', 'amiga/asm/catalog_68000.S', 'amiga/asm/lz4_68000.S',
                'amiga/src/alf_lz4.c', 'amiga/src/alf_packed.c', 'amiga/src/alf_adf.c',
-               'amiga/src/alf_cache_checks.c', 'amiga/src/alf_catalog_cache.c']
+               'amiga/src/alf_cache_checks.c', 'amiga/src/alf_catalog_cache.c',
+               'amiga/src/alf_preferences.c', 'amiga/flashfloppy/cache_disk.c']
     if emulator:
         target += '-emulator'
         common.extend(['-DALF_EMULATOR', '-iquote', str(out)])
@@ -334,7 +335,7 @@ def build(toolchain, emulator=False, smoke=False, probe=False,
         sources.extend(['amiga/flashfloppy/transport.c', 'amiga/flashfloppy/reboot.S',
                         'amiga/src/alf_mfm.c', 'amiga/src/alf_da.c',
                         'amiga/src/alf_fat32.c', 'amiga/asm/mfm_68000.S',
-                        'amiga/flashfloppy/cache_disk.c', 'amiga/flashfloppy/catalog_cache.c'])
+                        'amiga/flashfloppy/catalog_cache.c'])
         common.extend(['-DALF_MFM_68000', '-DALF_PROFILE_ENABLED'])
     if probe:
         common.append('-DALF_EMULATOR_PROBE')

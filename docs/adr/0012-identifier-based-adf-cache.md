@@ -1,6 +1,7 @@
 # ADR 0012 — Automatic ADF cache with identifier-based reuse
 
 Status: implemented and emulator checked; physical qualification pending. Date: 2026-12-10.
+The session-only favourite policy below is superseded by [ADR 0013](0013-favourites-and-scrolling-categories.md); the catalog-cache layout and identifier policy remain unchanged.
 
 ## Context
 

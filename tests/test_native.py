@@ -11,6 +11,16 @@ ROOT = Path(__file__).resolve().parents[1]
 
 @unittest.skipUnless(shutil.which('cc'), 'host C compiler unavailable')
 class NativeTests(unittest.TestCase):
+    def test_favourites_persistence_and_interrupted_writes(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            binary = Path(temporary) / 'test_preferences'
+            subprocess.run(['cc', '-O2', '-fsanitize=address,undefined',
+                '-fno-omit-frame-pointer', '-std=c99', '-Wall', '-Wextra', '-Werror',
+                '-pedantic', '-I', 'amiga/include', 'amiga/src/alf_adf.c',
+                'amiga/src/alf_cache_checks.c', 'amiga/src/alf_preferences.c',
+                'amiga/tests/test_preferences.c', '-o', str(binary)], cwd=ROOT, check=True)
+            subprocess.run([str(binary)], check=True)
+
     def test_exclusive_timing_ledger_and_rollover(self):
         with tempfile.TemporaryDirectory() as temporary:
             binary = Path(temporary) / 'test_profile'

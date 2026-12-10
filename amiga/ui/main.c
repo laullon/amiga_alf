@@ -16,12 +16,22 @@
 #include "splash.h"
 #include "alf_profile.h"
 #include "alf_packed.h"
+#include "alf_preferences.h"
+#include "favourites_worker.h"
+#include "../flashfloppy/cache_disk.h"
 #ifdef ALF_ADF_CACHE_BENCHMARK
 #include "../tests/adf_cache_benchmark.h"
 #endif
 static uint32_t profile_clock(void);
 static int diagnostic_key(UWORD code);
 static unsigned int diagnostic_page;
+#if defined(ALF_UI_SMOKE) && !defined(ALF_EMULATOR_PROBE) && !defined(ALF_ADF_CACHE_BENCHMARK)
+static struct {
+    uint32_t magic, failure, categories, pan_first, last_filter, startup_favourite,
+        startup_generation, saved_generation, save_lines, pending, first_favourite, second_favourite,
+        background_moves, max_move_lines;
+} feature_report={.magic=0x41465531};
+#endif
 
 #include "../flashfloppy/transport.h"
 static struct alf_launch_target alf_game_targets[ALF_GAME_COUNT];
@@ -32,6 +42,15 @@ static const char *catalog_error;
 static int rebuild_requested;
 #if !defined(ALF_EMULATOR) || defined(ALF_EMULATOR_PROBE)
 static struct IOStdReq *launcher_disk;
+#endif
+static struct alf_preferences *preferences;
+static int preferences_failed, displayed_preference_notice;
+static uint32_t last_user_frame;
+static struct alf_preferences_job preferences_job;
+static int preferences_busy;
+static void poll_favourites(void);
+static void save_favourites(int all);
+#if !defined(ALF_EMULATOR) || defined(ALF_EMULATOR_PROBE)
 static const char *launch_error;
 static int launch_needs_restore;
 #ifdef ALF_UI_SMOKE
@@ -61,7 +80,6 @@ enum {
     SCROLL_X = 309, GENRE_X = 146, YEAR_X = 222, DISKS_X = 267,
     PLAY_X = 244, PLAY_Y = 230, PLAY_WIDTH = 68, PLAY_HEIGHT = 20
 };
-static const int tab_edges[5] = {8, 62, 137, 212, 312};
 static const UWORD palette[1 << DEPTH] = {
 #include "palette.inc"
 };
@@ -212,8 +230,8 @@ static void draw_list(int restore)
             label(16, 129, WHITE, catalog_error);
             label(16, 148, MUTED, "CHECK " ALF_CATALOG_NAME " AND RESET");
         } else {
-            label(16, 110, WHITE, ui.filter == 3 ? "NO FAVOURITES" : "NO GAMES IN CATEGORY");
-            label(16, 129, MUTED, ui.filter == 3 ? "ADD WITH F IN ALL" : "CHOOSE ALL TO SEE YOUR GAMES");
+            label(16, 110, WHITE, ui.filter == ALF_FILTER_FAVS ? "NO FAVOURITES" : "NO GAMES IN CATEGORY");
+            label(16, 129, MUTED, ui.filter == ALF_FILTER_FAVS ? "ADD WITH F IN ALL" : "CHOOSE ALL TO SEE YOUR GAMES");
         }
     }
 }
@@ -223,13 +241,72 @@ static void draw_play(void)
     box(PLAY_X, PLAY_Y, PLAY_WIDTH, PLAY_HEIGHT, available ? MINT : PANEL);
     label(PLAY_X + 19, PLAY_Y + 13, available ? INK : MUTED, "PLAY >");
 }
-static void draw_tab(int index)
+/* ALL and FAVS stay fixed. Only this narrow strip changes when categories
+ * scroll; game rows are untouched until the active filter actually changes. */
+static void tab(uint16_t filter, int x, int width)
 {
-    static const char *names[] = {"ALL", "ACTION", "RACING", "FAVS"};
-    int x = tab_edges[index];
-    int selected = ui.filter == index;
-    box(x, TAB_Y, tab_edges[index + 1] - x - 4, TAB_HEIGHT, selected ? MINT : PANEL);
-    label(x + 7, TAB_Y + 12, selected ? INK : MUTED, names[index]);
+    int selected=ui.filter==filter;
+    box(x,TAB_Y,width,TAB_HEIGHT,selected?MINT:PANEL);
+    label(x+7,TAB_Y+12,selected?INK:MUTED,alf_ui_filter_name(filter));
+}
+static void draw_tabs(void)
+{
+    struct alf_tabs tabs;alf_ui_tabs(&ui,&tabs);
+    box(8,TAB_Y,304,TAB_HEIGHT,INK);
+    tab(ALF_FILTER_ALL,8,38);tab(ALF_FILTER_FAVS,50,42);
+    box(ALF_TAB_LEFT,TAB_Y,14,TAB_HEIGHT,PANEL);
+    label(ALF_TAB_LEFT+4,TAB_Y+12,tabs.left?MINT:RULE,"<");
+    for (unsigned int i=0;i<tabs.count;i++) tab(tabs.items[i].filter,tabs.items[i].x,tabs.items[i].width);
+    box(ALF_TAB_RIGHT,TAB_Y,16,TAB_HEIGHT,PANEL);
+    label(ALF_TAB_RIGHT+5,TAB_Y+12,tabs.right?MINT:RULE,">");
+}
+static int preference_notice(void)
+{
+    if (preferences_failed) return 3;
+    if (preferences && (preferences_busy || alf_preferences_pending(preferences))) return 1;
+    return preferences && preferences->generation?2:0;
+}
+static void favourite_notice(void)
+{
+    int notice=preference_notice();
+    box(106,25,206,11,INK);
+    if (notice) label(106,33,notice==2?MUTED:GOLD,notice==3?"FAVS NOT SAVED":
+        notice==1?"SAVING FAVOURITES...":"FAVOURITES SAVED");
+}
+static void load_favourites(struct IOStdReq *boot_io)
+{
+    if (!preferences) {
+        preferences=AllocMem(sizeof(*preferences),MEMF_PUBLIC);
+        if (!preferences) { preferences_failed=1;return; }
+        struct alf_cache_disk disk;struct alf_cache_io io;
+        if (alf_cache_disk_open(&disk,boot_io,0)) {
+            alf_preferences_init(preferences);preferences->blocked=1;preferences_failed=1;
+        } else {
+            alf_cache_disk_io(&disk,&io);
+            preferences_failed=alf_preferences_load(preferences,&io)!=0;
+            alf_cache_disk_close(&disk);
+        }
+    }
+    /* No overrides means no per-game identity hashing on the common first
+     * boot. Keep a pending in-memory set after an unsuccessful save. */
+    if (preferences->root<0 && !alf_preferences_pending(preferences)) return;
+    for (uint16_t i=0;i<alf_game_count;i++) {
+        unsigned int favourite;
+        if (alf_preferences_get(preferences,catalog_games[i].folder,catalog_games[i].image,&favourite))
+            alf_games[i].favourite=(unsigned char)favourite;
+    }
+}
+static int action(enum alf_action choice)
+{
+    uint16_t game=alf_ui_game(&ui);
+    int toggling=choice==ALF_FAVOURITE && !ui.modal && game!=ALF_NO_GAME;
+    int changed=alf_ui_action(&ui,choice);
+    if (changed && toggling) {
+        if (!preferences || alf_preferences_set(preferences,catalog_games[game].folder,
+                catalog_games[game].image,alf_games[game].favourite)<0) preferences_failed=1;
+        last_user_frame=profile_clock();
+    }
+    return changed;
 }
 static void draw_dialog(uint16_t game)
 {
@@ -272,6 +349,7 @@ static void launch_from_menu(uint16_t game)
     launch_needs_restore = 0;
     draw_dialog(game);
     WaitBlit();
+    save_favourites(1); /* Flush while the launcher is still mounted. */
     alf_profile_begin(profile_clock, 1);
     probe = alf_probe_df0(launcher_disk, &status, &remount, &swap, target);
     alf_profile_end();
@@ -307,10 +385,11 @@ static void draw_static(void)
     logo();
     label(106, 22, WHITE, "AMIGA GAME LIBRARY");
     box(8, 39, 304, 1, RULE);
-    for (int i = 0; i < 4; i++) draw_tab(i);
+    draw_tabs();
+    favourite_notice();
     draw_list(1);
     box(8, 224, 304, 1, RULE);
-    label(8, 236, WHITE, "ARROWS MOVE / SHIFT PAGE");
+    label(8, 236, WHITE, "ARROWS MOVE / F1 FAVS");
     label(8, 249, GOLD, "F FAV / F9 REBUILD / F10 TIMING");
     draw_play();
 }
@@ -376,7 +455,9 @@ static void remember_display(void)
     displayed.selected = ui.selected;
     displayed.first = ui.first;
     displayed.filter = ui.filter;
+    displayed.tab_first = ui.tab_first;
     displayed.modal = ui.modal;
+    displayed_preference_notice=preference_notice();
     for (i = ui.first; i < ui.count && i < ui.first + (unsigned int)ALF_VISIBLE_ROWS; i++) {
         displayed.ids[i] = ui.ids[i];
         displayed_favourites[ui.ids[i]] = alf_games[ui.ids[i]].favourite;
@@ -401,10 +482,8 @@ static void redraw(void)
     int uncovered = displayed.modal && !ui.modal;
     int row;
 
-    if (ui.filter != displayed.filter) {
-        draw_tab(displayed.filter);
-        draw_tab(ui.filter);
-    }
+    if (preference_notice()!=displayed_preference_notice) favourite_notice();
+    if (ui.filter != displayed.filter || ui.tab_first != displayed.tab_first) draw_tabs();
     if (uncovered || list_changed()) {
         draw_list(uncovered);
     } else {
@@ -420,6 +499,7 @@ static void redraw(void)
     if (ui.modal && game != ALF_NO_GAME) {
 #if defined(ALF_EMULATOR) && !defined(ALF_EMULATOR_PROBE)
         draw_dialog(game);
+        if (!displayed.modal) save_favourites(1);
 #else
         if (!displayed.modal) launch_from_menu(game);
 #endif
@@ -429,36 +509,43 @@ static void redraw(void)
 static int rawkey(UWORD code)
 {
     if (code & 0x80) return 0;
+    if (code==0x50 && !ui.modal && !diagnostic_page)
+        return alf_ui_set_filter(&ui,ui.filter==ALF_FILTER_FAVS?ALF_FILTER_ALL:ALF_FILTER_FAVS);
     if (code==0x58 && !ui.modal && !diagnostic_page) { rebuild_requested=1;return 0; }
     if (diagnostic_key(code)) return 0;
     switch (code) {
-    case 0x4c: return alf_ui_action(&ui, ALF_UP);
-    case 0x4d: return alf_ui_action(&ui, ALF_DOWN);
-    case 0x4f: return alf_ui_action(&ui, ALF_PREV_FILTER);
-    case 0x4e: return alf_ui_action(&ui, ALF_NEXT_FILTER);
-    case 0x23: return alf_ui_action(&ui, ALF_FAVOURITE);
-    case 0x44: case 0x43: case 0x40: return alf_ui_action(&ui, ALF_PLAY);
-    case 0x45: return alf_ui_action(&ui, ALF_BACK);
+    case 0x4c: return action(ALF_UP);
+    case 0x4d: return action(ALF_DOWN);
+    case 0x4f: return action(ALF_PREV_FILTER);
+    case 0x4e: return action(ALF_NEXT_FILTER);
+    case 0x23: return action(ALF_FAVOURITE);
+    case 0x44: case 0x43: case 0x40: return action(ALF_PLAY);
+    case 0x45: return action(ALF_BACK);
     default: return 0;
     }
 }
 static int mouse(int x, int y)
 {
     if (diagnostic_page) { diagnostic_key(0x45); return 0; }
-    if (ui.modal) return alf_ui_action(&ui, ALF_BACK);
-    for (int tab = 0; tab < 4; tab++) {
-        int left = tab_edges[tab];
-        if (inside(x, y, left, TAB_Y, tab_edges[tab + 1] - left - 4, TAB_HEIGHT)) {
-            if (ui.filter == tab) return 0;
-            while (ui.filter != tab) alf_ui_action(&ui, ALF_NEXT_FILTER);
-            return 1;
-        }
-    }
+    if (ui.modal) return action(ALF_BACK);
+    if (inside(x,y,8,TAB_Y,38,TAB_HEIGHT)) return alf_ui_set_filter(&ui,ALF_FILTER_ALL);
+    if (inside(x,y,50,TAB_Y,42,TAB_HEIGHT)) return alf_ui_set_filter(&ui,ALF_FILTER_FAVS);
+    if (inside(x,y,ALF_TAB_LEFT,TAB_Y,14,TAB_HEIGHT)) return alf_ui_scroll_categories(&ui,-1);
+    if (inside(x,y,ALF_TAB_RIGHT,TAB_Y,16,TAB_HEIGHT)) return alf_ui_scroll_categories(&ui,1);
+    struct alf_tabs tabs;alf_ui_tabs(&ui,&tabs);
+    for (unsigned int i=0;i<tabs.count;i++)
+        if (inside(x,y,tabs.items[i].x,TAB_Y,tabs.items[i].width,TAB_HEIGHT))
+            return alf_ui_set_filter(&ui,tabs.items[i].filter);
     if (inside(x, y, PLAY_X, PLAY_Y, PLAY_WIDTH, PLAY_HEIGHT))
-        return alf_ui_action(&ui, ALF_PLAY);
+        return action(ALF_PLAY);
     if (inside(x, y, LIST_X, LIST_Y, LIST_WIDTH, ALF_VISIBLE_ROWS * ROW_STEP)
         && (y - LIST_Y) % ROW_STEP < ROW_HEIGHT)
-        return alf_ui_select(&ui, ui.first + (y - LIST_Y) / ROW_STEP);
+    {
+        uint16_t index=ui.first+(y-LIST_Y)/ROW_STEP;
+        int changed=alf_ui_select(&ui,index);
+        if (index<ui.count && x>=284) changed|=action(ALF_FAVOURITE);
+        return changed;
+    }
     return 0;
 }
 /* The assembly interrupt server reads these fields at offsets 0, 4 and 8. */
@@ -520,6 +607,40 @@ static void capture_frame(ULONG start)
 }
 #endif
 
+/* Worker I/O never owns mutable UI state. Finish in the UI task, and retain
+ * a dirty page if the user edited it while its previous snapshot was saving. */
+static void poll_favourites(void)
+{
+    int result,status=alf_favourites_worker_poll(&result);
+    if (status<0) {
+        if (preferences && alf_preferences_pending(preferences)) preferences_failed=1;
+    } else if (status && preferences_busy) {
+        alf_preferences_finish(preferences,&preferences_job,result);preferences_busy=0;
+        if (result) preferences_failed=1;
+    }
+    if (preference_notice()!=displayed_preference_notice) {
+        if (!diagnostic_page) {
+            favourite_notice();displayed_preference_notice=preference_notice();
+        }
+    }
+}
+static void save_favourites(int all)
+{
+    do {
+        poll_favourites();
+        /* Even an unrelated preference error must drain an already running
+         * writer before launch/F9 can hand the disk controller to raw DA. */
+        if (all && preferences_busy) { WaitTOF();continue; }
+        if (preferences_failed || !preferences) return;
+        if (!preferences_busy && alf_preferences_pending(preferences)
+                && alf_favourites_worker_ready()) {
+            if (alf_preferences_prepare(preferences,&preferences_job)<0) { preferences_failed=1;return; }
+            preferences_busy=alf_favourites_worker_submit(&preferences_job);
+        }
+        if (!all || (!preferences_busy && !alf_preferences_pending(preferences))) return;
+        WaitTOF();
+    } while (all);
+}
 #ifndef ALF_EMULATOR
 static void catalog_reading(void)
 {
@@ -620,6 +741,11 @@ static void load_library(struct IOStdReq *boot_io, int force)
         alf_game_targets[i].sample_crc = entry->sample_crc;
     }
     alf_game_count = count;
+    load_favourites(boot_io);
+#if defined(ALF_UI_SMOKE) && !defined(ALF_EMULATOR_PROBE) && !defined(ALF_ADF_CACHE_BENCHMARK)
+    feature_report.startup_favourite=alf_game_count>1?alf_games[1].favourite:0;
+    feature_report.startup_generation=preferences?preferences->generation:0;
+#endif
 #ifdef ALF_ADF_CACHE_BENCHMARK
     alf_cache_benchmark.bind_lines = scanlines() - bind_start;
 #endif
@@ -641,6 +767,7 @@ void ui_main(struct IOStdReq *boot_io)
 #if !defined(ALF_EMULATOR) || defined(ALF_EMULATOR_PROBE)
     launcher_disk = boot_io;
 #endif
+    (void)alf_favourites_worker_start(boot_io);
     IntuitionBase = (struct IntuitionBase *)OpenLibrary((CONST_STRPTR)"intuition.library", 0);
     GfxBase = (struct GfxBase *)OpenLibrary((CONST_STRPTR)"graphics.library", 0);
     if (!IntuitionBase || !GfxBase) return;
@@ -679,6 +806,7 @@ void ui_main(struct IOStdReq *boot_io)
     int dismissed = 0;
     while (!dismissed) {
         WaitTOF();
+        poll_favourites();
         while ((message = (struct IntuiMessage *)GetMsg(window->UserPort))) {
             if ((message->Class == IDCMP_RAWKEY && (message->Code == 0x44 || message->Code == 0x40))
                 || (message->Class == IDCMP_MOUSEBUTTONS && message->Code == SELECTDOWN)) dismissed = 1;
@@ -750,6 +878,14 @@ void ui_main(struct IOStdReq *boot_io)
 #ifdef ALF_ADF_CACHE_BENCHMARK
     alf_cache_benchmark.draw_lines = scanlines() - draw_start;
     alf_cache_benchmark.startup_lines = scanlines() - benchmark_start;
+    /* Check final coexistence after preferences and genre indexing are live;
+     * the loader's earlier free-memory snapshot does not include that work. */
+    alf_cache_benchmark.free_chip=AvailMem(MEMF_CHIP);
+    alf_cache_benchmark.free_public=AvailMem(MEMF_PUBLIC);
+    UBYTE *dma_headroom=AllocMem(22*512,MEMF_CHIP);
+    if (!preferences || preferences_failed || !dma_headroom)
+        alf_cache_benchmark.failure=__LINE__;
+    if (dma_headroom) FreeMem(dma_headroom,22*512);
     /* Independent C vectors and mapping checks stay outside startup timing. */
     if (!alf_cache_benchmark.failure) {
         alf_cache_benchmark.check_failure = alf_cache_check_vectors(0, &alf_cache_benchmark.check_cases);
@@ -787,7 +923,9 @@ void ui_main(struct IOStdReq *boot_io)
         capture_frame(start);
         WaitTOF();
         start = scanlines();
-        rawkey(0x23); mouse(250, 58); rawkey(0x23); redraw();
+        rawkey(0x23);alf_ui_set_filter(&ui,ALF_FILTER_FAVS);
+        while (ui.count) action(ALF_FAVOURITE);
+        redraw();
         capture_frame(start);
         WaitTOF();
         start = scanlines();
@@ -810,6 +948,64 @@ void ui_main(struct IOStdReq *boot_io)
     }
 #endif
 #if defined(ALF_UI_SMOKE) && defined(ALF_EMULATOR) && !defined(ALF_EMULATOR_PROBE) && !defined(ALF_ADF_CACHE_BENCHMARK)
+    /* Native feature checks use the same keyboard, mouse, model and writer.
+     * Host verifies live bitplanes, then cold-boots a disposable written ADF. */
+#define FEATURE_CHECK(test) do { if (!(test) && !feature_report.failure) feature_report.failure=__LINE__; } while (0)
+    alf_ui_set_filter(&ui,ALF_FILTER_ALL);alf_ui_select(&ui,0);ui.tab_first=0;
+    draw_static();remember_display();capture_frame(scanlines());
+    struct alf_tabs feature_tabs;alf_ui_tabs(&ui,&feature_tabs);
+    while (feature_tabs.right) {
+        mouse(ALF_TAB_RIGHT+5,TAB_Y+9);alf_ui_tabs(&ui,&feature_tabs);
+    }
+    feature_report.pan_first=ui.tab_first;
+    FEATURE_CHECK(ui.filter==ALF_FILTER_ALL && alf_ui_game(&ui)==0);
+    redraw();capture_frame(scanlines());
+    alf_ui_set_filter(&ui,alf_ui_filter_count()-1);
+    alf_ui_tabs(&ui,&feature_tabs);
+    feature_report.categories=alf_ui_filter_count()-2u;feature_report.last_filter=ui.filter;
+    FEATURE_CHECK(ui.filter<feature_tabs.end+2u && ui.filter>=ui.tab_first+2u);
+    redraw();capture_frame(scanlines());
+    /* Restore initial star, and persist the second game as a user override. */
+    alf_ui_set_filter(&ui,ALF_FILTER_ALL);alf_ui_select(&ui,0);
+    if (!alf_games[0].favourite) action(ALF_FAVOURITE);
+    alf_ui_select(&ui,1);
+    if (!alf_games[1].favourite) mouse(292,LIST_Y+(ui.selected-ui.first)*ROW_STEP+10);
+    FEATURE_CHECK(alf_games[0].favourite && alf_games[1].favourite);
+    uint32_t save_start=scanlines();save_favourites(0);
+    while (preferences_busy) {
+        uint32_t move_start=scanlines();
+        alf_ui_select(&ui,ui.selected?0:1);redraw();WaitBlit();
+        uint32_t move_lines=scanlines()-move_start;
+        if (move_lines>feature_report.max_move_lines) feature_report.max_move_lines=move_lines;
+        feature_report.background_moves++;WaitTOF();poll_favourites();
+    }
+    FEATURE_CHECK(feature_report.background_moves>5);
+    save_favourites(0);
+    if (preferences_busy) {
+        preferences_failed=1; /* Simulate a full-store error during another write. */
+        save_favourites(1);FEATURE_CHECK(!preferences_busy);preferences_failed=0;
+    }
+    save_favourites(1);feature_report.save_lines=scanlines()-save_start;
+    FEATURE_CHECK(preferences && !preferences_failed && !alf_preferences_pending(preferences));
+    struct alf_cache_disk feature_disk;struct alf_cache_io feature_io;
+    int opened=alf_cache_disk_open(&feature_disk,boot_io,0)==0;FEATURE_CHECK(opened);
+    if (opened) {
+        alf_cache_disk_io(&feature_disk,&feature_io);
+        FEATURE_CHECK(!alf_preferences_load(preferences,&feature_io));alf_cache_disk_close(&feature_disk);
+    }
+    for (uint16_t game=0;game<alf_game_count;game++) alf_games[game].favourite=catalog_games[game].favourite;
+    load_favourites(boot_io);
+    FEATURE_CHECK(alf_games[0].favourite && alf_games[1].favourite);
+    feature_report.saved_generation=preferences->generation;
+    feature_report.pending=alf_preferences_pending(preferences);
+    feature_report.first_favourite=alf_games[0].favourite;feature_report.second_favourite=alf_games[1].favourite;
+    rawkey(0x50); /* Pinned FAVS also has a keyboard shortcut. */
+    FEATURE_CHECK(ui.filter==ALF_FILTER_FAVS && ui.count==2);
+    redraw();capture_frame(scanlines());
+    alf_smoke_break(rp->BitMap,(ULONG)&feature_report);
+    alf_ui_set_filter(&ui,ALF_FILTER_ALL);alf_ui_select(&ui,0);ui.tab_first=0;
+    draw_static();remember_display();capture_frame(scanlines());
+#undef FEATURE_CHECK
     rawkey(0x58); /* The ordinary smoke runner resumes into an F9 rebuild. */
 #endif
 #ifdef ALF_ADF_CACHE_BENCHMARK
@@ -821,22 +1017,25 @@ void ui_main(struct IOStdReq *boot_io)
         ULONG signals = 0;
         if (vblank.mask) signals = Wait(input_mask | vblank.mask);
         else WaitTOF();
+        poll_favourites();
         while ((message = (struct IntuiMessage *)GetMsg(window->UserPort))) {
             ULONG type = message->Class;
             UWORD code = message->Code;
             UWORD qualifier = message->Qualifier;
             WORD x = message->MouseX, y = message->MouseY;
             ReplyMsg((struct Message *)message);
+            last_user_frame=profile_clock();
             if (type == IDCMP_RAWKEY) {
                 if ((qualifier & (IEQUALIFIER_LSHIFT | IEQUALIFIER_RSHIFT)) && code == 0x4c)
-                    dirty |= alf_ui_action(&ui, ALF_PAGE_UP);
+                    dirty |= action(ALF_PAGE_UP);
                 else if ((qualifier & (IEQUALIFIER_LSHIFT | IEQUALIFIER_RSHIFT)) && code == 0x4d)
-                    dirty |= alf_ui_action(&ui, ALF_PAGE_DOWN);
+                    dirty |= action(ALF_PAGE_DOWN);
                 else dirty |= rawkey(code);
             }
             if (type == IDCMP_MOUSEBUTTONS && code == SELECTDOWN) dirty |= mouse(x, y);
         }
         if (rebuild_requested) {
+            save_favourites(1);
             rebuild_requested=0;catalog_error=0;alf_game_count=0;diagnostic_page=0;
             alf_profile_begin(profile_clock,0);
             alf_splash_begin(screen,rp);
@@ -859,16 +1058,19 @@ void ui_main(struct IOStdReq *boot_io)
             if (joy & 2) state |= 8;
             if (!(*(volatile UBYTE *)0xbfe001 & 0x80)) state |= 16;
             if (state != previous) held = 0;
+            if (state) last_user_frame=profile_clock();
             if (state && (!held || (held >= 18 && !(held & 3)))) {
-                if (state & 1) dirty |= alf_ui_action(&ui, ALF_UP);
-                else if (state & 2) dirty |= alf_ui_action(&ui, ALF_DOWN);
-                else if (!held && (state & 4)) dirty |= alf_ui_action(&ui, ALF_PREV_FILTER);
-                else if (!held && (state & 8)) dirty |= alf_ui_action(&ui, ALF_NEXT_FILTER);
-                if (!held && (state & 16)) dirty |= alf_ui_action(&ui, ALF_PLAY);
+                if (state & 1) dirty |= action(ALF_UP);
+                else if (state & 2) dirty |= action(ALF_DOWN);
+                else if (!held && (state & 4)) dirty |= action(ALF_PREV_FILTER);
+                else if (!held && (state & 8)) dirty |= action(ALF_NEXT_FILTER);
+                if (!held && (state & 16)) dirty |= action(ALF_PLAY);
             }
             if (state && held < 1000) held++;
             previous = state;
         }
         if (dirty) redraw();
+        if (!ui.modal && !diagnostic_page && profile_clock()-last_user_frame>=50u)
+            save_favourites(0);
     }
 }
