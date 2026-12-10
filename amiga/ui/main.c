@@ -1,6 +1,9 @@
 /* Native, no-Workbench launcher UI. Uses V34-era Intuition/graphics calls. */
 #include <exec/types.h>
 #include <devices/inputevent.h>
+#if defined(ALF_UI_SMOKE) && defined(ALF_EMULATOR) && !defined(ALF_EMULATOR_PROBE) && !defined(ALF_ADF_CACHE_BENCHMARK)
+#include <devices/input.h>
+#endif
 #include <exec/execbase.h>
 #include <exec/interrupts.h>
 #include <hardware/intbits.h>
@@ -13,6 +16,7 @@
 #include <proto/graphics.h>
 #include <proto/intuition.h>
 #include "model.h"
+#include "keyboard.h"
 #include "splash.h"
 #include "alf_profile.h"
 #include "alf_packed.h"
@@ -29,7 +33,7 @@ static unsigned int diagnostic_page;
 static struct {
     uint32_t magic, failure, categories, pan_first, last_filter, startup_favourite,
         startup_generation, saved_generation, save_lines, pending, first_favourite, second_favourite,
-        background_moves, max_move_lines;
+        background_moves, max_move_lines, keyboard_checks, letter_game, random_game, input_delivery;
 } feature_report={.magic=0x41465531};
 #endif
 
@@ -46,6 +50,7 @@ static struct IOStdReq *launcher_disk;
 static struct alf_preferences *preferences;
 static int preferences_failed, displayed_preference_notice;
 static uint32_t last_user_frame;
+static uint32_t random_state, keyboard_cursor;
 static struct alf_preferences_job preferences_job;
 static int preferences_busy;
 static void poll_favourites(void);
@@ -87,7 +92,7 @@ static struct TextAttr font = {(STRPTR)"topaz.font", 8, 0, FPF_ROMFONT};
 static struct NewScreen ns = {0, 0, 320, 256, DEPTH, 6, 0, 0,
     CUSTOMSCREEN | SCREENQUIET, &font, 0, 0, 0};
 static struct NewWindow nw = {0, 0, 320, 256, 6, 0,
-    IDCMP_RAWKEY | IDCMP_MOUSEBUTTONS,
+    IDCMP_RAWKEY | IDCMP_VANILLAKEY | IDCMP_MOUSEBUTTONS,
     WFLG_BORDERLESS | WFLG_BACKDROP | WFLG_ACTIVATE | WFLG_RMBTRAP,
     0, 0, 0, 0, 0, 0, 0, 320, 256, CUSTOMSCREEN};
 
@@ -231,7 +236,7 @@ static void draw_list(int restore)
             label(16, 148, MUTED, "CHECK " ALF_CATALOG_NAME " AND RESET");
         } else {
             label(16, 110, WHITE, ui.filter == ALF_FILTER_FAVS ? "NO FAVOURITES" : "NO GAMES IN CATEGORY");
-            label(16, 129, MUTED, ui.filter == ALF_FILTER_FAVS ? "ADD WITH F IN ALL" : "CHOOSE ALL TO SEE YOUR GAMES");
+            label(16, 129, MUTED, ui.filter == ALF_FILTER_FAVS ? "ADD WITH SPACE IN ALL" : "CHOOSE ALL TO SEE YOUR GAMES");
         }
     }
 }
@@ -389,8 +394,8 @@ static void draw_static(void)
     favourite_notice();
     draw_list(1);
     box(8, 224, 304, 1, RULE);
-    label(8, 236, WHITE, "ARROWS MOVE / F1 FAVS");
-    label(8, 249, GOLD, "F FAV / F9 REBUILD / F10 TIMING");
+    label(8, 236, WHITE, "A-Z JUMP / F1 FAVS / AMIGA RANDOM");
+    label(8, 249, GOLD, "SPACE FAV / F9 REBUILD / F10 TIMING");
     draw_play();
 }
 /* Development report: F10 cycles timings/counters/menu; Escape closes.
@@ -518,12 +523,104 @@ static int rawkey(UWORD code)
     case 0x4d: return action(ALF_DOWN);
     case 0x4f: return action(ALF_PREV_FILTER);
     case 0x4e: return action(ALF_NEXT_FILTER);
-    case 0x23: return action(ALF_FAVOURITE);
-    case 0x44: case 0x43: case 0x40: return action(ALF_PLAY);
+    case 0x40: return action(ALF_FAVOURITE);
+    case 0x44: case 0x43: return action(ALF_PLAY);
     case 0x45: return action(ALF_BACK);
     default: return 0;
     }
 }
+/* Drain the input observer only in UI context. Bound a backlog after disk
+ * I/O and discard presses while a dialog/report is active. */
+static int poll_amiga_keys(void)
+{
+    uint32_t sequence=alf_keyboard_sequence(),presses=sequence-keyboard_cursor;
+    keyboard_cursor=sequence;
+    if (!presses || ui.modal || diagnostic_page) return 0;
+    if (presses>8) presses=8;
+    last_user_frame=profile_clock();int changed=0;
+    while (presses--) {
+        random_state^=(profile_clock()<<16)^*(volatile UWORD *)0xdff006;
+        changed|=alf_ui_random(&ui,&random_state);
+    }
+    return changed;
+}
+/* Intuition keymaps printable keys as VANILLAKEY; raw events retain cursor,
+ * function and modifier keys. This honors the installed keyboard layout with
+ * no hardcoded QWERTY table or keymap.library requirement on Kickstart 1.3. */
+static int keyboard_event(ULONG type,UWORD code,UWORD qualifier)
+{
+    const UWORD commands=IEQUALIFIER_CONTROL|IEQUALIFIER_LALT|IEQUALIFIER_RALT
+        |IEQUALIFIER_LCOMMAND|IEQUALIFIER_RCOMMAND;
+    if (type==IDCMP_RAWKEY) {
+        if (code&IECODE_UP_PREFIX) return 0;
+        if (code==0x66 || code==0x67) return 0; /* Observer already counted it. */
+        if (qualifier&commands) return 0;
+        if (code==0x40 && (qualifier&IEQUALIFIER_REPEAT)) return 0;
+        if ((qualifier&(IEQUALIFIER_LSHIFT|IEQUALIFIER_RSHIFT)) && code==0x4c)
+            return action(ALF_PAGE_UP);
+        if ((qualifier&(IEQUALIFIER_LSHIFT|IEQUALIFIER_RSHIFT)) && code==0x4d)
+            return action(ALF_PAGE_DOWN);
+        return rawkey(code);
+    }
+    if (type!=IDCMP_VANILLAKEY || (qualifier&commands)) return 0;
+    if (code==' ') return qualifier&IEQUALIFIER_REPEAT?0:rawkey(0x40);
+    if (code=='\r' || code=='\n') return rawkey(0x44);
+    if (code==27) return rawkey(0x45);
+    if (ui.modal || diagnostic_page) return 0;
+    return alf_ui_jump(&ui,code);
+}
+#if defined(ALF_UI_SMOKE) && defined(ALF_EMULATOR) && !defined(ALF_EMULATOR_PROBE) && !defined(ALF_ADF_CACHE_BENCHMARK)
+/* Test the actual ROM input.device -> Intuition mapping, in addition to
+ * calling the dispatcher. These synthetic events exist only in emulator smoke;
+ * no host keyboard injection/permissions or physical reset chords are used. */
+static unsigned int keyboard_delivery(struct IOStdReq *boot)
+{
+    struct IOStdReq request={0};struct InputEvent event={0};unsigned int passed=0;
+    static const UWORD codes[4]={0x28,0x40,0x66,0x67};
+    static const UWORD qualifiers[4]={0,0,IEQUALIFIER_LCOMMAND,IEQUALIFIER_RCOMMAND};
+    request.io_Message.mn_ReplyPort=boot->io_Message.mn_ReplyPort;
+    request.io_Message.mn_Length=sizeof(request);
+    if (OpenDevice((CONST_STRPTR)"input.device",0,(struct IORequest *)&request,0)) return 0;
+    for (unsigned int test=0;test<4;test++) {
+        event.ie_Class=IECLASS_RAWKEY;event.ie_Code=codes[test];event.ie_Qualifier=qualifiers[test];
+        request.io_Command=IND_WRITEEVENT;request.io_Data=&event;request.io_Length=sizeof(event);
+        uint32_t before=alf_keyboard_sequence();
+        if (DoIO((struct IORequest *)&request)) break;
+        ULONG expected_type=test<2?IDCMP_VANILLAKEY:IDCMP_RAWKEY;
+        UWORD expected_code=test==0?'l':test==1?' ':codes[test];
+        for (unsigned int frame=0;frame<20 && !(passed&(1u<<test));frame++) {
+            if (test>=2 && alf_keyboard_sequence()!=before) passed|=1u<<test;
+            struct IntuiMessage *message;
+            while ((message=(struct IntuiMessage *)GetMsg(window->UserPort))) {
+                if (test<2 && message->Class==expected_type && message->Code==expected_code) passed|=1u<<test;
+                ReplyMsg((struct Message *)message);
+            }
+            if (!(passed&(1u<<test))) WaitTOF();
+        }
+        event.ie_Code=codes[test]|IECODE_UP_PREFIX;event.ie_Qualifier=0;
+        (void)DoIO((struct IORequest *)&request);
+    }
+    CloseDevice((struct IORequest *)&request);
+    keyboard_cursor=alf_keyboard_sequence();
+    return passed;
+}
+static int smoke_amiga_key(unsigned int code,unsigned int qualifier)
+{
+    alf_keyboard_test_event(code,qualifier);return poll_amiga_keys();
+}
+/* Independent bounded expectation for adapter tests on any small fixture. */
+static uint16_t expected_letter(unsigned int letter)
+{
+    if (letter>='a'&&letter<='z') letter-='a'-'A';
+    for (unsigned int distance=1;distance<=ui.count;distance++) {
+        unsigned int index=ui.selected+distance;if (index>=ui.count) index-=ui.count;
+        unsigned int first=(unsigned char)alf_games[ui.ids[index]].title[0];
+        if (first>='a'&&first<='z') first-='a'-'A';
+        if (first==letter) return ui.ids[index];
+    }
+    return alf_ui_game(&ui);
+}
+#endif
 static int mouse(int x, int y)
 {
     if (diagnostic_page) { diagnostic_key(0x45); return 0; }
@@ -768,6 +865,7 @@ void ui_main(struct IOStdReq *boot_io)
     launcher_disk = boot_io;
 #endif
     (void)alf_favourites_worker_start(boot_io);
+    (void)alf_keyboard_start(boot_io);
     IntuitionBase = (struct IntuitionBase *)OpenLibrary((CONST_STRPTR)"intuition.library", 0);
     GfxBase = (struct GfxBase *)OpenLibrary((CONST_STRPTR)"graphics.library", 0);
     if (!IntuitionBase || !GfxBase) return;
@@ -807,8 +905,10 @@ void ui_main(struct IOStdReq *boot_io)
     while (!dismissed) {
         WaitTOF();
         poll_favourites();
+        /* Preview waits for Enter/Space; game-key polling starts at the menu. */
         while ((message = (struct IntuiMessage *)GetMsg(window->UserPort))) {
             if ((message->Class == IDCMP_RAWKEY && (message->Code == 0x44 || message->Code == 0x40))
+                || (message->Class==IDCMP_VANILLAKEY && (message->Code=='\r' || message->Code==' '))
                 || (message->Class == IDCMP_MOUSEBUTTONS && message->Code == SELECTDOWN)) dismissed = 1;
             ReplyMsg((struct Message *)message);
         }
@@ -919,11 +1019,11 @@ void ui_main(struct IOStdReq *boot_io)
         capture_frame(start);
         WaitTOF();
         start = scanlines();
-        rawkey(0x23); redraw();
+        keyboard_event(IDCMP_VANILLAKEY,' ',0); redraw();
         capture_frame(start);
         WaitTOF();
         start = scanlines();
-        rawkey(0x23);alf_ui_set_filter(&ui,ALF_FILTER_FAVS);
+        keyboard_event(IDCMP_VANILLAKEY,' ',0);alf_ui_set_filter(&ui,ALF_FILTER_FAVS);
         while (ui.count) action(ALF_FAVOURITE);
         redraw();
         capture_frame(start);
@@ -965,6 +1065,56 @@ void ui_main(struct IOStdReq *boot_io)
     feature_report.categories=alf_ui_filter_count()-2u;feature_report.last_filter=ui.filter;
     FEATURE_CHECK(ui.filter<feature_tabs.end+2u && ui.filter>=ui.tab_first+2u);
     redraw();capture_frame(scanlines());
+    /* Exercise mapped text and raw controls through the live dispatcher. */
+#define KEY_CHECK(test) do { feature_report.keyboard_checks++;FEATURE_CHECK(test); } while (0)
+    feature_report.input_delivery=keyboard_delivery(boot_io);
+    KEY_CHECK(feature_report.input_delivery==15);
+    alf_ui_set_filter(&ui,ALF_FILTER_ALL);alf_ui_select(&ui,0);
+    unsigned int letter=(unsigned char)alf_games[1].title[0];
+    uint32_t letter_start=scanlines();
+    for (unsigned int press=0;press<3;press++) {
+        unsigned int key=letter;
+        if (press==1 && key>='A'&&key<='Z') key+='a'-'A';
+        uint16_t expected=expected_letter(key);keyboard_event(IDCMP_VANILLAKEY,key,0);
+        KEY_CHECK(alf_ui_game(&ui)==expected && !ui.modal && ui.filter==ALF_FILTER_ALL);
+    }
+    feature_report.letter_game=alf_ui_game(&ui);redraw();capture_frame(letter_start);
+    uint16_t key_game=alf_ui_game(&ui);unsigned int initial=alf_games[key_game].favourite;
+    keyboard_event(IDCMP_VANILLAKEY,' ',0);
+    KEY_CHECK(alf_games[key_game].favourite!=initial && !ui.modal);
+    keyboard_event(IDCMP_VANILLAKEY,' ',IEQUALIFIER_REPEAT);
+    KEY_CHECK(alf_games[key_game].favourite!=initial && !ui.modal);
+    keyboard_event(IDCMP_VANILLAKEY,' ',0);
+    KEY_CHECK(alf_games[key_game].favourite==initial);
+    keyboard_event(IDCMP_RAWKEY,0x40,0);KEY_CHECK(alf_games[key_game].favourite!=initial);
+    keyboard_event(IDCMP_RAWKEY,0xc0,0);KEY_CHECK(alf_games[key_game].favourite!=initial);
+    keyboard_event(IDCMP_RAWKEY,0x40,IEQUALIFIER_REPEAT);KEY_CHECK(alf_games[key_game].favourite!=initial);
+    keyboard_event(IDCMP_RAWKEY,0x40,0);KEY_CHECK(alf_games[key_game].favourite==initial);
+    uint16_t expected=expected_letter('F');keyboard_event(IDCMP_VANILLAKEY,'F',0);
+    KEY_CHECK(alf_games[key_game].favourite==initial && alf_ui_game(&ui)==expected && !ui.modal);
+    uint16_t before_random=alf_ui_game(&ui);uint32_t random_start=scanlines();
+    smoke_amiga_key(0x66,IEQUALIFIER_LCOMMAND);
+    KEY_CHECK(alf_ui_game(&ui)!=before_random && ui.filter==ALF_FILTER_ALL && !ui.modal);
+    before_random=alf_ui_game(&ui);smoke_amiga_key(0x67,IEQUALIFIER_RCOMMAND);
+    KEY_CHECK(alf_ui_game(&ui)!=before_random && ui.filter==ALF_FILTER_ALL && !ui.modal);
+    feature_report.random_game=alf_ui_game(&ui);before_random=alf_ui_game(&ui);
+    smoke_amiga_key(0xe7,0);KEY_CHECK(alf_ui_game(&ui)==before_random);
+    smoke_amiga_key(0x67,IEQUALIFIER_RCOMMAND|IEQUALIFIER_REPEAT);KEY_CHECK(alf_ui_game(&ui)==before_random);
+    smoke_amiga_key(0x66,IEQUALIFIER_LCOMMAND|IEQUALIFIER_CONTROL);KEY_CHECK(alf_ui_game(&ui)==before_random);
+    smoke_amiga_key(0x66,IEQUALIFIER_LCOMMAND|IEQUALIFIER_RCOMMAND);KEY_CHECK(alf_ui_game(&ui)==before_random);
+    keyboard_event(IDCMP_VANILLAKEY,letter,IEQUALIFIER_CONTROL);KEY_CHECK(alf_ui_game(&ui)==before_random);
+    keyboard_event(IDCMP_VANILLAKEY,letter,IEQUALIFIER_LALT);KEY_CHECK(alf_ui_game(&ui)==before_random);
+    keyboard_event(IDCMP_VANILLAKEY,letter,IEQUALIFIER_LCOMMAND);KEY_CHECK(alf_ui_game(&ui)==before_random);
+    redraw();capture_frame(random_start);
+    alf_ui_set_filter(&ui,alf_games[1].category);uint16_t active_filter=ui.filter;
+    smoke_amiga_key(0x66,IEQUALIFIER_LCOMMAND);
+    KEY_CHECK(ui.filter==active_filter && alf_games[alf_ui_game(&ui)].category==active_filter && !ui.modal);
+    keyboard_event(IDCMP_VANILLAKEY,'\r',0);KEY_CHECK(ui.modal);
+    key_game=alf_ui_game(&ui);initial=alf_games[key_game].favourite;
+    keyboard_event(IDCMP_VANILLAKEY,' ',0);KEY_CHECK(ui.modal && alf_games[key_game].favourite==initial);
+    keyboard_event(IDCMP_VANILLAKEY,letter,0);KEY_CHECK(ui.modal && alf_ui_game(&ui)==key_game);
+    smoke_amiga_key(0x67,IEQUALIFIER_RCOMMAND);KEY_CHECK(ui.modal && alf_ui_game(&ui)==key_game);
+    keyboard_event(IDCMP_VANILLAKEY,27,0);KEY_CHECK(!ui.modal);
     /* Restore initial star, and persist the second game as a user override. */
     alf_ui_set_filter(&ui,ALF_FILTER_ALL);alf_ui_select(&ui,0);
     if (!alf_games[0].favourite) action(ALF_FAVOURITE);
@@ -1001,6 +1151,13 @@ void ui_main(struct IOStdReq *boot_io)
     feature_report.first_favourite=alf_games[0].favourite;feature_report.second_favourite=alf_games[1].favourite;
     rawkey(0x50); /* Pinned FAVS also has a keyboard shortcut. */
     FEATURE_CHECK(ui.filter==ALF_FILTER_FAVS && ui.count==2);
+    key_game=alf_ui_game(&ui);smoke_amiga_key(0x67,IEQUALIFIER_RCOMMAND);
+    KEY_CHECK(ui.filter==ALF_FILTER_FAVS && ui.count==2 && alf_ui_game(&ui)!=key_game && !ui.modal);
+    expected=expected_letter((unsigned char)alf_games[0].title[0]);
+    keyboard_event(IDCMP_VANILLAKEY,(unsigned char)alf_games[0].title[0],0);
+    KEY_CHECK(ui.filter==ALF_FILTER_FAVS && alf_ui_game(&ui)==expected);
+    alf_ui_select(&ui,0);
+#undef KEY_CHECK
     redraw();capture_frame(scanlines());
     alf_smoke_break(rp->BitMap,(ULONG)&feature_report);
     alf_ui_set_filter(&ui,ALF_FILTER_ALL);alf_ui_select(&ui,0);ui.tab_first=0;
@@ -1012,12 +1169,14 @@ void ui_main(struct IOStdReq *boot_io)
     alf_benchmark_write_adf(boot_io,catalog_games,scanlines);
     alf_smoke_break(rp->BitMap,(ULONG)&alf_cache_write_report);
 #endif
+    keyboard_cursor=alf_keyboard_sequence();
     for (;;) {
         int dirty = 0;
         ULONG signals = 0;
         if (vblank.mask) signals = Wait(input_mask | vblank.mask);
         else WaitTOF();
         poll_favourites();
+        dirty|=poll_amiga_keys();
         while ((message = (struct IntuiMessage *)GetMsg(window->UserPort))) {
             ULONG type = message->Class;
             UWORD code = message->Code;
@@ -1025,13 +1184,8 @@ void ui_main(struct IOStdReq *boot_io)
             WORD x = message->MouseX, y = message->MouseY;
             ReplyMsg((struct Message *)message);
             last_user_frame=profile_clock();
-            if (type == IDCMP_RAWKEY) {
-                if ((qualifier & (IEQUALIFIER_LSHIFT | IEQUALIFIER_RSHIFT)) && code == 0x4c)
-                    dirty |= action(ALF_PAGE_UP);
-                else if ((qualifier & (IEQUALIFIER_LSHIFT | IEQUALIFIER_RSHIFT)) && code == 0x4d)
-                    dirty |= action(ALF_PAGE_DOWN);
-                else dirty |= rawkey(code);
-            }
+            if (type==IDCMP_RAWKEY || type==IDCMP_VANILLAKEY)
+                dirty|=keyboard_event(type,code,qualifier);
             if (type == IDCMP_MOUSEBUTTONS && code == SELECTDOWN) dirty |= mouse(x, y);
         }
         if (rebuild_requested) {

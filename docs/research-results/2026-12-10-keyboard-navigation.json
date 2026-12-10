@@ -1,0 +1,250 @@
+{
+  "date": "2026-12-10",
+  "status": "implemented; host and eight-game KS1.3 emulator checked; physical keyboard delivery remains pending",
+  "source_files_sha256": {
+    "amiga/ui/model.h": "194f55437ecd54150f3e71b5c65884af3f8bfe740547983f65c11c3fd13f35db",
+    "amiga/ui/model.c": "22bfe66f0045d3b602e9ff8f77d35823676260626a1634c39e6cc68d98e10e84",
+    "amiga/ui/main.c": "eb59b08652533bf65e62eddc147622d84ad14dde604c2220ab2ded49532936b8",
+    "amiga/ui/keyboard.h": "b152e8b296df6a26f7576c34d11afdf93cd2189ba0920b41c69a9fd041fa4c62",
+    "amiga/ui/keyboard.c": "9acc01f6c8dc925f96222461c4192e2674429d4f279ae4a9106c8f3f42dd65fb",
+    "amiga/ui/keyboard_handler.S": "dc72ce2dc51d0f74537d839dd9ca2a6d8b660d5ac3dee99af025be14a80781d1",
+    "amiga/tests/test_ui_model.c": "431c39f7df0be418d54d3d4539284551ec65eb21f59cab6d6ee0ef128f5f0952",
+    "tools/build_ui.py": "56fe83a99fe4d29046a786c0e462c2a2fa6dce954f0069a0f1b0a9fc0751cf9b",
+    "tools/smoke_ui.py": "4171bcc68897c3baa9c0182c820c844359d3074d9c079be7a217a4f035af47c4"
+  },
+  "behavior": {
+    "letters": "next case-insensitive title initial in current filtered order, wrapping",
+    "space": "saved favourite toggle; key repeat ignored",
+    "amiga": "left/right modifier key selects another current-filter game; never launches",
+    "enter": "launch",
+    "modal_and_chord_guards": true,
+    "new_per_key_allocation_or_disk_io": false
+  },
+  "input_implementation": {
+    "window": "RAWKEY plus VANILLAKEY, system keymap for printable characters",
+    "amiga_observer": "input.device priority 100, event chain unchanged, no allocation/OS/graphics calls in handler",
+    "model_changes": "UI task only; observer sequence drained at VBlank",
+    "assembly": "small register-ABI bridge only; keyboard policy and PRNG remain C",
+    "initial_window_only_test_delivery_mask": 3,
+    "final_delivery_mask": 15
+  },
+  "host": {
+    "tests": 38,
+    "letter_case_cycle_wrap_digits_no_match": true,
+    "filtered_random_avoids_current": true,
+    "empty_single_modal_cases": true,
+    "highest_game_id_checked": 4095
+  },
+  "settings": {
+    "kickstart": "1.3",
+    "model": "PAL A500",
+    "cpu": "cycle-exact 68000",
+    "chip_kib": 512,
+    "slow_kib": 512,
+    "games": 8,
+    "genres": 5,
+    "floppy_speed_percent": 100
+  },
+  "native": {
+    "local_directory": "build/keyboard-observer-ks13",
+    "features": {
+      "magic": 1095128369,
+      "failure": 0,
+      "categories": 5,
+      "pan_first": 2,
+      "last_filter": 6,
+      "startup_favourite": 0,
+      "startup_generation": 0,
+      "saved_generation": 2,
+      "save_lines": 82980,
+      "pending": 0,
+      "first_favourite": 1,
+      "second_favourite": 1,
+      "background_moves": 124,
+      "max_move_lines": 739,
+      "keyboard_checks": 29,
+      "letter_game": 1,
+      "random_game": 1,
+      "input_delivery": 15,
+      "max_move_ms": 47.296,
+      "save_ms": 5310.72
+    },
+    "timing": {
+      "scanlines": {
+        "menu": 7922,
+        "selected": 160,
+        "launch": 569,
+        "dismiss": 805,
+        "favourite": 234,
+        "empty": 1164,
+        "mouse": 1322,
+        "scroll": 411,
+        "timing-report": 4771,
+        "counter-report": 3010,
+        "report-closed": 3064,
+        "category-origin": 1,
+        "category-overflow": 1,
+        "category-selected": 1,
+        "letter-jump": 935,
+        "random-jump": 404,
+        "favourites-view": 2,
+        "favourites-ready": 2,
+        "splash-setup": 10136
+      },
+      "pal_ms": {
+        "menu": 507.008,
+        "selected": 10.24,
+        "launch": 36.416,
+        "dismiss": 51.52,
+        "favourite": 14.976,
+        "empty": 74.496,
+        "mouse": 84.608,
+        "scroll": 26.304,
+        "timing-report": 305.344,
+        "counter-report": 192.64,
+        "report-closed": 196.096,
+        "category-origin": 0.064,
+        "category-overflow": 0.064,
+        "category-selected": 0.064,
+        "letter-jump": 59.84,
+        "random-jump": 25.856,
+        "favourites-view": 0.128,
+        "favourites-ready": 0.128,
+        "splash-setup": 648.704
+      }
+    },
+    "profiles": {
+      "profile-startup": {
+        "kind": 0,
+        "total_pal_ticks": 416,
+        "exclusive_pal_ticks": [
+          300,
+          32,
+          31,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          1,
+          0,
+          0,
+          43,
+          9,
+          0,
+          0
+        ],
+        "counters": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          556,
+          384,
+          1
+        ],
+        "lba_trace": [],
+        "trace_dropped": 0
+      }
+    },
+    "actual_input_device_events": [
+      "L/Space delivered as mapped window events",
+      "left/right Amiga counted by observer before Intuition"
+    ],
+    "scope": "emulated input.device chain and native UI dispatcher; not physical host/Amiga keyboard delivery"
+  },
+  "builds": {
+    "ALF": {
+      "compiler": "m68k-amigaos-gcc (AmigaDev 16.2-rc27) 16.2.1b 20261010182711",
+      "target": "ALF",
+      "emulator": false,
+      "smoke": false,
+      "catalog_name": "ALFCAT.BIN",
+      "adf_cache_benchmark": false,
+      "payload_bytes": 45024,
+      "adf_bytes": 901120,
+      "sha256": "bd611a05af19f6d7334fce3cdcbdbe16d0dab9befb77c612070ae18e8de3a396",
+      "hunks": 3,
+      "allocated_hunk_bytes": 229656
+    },
+    "ALF-emulator": {
+      "compiler": "m68k-amigaos-gcc (AmigaDev 16.2-rc27) 16.2.1b 20261010182711",
+      "target": "ALF-emulator",
+      "emulator": true,
+      "smoke": false,
+      "catalog_name": "ALFCAT.BIN",
+      "adf_cache_benchmark": false,
+      "payload_bytes": 35604,
+      "adf_bytes": 901120,
+      "sha256": "accdfdf5e187347fceca156cd29193f3dbbba4762a7ad268ee550375f3a0b61b",
+      "hunks": 3,
+      "allocated_hunk_bytes": 146792
+    },
+    "ALF-emulator-smoke": {
+      "compiler": "m68k-amigaos-gcc (AmigaDev 16.2-rc27) 16.2.1b 20261010182711",
+      "target": "ALF-emulator-smoke",
+      "emulator": true,
+      "smoke": true,
+      "catalog_name": "ALFCAT.BIN",
+      "adf_cache_benchmark": false,
+      "payload_bytes": 41632,
+      "adf_bytes": 901120,
+      "sha256": "d4c5efcf06e253fc8ab295aecd342480ded694524430d69a2b1680326f182925",
+      "hunks": 3,
+      "allocated_hunk_bytes": 155684
+    },
+    "ALF-emulator-preview": {
+      "compiler": "m68k-amigaos-gcc (AmigaDev 16.2-rc27) 16.2.1b 20261010182711",
+      "target": "ALF-emulator-preview",
+      "emulator": true,
+      "smoke": false,
+      "catalog_name": "ALFCAT.BIN",
+      "adf_cache_benchmark": false,
+      "payload_bytes": 35732,
+      "adf_bytes": 901120,
+      "sha256": "525fd21f988b582e5ee9a2ec4643194fd665910a0e66b8ede0f90f6aaf5a6d1d",
+      "hunks": 3,
+      "allocated_hunk_bytes": 146912
+    }
+  },
+  "actual_adf_persistence": {
+    "written_copy_sha256": "fa809ef41d99c0857370c29ebe1126fed18d775f5c01c1809ef508f7671eb49d",
+    "boot_program_catalog_banks_unchanged": true,
+    "saved_overrides_reloaded": true,
+    "f9_preserved_exact_menu": true
+  },
+  "screenshots_sha256": {
+    "alf-favourites-categories.png": "b5bc96294c7373734956c5841507bdc6dacfe03a4c60ac8a234b2d30935449bb",
+    "alf-categories-scroll.png": "970e5a7489a8321dfeed9c2212b8c487f1fd93e7664af992858d745d9a4a6fac",
+    "alf-saved-favourites.png": "bc1348337f218d941e5dc57dab6bde43438cc7813c2405a7cf287d5724547781",
+    "alf-letter-jump.png": "a8d4a8aeb084d863ded7fff476a384d5db6c88d3bd1d6e5e6be42e009abd8ca1"
+  },
+  "unchanged": {
+    "catalog_settings_cache_formats": true,
+    "firmware_modified": false,
+    "physical_usb_modified": false,
+    "game_files_modified": false,
+    "roms_kept_local": true,
+    "large_emulator_runs": false,
+    "new_ks204_or_aros_runs": false,
+    "starter_zip_sha256": "8df935f376b6bb30d38e17654a36eebe361bc19dcc7705ddea4b94e72999802a"
+  }
+}

@@ -39,3 +39,12 @@ The installer copies game content into `ALF/<short-name>/D01.ADF` and later disk
 The two runtime fingerprints verify mounted disk content. The host generator compares second-sector CRCs only against media sharing cylinder-zero CRC. SHA-256-identical external boot disks are valid content equivalents; duplicate boot/data disks within a declared set remain rejected. This does not independently prove the selected folder identity. Compact host sector-CRC caches avoid rereading common boot-cylinder groups for each catalog entry.
 
 The copy installer validates the AppleDouble header before discarding sidecars of newly created destination files/folders. It preserves source files and source metadata. Copies use buffered writes with SHA verification; safe eject is the final device-flush boundary. This avoids forcing a device flush for every 880 KiB image.
+
+## Quick keyboard browsing
+
+Mapped text cycles matching title initials inside the active filtered list.
+Space uses the existing saved-favourite action; Enter remains launch. Standalone
+Amiga modifier events are observed before Intuition filters them, without
+consuming any OS event. Only UI context applies the pending random selection.
+The model retains 16-bit IDs and visible-row redraw; no extra per-key I/O or
+allocation is introduced. See [keyboard behavior and input ABI](keyboard-navigation.md).

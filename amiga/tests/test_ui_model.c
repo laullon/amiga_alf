@@ -20,8 +20,51 @@ static void invariant(const struct alf_ui *ui)
         right=tabs.items[i].x+tabs.items[i].width;
     }
 }
+static void keyboard_navigation(void)
+{
+    const char *titles[]={"Alpha","beta","Another","42 Games","Beta Two","Zulu","Bravo","Final"};
+    const char *genres[]={"ACTION","RACING","ACTION","RACING","RACING","ACTION","RACING","ACTION"};
+    struct alf_ui test;alf_game_count=8;
+    for (unsigned int i=0;i<8;i++) {
+        alf_games[i].title=titles[i];alf_games[i].genre=genres[i];alf_games[i].favourite=i==1||i==4;
+    }
+    alf_ui_init(&test);assert(alf_ui_jump(&test,'b') && alf_ui_game(&test)==1);
+    assert(alf_ui_jump(&test,'B') && alf_ui_game(&test)==4);
+    assert(alf_ui_jump(&test,'b') && alf_ui_game(&test)==6);
+    assert(alf_ui_jump(&test,'B') && alf_ui_game(&test)==1); /* wrap */
+    assert(alf_ui_jump(&test,'4') && alf_ui_game(&test)==3);
+    assert(alf_ui_jump(&test,'z') && alf_ui_game(&test)==5);
+    assert(!alf_ui_jump(&test,'z') && !alf_ui_jump(&test,'X') && !alf_ui_jump(&test,' '));
+    assert(alf_ui_jump(&test,'F') && alf_ui_game(&test)==7 && !alf_games[7].favourite);
+    uint16_t racing=alf_games[1].category;alf_ui_set_filter(&test,racing);
+    assert(!alf_ui_jump(&test,'A') && test.filter==racing);
+    alf_ui_set_filter(&test,ALF_FILTER_FAVS);
+    assert(test.count==2 && alf_ui_jump(&test,'b') && alf_ui_game(&test)==4);
+    assert(alf_ui_jump(&test,'b') && alf_ui_game(&test)==1);
+    uint32_t random=0;
+    for (unsigned int i=0;i<100;i++) {
+        uint16_t previous=alf_ui_game(&test);
+        assert(alf_ui_random(&test,&random) && alf_ui_game(&test)!=previous);
+        assert(test.filter==ALF_FILTER_FAVS && test.count==2 && !test.modal);invariant(&test);
+    }
+    alf_ui_set_filter(&test,0);unsigned int seen=0;
+    for (unsigned int i=0;i<1000;i++) {
+        uint16_t previous=alf_ui_game(&test);
+        assert(alf_ui_random(&test,&random) && alf_ui_game(&test)!=previous);
+        seen|=1u<<alf_ui_game(&test);invariant(&test);
+    }
+    assert(seen==255); /* Every game is reachable; this is not a PRNG proof. */
+    uint16_t selected=alf_ui_game(&test);alf_ui_action(&test,ALF_PLAY);
+    uint32_t state=random;assert(!alf_ui_jump(&test,'a') && !alf_ui_random(&test,&random));
+    assert(alf_ui_game(&test)==selected && random==state && test.modal);
+    alf_ui_action(&test,ALF_BACK);alf_game_count=1;alf_ui_init(&test);
+    assert(!alf_ui_random(&test,&random) && !alf_ui_jump(&test,'a'));
+    alf_game_count=0;alf_ui_init(&test);
+    assert(!alf_ui_random(&test,&random) && !alf_ui_jump(&test,'b'));
+}
 int main(void)
 {
+    keyboard_navigation();
     struct alf_ui ui;
     const char *names[]={"ACTION","RACING","ADVENTURE","PUZZLE","SPORT","ADVENTURE","SPORT","RACING"};
     alf_game_count=8;
@@ -80,6 +123,15 @@ int main(void)
     assert(alf_ui_game(&ui)==256);alf_ui_action(&ui,ALF_PAGE_DOWN);assert(alf_ui_game(&ui)==262);
     alf_ui_action(&ui,ALF_PAGE_UP);assert(alf_ui_game(&ui)==256);
     alf_ui_select(&ui,4094);alf_ui_action(&ui,ALF_PAGE_DOWN);assert(alf_ui_game(&ui)==4095);
+    alf_games[4095].title="Terminal Game";alf_ui_select(&ui,0);
+    assert(alf_ui_jump(&ui,'t') && alf_ui_game(&ui)==4095);
+    uint32_t random_state=123;unsigned int beyond_byte=0;
+    for (unsigned int attempt=0;attempt<100;attempt++) {
+        uint16_t before=alf_ui_game(&ui);assert(alf_ui_random(&ui,&random_state));
+        assert(alf_ui_game(&ui)!=before && alf_ui_game(&ui)<4096);
+        if (alf_ui_game(&ui)>255) beyond_byte++;
+    }
+    assert(beyond_byte);
     /* Scrolling tabs never refilters or moves the current game. */
     ui.tab_first=0;uint16_t selected=alf_ui_game(&ui);
     unsigned int steps=0;while(alf_ui_scroll_categories(&ui,1)) { steps++;invariant(&ui); }
@@ -88,5 +140,5 @@ int main(void)
     assert(!ui.tab_first && alf_ui_game(&ui)==selected);
     alf_game_count=0;alf_ui_init(&ui);assert(alf_ui_filter_count()==2 && !ui.count);
     assert(!alf_ui_scroll_categories(&ui,1));invariant(&ui);
-    puts("Verified 4096 dynamic categories, overflow navigation, favourite removal and UI invariants");return 0;
+    puts("Verified letter cycling, filtered random selection, 4096 categories and UI invariants");return 0;
 }

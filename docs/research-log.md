@@ -197,3 +197,22 @@ Background-save contention is measured separately (63.296 ms small / 134.720 ms
 large maximum moves). User preference is now routine eight-game emulator checks;
 large boundaries stay in fast host tests unless needed for a specific change.
 Hardware is unavailable; USB/firmware/games and existing starter ZIP are unchanged.
+
+## 2026-12-10 — Verify keyboard delivery through KS1.3 input.device
+
+Consulted the [Intuition keyboard contract](https://wiki.amigaos.net/wiki/Intuition_Keyboard)
+and [RawKeyConvert interface](https://d0.se/autodocs/console.device/RawKeyConvert).
+Selected Intuition's mapped VANILLAKEY plus raw special-key events to avoid a
+QWERTY table or additional console/keymap conversion dependency. Direct handler
+checks were insufficient: actual guest IND_WRITEEVENT tests delivered mapped
+L/Space but not standalone Amiga modifiers to the window.
+
+The [IND_ADDHANDLER contract](https://d0.se/autodocs/input.device/IND_ADDHANDLER)
+defines the A0/A1 input and D0 event-chain result. Added a documented register
+bridge and allocation-free C observer that returns all events unchanged before
+Intuition. Sequence counting is single-writer, with UI-only selection changes.
+Final actual input-chain mask is 0x0F (all four checks) and 29 native keyboard checks pass on the
+eight-game KS1.3 fixture. All 38 host checks, including high IDs, pass. The
+[report](keyboard-navigation.md) and [evidence](research-results/2026-12-10-keyboard-navigation.json)
+record exact sources/builds, guards, saved-favourite regression and limits.
+No large emulator run or hardware write; physical host/Amiga keys remain separate.

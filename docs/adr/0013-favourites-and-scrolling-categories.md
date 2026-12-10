@@ -2,6 +2,8 @@
 
 Status: implemented; host and KS1.3 emulator checks pass; physical qualification pending. Date: 2026-12-10.
 
+The F favourite binding below is superseded by [ADR 0014](0014-keyboard-quick-navigation.md): Space marks favourites and letters navigate. The settings architecture is unchanged.
+
 ## Context
 
 The user cannot test hardware now and requested working favourites and more

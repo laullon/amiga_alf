@@ -25,3 +25,9 @@ Kickstart 1.3; 1 MB RAM, split unknown; A500/68000/OCS; software-only; ADF; no H
 Phase zero: pinned source evidence, executable host experiments and explicit gaps. Native spike: reproducible boot image, input, DA signature read and selection on emulator/hardware. Launch gate: selection acknowledged, first disk mounted, reboot boots it. Session gate: physical controls expose only the intended disks, saves remain usable. Return gate: cold power cycle and warm reset separately demonstrated across games without false menu returns.
 
 A hard reset that retains Gotek power must be tested separately from a complete power cycle. No HDD assumption avoids a priority conflict but does not prove Kickstart boot behavior.
+
+## Quick keyboard browsing
+
+- **R13.** Letter presses jump/cycle matching title initials inside the active list, with case-insensitive wrap and viewport reveal.
+- **R14.** Space marks/unmarks a saved favourite; F is available for title jumps. Enter remains launch.
+- **R15.** Either Amiga key selects another random game in the current category/FAVS without launching; suppress repeats and preserve modal/system chord behavior.

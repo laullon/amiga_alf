@@ -125,6 +125,32 @@ int alf_ui_select(struct alf_ui *ui, uint16_t index)
     if (ui->modal || index>=ui->count || index==ui->selected) return 0;
     ui->selected=index;reveal_selection(ui);return 1;
 }
+static unsigned int upper(unsigned int c)
+{ return c>='a' && c<='z'?c-('a'-'A'):c; }
+int alf_ui_jump(struct alf_ui *ui,unsigned int character)
+{
+    character=upper(character);
+    if (ui->modal || !ui->count || !((character>='A'&&character<='Z')
+            ||(character>='0'&&character<='9'))) return 0;
+    uint16_t at=ui->selected;
+    for (uint16_t visited=0;visited<ui->count;visited++) {
+        if (++at==ui->count) at=0;
+        const char *title=alf_games[ui->ids[at]].title;
+        if (title && upper((unsigned char)title[0])==character) return alf_ui_select(ui,at);
+    }
+    return 0;
+}
+int alf_ui_random(struct alf_ui *ui,uint32_t *state)
+{
+    if (ui->modal || ui->count<2) return 0;
+    uint32_t value=*state?*state:UINT32_C(0x6d2b79f5);
+    value^=value<<13;value^=value>>17;value^=value<<5;*state=value;
+    /* A 16x16 multiply avoids division on the 68000. Map into all positions
+     * except the cursor, so a press visibly moves whenever two games exist. */
+    uint16_t at=(uint16_t)(((uint32_t)(uint16_t)(value>>16)*(ui->count-1u))>>16);
+    if (at>=ui->selected) at++;
+    return alf_ui_select(ui,at);
+}
 int alf_ui_action(struct alf_ui *ui, enum alf_action action)
 {
     uint16_t game=alf_ui_game(ui);

@@ -15,4 +15,6 @@
 
 - [0013: Saved favourites and scrolling genre categories](0013-favourites-and-scrolling-categories.md)
 
+- [0014: Quick keyboard game navigation](0014-keyboard-quick-navigation.md)
+
 Add a dated ADR for meaningful changes; supersede rather than silently erase old decisions.

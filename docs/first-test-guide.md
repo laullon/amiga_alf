@@ -81,7 +81,7 @@ Optional JSON fields restore the original menu metadata:
 }
 ```
 
-This object is one entry inside the `games` array, not a separate manifest. Genre is 1–9 uppercase letters/spaces; each distinct genre becomes an alphabetical category. ALL and FAVS stay visible while the genre strip scrolls. Year is four digits or omitted; favourite is a JSON boolean and defaults to false. This value is an initial default: F or a click in the star column creates a saved ON/OFF user override. F1 opens FAVS. Same-path choices survive catalog changes, F9 and reset; wait for FAVOURITES SAVED before power-off. Left/right changes filters; the < / > buttons pan the category strip without changing the game list. The generator emits the single supported USB format: ALZ2 compressed blocks in `ALFCAT.BIN`.
+This object is one entry inside the `games` array, not a separate manifest. Genre is 1–9 uppercase letters/spaces; each distinct genre becomes an alphabetical category. ALL and FAVS stay visible while the genre strip scrolls. Year is four digits or omitted; favourite is a JSON boolean and defaults to false. This value is an initial default: Space or a click in the star column creates a saved ON/OFF user override. F1 opens FAVS. Same-path choices survive catalog changes, F9 and reset; wait for FAVOURITES SAVED before power-off. Left/right changes filters; the < / > buttons pan the category strip without changing the game list. The generator emits the single supported USB format: ALZ2 compressed blocks in `ALFCAT.BIN`.
 
 Titles allow up to 23 printable ASCII characters. Do not use the `|` character. Use `image` for one disk or `disks` for an ordered set, never both. The launcher accepts up to 4,096 entries; the expanded catalog must fit 512 KiB. It reads compressed blocks into about 33 KiB of scratch memory and parses one block at a time. Keeping the manifest under ignored `build/` prevents private paths and library details from being committed accidentally.
 
@@ -197,7 +197,7 @@ An unchanged version means the update has not been confirmed. Stop and use the u
 
 ## 7. Launch, change disks and return
 
-Use Up/Down to select a game, Shift+Up/Down to move a page, and Enter or Space to launch it. Mouse selection and PLAY are also supported. Start with the keyboard for the first test; physical joystick coverage is limited.
+Use Up/Down to select a game and Shift+Up/Down to move a page. Type a letter to jump to the next matching title in the current category/FAVS; repeats cycle and wrap. Either Amiga key selects another random game in that list. Space toggles a saved favourite; Enter launches. Mouse selection and PLAY are also supported. Start with the keyboard for the first test; physical joystick coverage is limited.
 
 A.L.F. sends the selection, leaves Direct Access, verifies the mounted game's fingerprints and reboots. Wait for the game to reach its own startup screen. A failed verification should leave an error dialog rather than rebooting into an unknown disk.
 
@@ -233,7 +233,7 @@ Record your Amiga model, Kickstart version, memory, PAL/NTSC, Gotek MCU, firmwar
 - Power-on reaches the menu after a game was previously selected.
 - First refresh reports CACHE SAVED; the next boot reports SAVED LIBRARY with the correct count. Record F10 for each separately.
 - Changing/regenerating one catalog entry causes one refresh, then reuse; F9 forces another rebuild.
-- F/row-star changes persist after SAVED and reset; F1 works, F9 retains overrides and overflowing categories remain reachable.
+- Space/row-star changes persist after SAVED and reset; F1 works, F9 retains overrides and overflowing categories remain reachable.
 - A single-disk game launches and reaches its startup screen.
 - A multidisk game launches, accepts disk two and continues.
 - Stock manual return or Load Startup followed by Ctrl–Amiga–Amiga returns to A.L.F.

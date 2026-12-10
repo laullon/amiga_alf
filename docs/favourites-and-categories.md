@@ -6,8 +6,9 @@ qualification is deferred because the user cannot test hardware now.
 
 ## Controls and behavior
 
-- **F** toggles the selected game's star. Clicking the rightmost star column
+- **Space** toggles the selected game's star. Clicking the rightmost star column
   selects and toggles that row. The visual change is immediate.
+- **A–Z / 0–9** jumps to the next matching title initial in the current list; repeats cycle and wrap. Either **Amiga** key selects another random game without launching. See the [keyboard controls](keyboard-navigation.md).
 - **F1** switches between ALL and FAVS. Both tabs remain visible while genres scroll.
 - **Left/right**, including the joystick, cycles through all filters and reveals
   the active genre. The list preserves the selected game when it belongs there.

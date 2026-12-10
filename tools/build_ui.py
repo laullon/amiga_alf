@@ -307,7 +307,7 @@ def build(toolchain, emulator=False, smoke=False, probe=False,
     common = [str(compiler), '-m68000', '-mcrt=nix13', '-DALF_CATALOG_68000', '-DALF_LZ4_68000', '-DALF_PROFILE_ENABLED',
               f'-DALF_CATALOG_NAME="{catalog_name}"',
               f'-DALF_CATALOG_FAT_NAME="{catalog_name.split(".")[0].ljust(8)}BIN"']
-    sources = ['amiga/ui/favourites_worker.c', 'amiga/ui/model.c', 'amiga/ui/main.c', 'amiga/ui/compact_font.c', 'amiga/ui/splash.c',
+    sources = ['amiga/ui/keyboard.c', 'amiga/ui/keyboard_handler.S', 'amiga/ui/favourites_worker.c', 'amiga/ui/model.c', 'amiga/ui/main.c', 'amiga/ui/compact_font.c', 'amiga/ui/splash.c',
                'amiga/src/alf_catalog.c', 'amiga/src/alf_profile.c', 'amiga/asm/catalog_68000.S', 'amiga/asm/lz4_68000.S',
                'amiga/src/alf_lz4.c', 'amiga/src/alf_packed.c', 'amiga/src/alf_adf.c',
                'amiga/src/alf_cache_checks.c', 'amiga/src/alf_catalog_cache.c',

@@ -40,4 +40,8 @@ void alf_ui_tabs(const struct alf_ui *ui, struct alf_tabs *tabs);
 int alf_ui_scroll_categories(struct alf_ui *ui, int direction);
 int alf_ui_action(struct alf_ui *ui, enum alf_action action);
 int alf_ui_select(struct alf_ui *ui, uint16_t index);
+/* Search only the active filtered list, after the cursor and wrapping once.
+ * ASCII letters/digits are case insensitive. Neither operation launches. */
+int alf_ui_jump(struct alf_ui *ui, unsigned int character);
+int alf_ui_random(struct alf_ui *ui, uint32_t *state);
 #endif

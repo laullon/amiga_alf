@@ -143,3 +143,14 @@ Only the write-test copy uses direct FS-UAE ADF writes. Other smoke output uses
 a private emulator base directory. The host inspects the actual settings regions
 and unchanged boot/code/cache banks. The fresh-process run must load the saved
 second-game override before any input. See the [feature report](favourites-and-categories.md).
+
+## Letter, Space and Amiga-key checks
+
+Use the standard eight-game fixture. The ordinary UI smoke now captures
+`letter-jump` and `random-jump` and records 29 keyboard assertions in
+`features.json`. It exercises the shared mapped-text/raw-key dispatcher,
+including filtered selection, repeats/chords, Space without launch and modal
+Enter/Escape behavior. A guest input.device check verifies mapped letters/Space
+reach the window and both Amiga modifiers reach the pass-through observer.
+Host cases cover the largest IDs; no large native run is needed. See the [keyboard report](keyboard-navigation.md). These adapter
+checks retain the existing limitation on physical host key delivery.

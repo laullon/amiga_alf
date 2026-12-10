@@ -42,3 +42,15 @@ format. Test-only references and corpus data never enter the official ADF.
 is the checked codec bridge/portable test path. `asm/lz4_68000.S` supplies the
 native decrunch/copy/block-CRC loops. The runtime reads root `ALFCAT.BIN` only.
 The host writes the source ID in the 64-byte header; the source callback can stop after a matching header. See the [current cache/ALZ2 format](../docs/identifier-based-adf-cache.md) and [historical compression report](../docs/compressed-catalog.md).
+
+## Quick keyboard navigation
+
+`model.c` provides bounded case-insensitive initial-letter cycling and filtered
+random selection, both through the existing viewport. `main.c` dispatches mapped
+VANILLAKEY text beside raw special keys, uses Space for saved favourites and
+either Amiga key for a random selection. `ui/keyboard.c` observes modifier-only
+presses before Intuition filters them, returns all events unchanged and leaves
+selection changes to the UI task. `ui/keyboard_handler.S` is only its register
+bridge. The [keyboard report](../docs/keyboard-navigation.md)
+records repeat/chord/modal guards and small-fixture tests. No disk I/O is added
+to the letter/random path.

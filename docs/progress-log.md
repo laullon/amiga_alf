@@ -820,3 +820,44 @@ images and updated the local prepared pair. No physical USB, firmware, games,
 ROM publication, KS2.04/AROS run or starter ZIP rebuild occurred. Replacing the
 entire ADF resets preferences; keep its backup. Physical background-save/input,
 return/reset, write protection and single/multidisk launch remain deferred.
+
+## 2026-12-10 — Letter jumps, Space favourites and Amiga-key random choice
+
+Implemented the user's requested quick navigation. Letters/digits select the
+next matching title initial in the current category/FAVS, case-insensitively,
+with wrap and repeat cycling. Space replaces F for saved favourites; repeated
+Space events are ignored, freeing F for title jumps. Either Amiga key chooses
+a different entry in the filtered list when possible, without launching. Enter,
+keypad Enter, mouse PLAY and joystick fire retain launch behavior. New jumps
+respect dialogs/F10 and chord qualifiers. Updated the footer and current guide.
+
+The model reuses existing viewport reveal and incremental redraw; it adds no
+sorting, parsing, allocation or disk I/O to letter/random selection. Randomness
+uses xorshift32 mixed with input-time VBlank/beam timing and a 16-bit multiply
+rather than divide. Keymapped text uses Intuition VANILLAKEY beside RAWKEY.
+
+Direct dispatcher checks initially passed, but a guest input.device-to-Intuition
+test found that KS1.3 delivered mapped letters/Space and filtered standalone
+Amiga modifiers (delivery mask 3/15). Added a priority-100 pass-through observer
+before Intuition, a minimal register-ABI assembly bridge and a one-writer sequence
+counter. The input callback consumes nothing and does no UI/OS/allocation work;
+the UI drains the sequence on VBlank. Both Amiga keys now pass the actual guest
+input-chain test (all four checks, mask 0x0F), without intercepting OS reset/system events.
+
+All 38 host tests pass, including letter/digit cycling, missing initials,
+filtered random range/avoiding current selection, empty/single/modal cases and
+IDs through 4,095. The eight-game KS1.3 PAL/1 MB run passes 29 keyboard assertions,
+actual mapped/input-observer delivery, star save/readback and exact F9 restoration.
+Actual disposable ADF changes preserve program/catalog banks. Normal selection
+is 10.240 ms in this sample. Inspected the actual letter-jump/footer screenshot.
+No large emulator, KS2.04 or AROS run was made. A held-preview compile check also
+caught/fixed a conditional polling variable issue; the final smoke rebuild is
+byte-identical to the tested image.
+
+Recorded [ADR 0014](adr/0014-keyboard-quick-navigation.md),
+[keyboard controls and tests](keyboard-navigation.md) and
+[structured evidence](research-results/2026-12-10-keyboard-navigation.json).
+Rebuilt official/local emulator/preview images and updated screenshots and the
+local prepared ADF/catalog pair. Formats and catalog content are unchanged.
+No physical USB, firmware, game, ROM publication or starter ZIP changes.
+Physical keyboard/host mapping remains a later hardware check.
