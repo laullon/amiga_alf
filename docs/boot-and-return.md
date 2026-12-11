@@ -4,7 +4,7 @@
 
 A complete power cycle also starts the Gotek again when it is powered by the Amiga. Use a static startup image so FlashFloppy mounts A.L.F. even when a game was the last disk used. The existing no-HDD setup then boots the A.L.F. disk from DF0. A reset that leaves Gotek power on belongs to the warm-return test.
 
-1. Copy the corrected launcher to `ALFSPEED/ALF.ADF` on the USB. Keep it alongside the game folders since FlashFloppy 3.44 resolves game folder names relative to the launcher. Keep `ALFSPEED.TXT` at the USB root.
+1. Copy the corrected launcher to `ALF/ALF.ADF` on the USB. Keep it alongside the game folders since FlashFloppy 3.44 resolves game folder names relative to the launcher. Keep `ALFCAT.BIN` at the USB root.
 2. Place [INIT_A.CFG](../examples/flashfloppy/INIT_A.CFG) in `FF/` if that directory exists, or at the USB root otherwise. The file names the image relative to the root, without a leading slash.
 3. In the same directory, merge the three keys in [FF.CFG.fragment](../examples/flashfloppy/FF.CFG.fragment) into `FF.CFG`. Keep the existing interface, display, timing and button settings. Save the original configuration before changing it.
 4. Verify the copied image and configuration, eject the USB, then test on the Amiga.
@@ -15,7 +15,7 @@ For the first physical test, boot with the setup above, launch a game, wait for 
 
 ## Warm return with stock firmware
 
-Select `ALF.ADF` on the Gotek and press **Ctrl–Amiga–Amiga** once the image is mounted. On the OLED, use **Exit to Selector** if the rotary press opens the Eject Menu, then use the game's `..` entry to return to `ALFSPEED`. While the game image remains mounted, a keyboard reset can boot that same image again. [Tagged eject menu](https://github.com/keirf/flashfloppy/blob/v3.44/src/main.c#L2470-L2602)
+Select `ALF.ADF` on the Gotek and press **Ctrl–Amiga–Amiga** once the image is mounted. On the OLED, use **Exit to Selector** if the rotary press opens the Eject Menu, then use the game's `..` entry to return to `ALF`. While the game image remains mounted, a keyboard reset can boot that same image again. [Tagged eject menu](https://github.com/keirf/flashfloppy/blob/v3.44/src/main.c#L2470-L2602)
 
 ## Warm return shortcut prototype
 

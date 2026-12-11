@@ -911,13 +911,28 @@ rollback. Compared every actual 3,145-game prepared record with the production C
 parser. Markdown fences/local links and patch formatting pass. The release starter
 ZIP retains its previous SHA-256. No KS2.04/AROS or large emulator run.
 
-The filename migration is in progress. Each current installed ADF is SHA-256
-hashed before its rename, with synced intent and completion journal records;
-post-rename size and modification time are checked. Its current game content is
-preserved, including any saves. The local plan can restore old names. Final
-whole-library hash comparison, matched ADF/catalog copy, configuration/layout
-verification and safe eject follow after the rename pass. Hardware launch, disk
-swaps, saved-library startup and physical input remain user checks. See
-[ADR 0016](adr/0016-readable-disk-names.md), the
+Completed all 4,617 renames, with 9,234 synced intent/completion journal rows.
+All current pre-rename SHA-256 values match the original verified copy journals;
+post-rename size and modification time checks pass. The 3,145 folder layouts and
+stable record identities match, and all 11,371 original ADFs remain in the source
+collection. Full original game content was not rewritten. Reused the canonical
+catalog after proving identical game hashes, metadata and record identities;
+the old/new containers have identical compressed record bytes after their
+respective headers. Updated the private editable manifest to the actual names.
+
+Installed and byte-verified the prefilled ADF and matching root ALFCAT.BIN.
+Configuration and firmware are unchanged; the old settings roots were empty.
+The first eject command was dissented by Spotlight mds. A subsequent attempt
+found no disk17, and both the volume and device were absent. The user confirmed
+the stick remained physically connected. Recorded this observed removal after
+the eject request separately from the failed command status; no forced unmount
+or indexing setting change was used. The USB is no longer mounted/enumerated.
+
+Extended the prefill guard test to reject a checksum-valid image whose program
+would overlap reserved cache tracks; both prefill tests pass. Corrected stale
+ALFSPEED references in the current boot/return guide to the normal ALF layout.
+The complete 46-test host suite had already passed. No native code changed.
+Hardware launch, disk swaps, saved-library startup and physical input remain
+user checks. See [ADR 0016](adr/0016-readable-disk-names.md), the
 [migration guide](readable-disk-names.md) and
 [structured evidence](research-results/2026-12-11-readable-disk-names.json).

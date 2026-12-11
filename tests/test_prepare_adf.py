@@ -50,6 +50,12 @@ class PrepareADFTests(unittest.TestCase):
         original[16:20] = (70000).to_bytes(4, 'big')
         with self.assertRaisesRegex(ValueError, 'valid ALF'):
             prepare_adf.prepare(original, packed_catalog.pack_catalog(raw))
+        # A checksum-valid historical image may still occupy cache tracks.
+        # Exercise the overlap guard itself, not only the checksum guard.
+        original[4:8] = bytes(4)
+        original[4:8] = (build_ui.checksum(original[:1024]) ^ 0xffffffff).to_bytes(4, 'big')
+        with self.assertRaisesRegex(ValueError, 'overlaps'):
+            prepare_adf.prepare(original, packed_catalog.pack_catalog(raw))
 
     @unittest.skipUnless(shutil.which('cc'), 'host C compiler unavailable')
     def test_prefill_matches_production_parser_and_loader(self):

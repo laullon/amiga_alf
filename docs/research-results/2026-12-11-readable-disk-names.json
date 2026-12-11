@@ -1,6 +1,6 @@
 {
   "date": "2026-12-11",
-  "status": "host-verified; USB migration in progress; hardware pending",
+  "status": "installed and byte-verified on USB; volume subsequently absent while still connected; hardware pending",
   "games": 3145,
   "disks": 4617,
   "naming": "D1 Full Game Name.adf; D01 prefix for sets of ten or more",
@@ -18,5 +18,13 @@
   "starter_zip_rebuilt": false,
   "large_emulator_run": false,
   "ks204_or_aros_run": false,
-  "physical_hardware_result": "not yet reported"
+  "physical_hardware_result": "not yet reported",
+  "renamed_game_hashes_match_import": 4617,
+  "original_adfs_preserved": 11371,
+  "installed_catalog_records": 3145,
+  "installed_pair_byte_verified": true,
+  "usb_volume_no_longer_mounted": true,
+  "eject_command_succeeded": false,
+  "eject_observation": "Initial eject was dissented by Spotlight mds; subsequent diskutil reported no device/volume, and the user confirmed the USB was still plugged in. No forced unmount or indexing setting change.",
+  "configuration_changed": false
 }
