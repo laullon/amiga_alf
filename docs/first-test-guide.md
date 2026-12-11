@@ -25,18 +25,20 @@ USB root/
 ├── ALF/
 │   ├── ALF.ADF                launcher copied in step 4
 │   ├── GAMEONE/
-│   │   └── GAMEONE.ADF
+│   │   └── D1 My single disk game.adf
 │   └── GAMETWO/
-│       ├── DISK1.ADF
-│       └── DISK2.ADF
+│       ├── D1 My two disk game.adf
+│       └── D2 My two disk game.adf
 └── FF/                        existing config directory, if you use one
     ├── FF.CFG
     └── INIT_A.CFG
 ```
 
-Use uppercase names with at most eight letters, digits or underscores before the extension. Game folder names have no extension. Keep the launcher beside the game folders, not inside one of them: FlashFloppy resolves launch names in its current directory.
+Use uppercase game folder names with at most eight letters, digits or underscores and no extension. Inside them, use readable filenames such as `D1 Full Game Name.adf` and `D2 Full Game Name.adf`. For sets of ten or more disks use `D01`, `D02`, etc. to preserve order. Use printable ASCII without FAT-forbidden punctuation; filenames may contain up to 255 characters. Keep the launcher beside the game folders, not inside one of them: FlashFloppy resolves launch names in its current directory.
 
-Each game folder must contain exactly its declared disk images. Leave extra selectable images and subfolders out. Disk one must sort first alphabetically; list all disks in filename order. Rename copies if necessary so the boot disk comes first. Dotfiles such as macOS `._DISK1.ADF` are ignored by native FlashFloppy navigation.
+See the [readable filename guide](readable-disk-names.md) for importer behavior and migration of an existing library. Root launches without a game folder still need an actual uppercase 8.3 ADF name.
+
+Each game folder must contain exactly its declared disk images. Leave extra selectable images and subfolders out. Disk one must sort first alphabetically; list all disks in filename order. Rename copies if necessary so the boot disk comes first. Dotfiles such as macOS `._D1 My two disk game.adf` are ignored by native FlashFloppy navigation.
 
 Do not put the JSON manifest or a launcher ADF inside a game folder. The JSON manifest stays on your computer. Other unrelated collections can remain elsewhere on the USB.
 
@@ -57,12 +59,12 @@ Save the following as `build/my-games.json`. Replace `/path/to/USB/ALF` with the
     {
       "title": "My single disk game",
       "folder": "GAMEONE",
-      "image": "GAMEONE.ADF"
+      "image": "D1 My single disk game.adf"
     },
     {
       "title": "My two disk game",
       "folder": "GAMETWO",
-      "disks": ["DISK1.ADF", "DISK2.ADF"]
+      "disks": ["D1 My two disk game.adf", "D2 My two disk game.adf"]
     }
   ]
 }
@@ -74,7 +76,7 @@ Optional JSON fields restore the original menu metadata:
 {
   "title": "My single disk game",
   "folder": "GAMEONE",
-  "image": "GAMEONE.ADF",
+  "image": "D1 My single disk game.adf",
   "genre": "ACTION",
   "year": 1991,
   "favourite": true
@@ -174,7 +176,7 @@ The path starts at the USB root with no leading slash. The [startup example](../
 
 Safely eject the USB from your computer. Insert it into the Gotek and power on the Amiga. The Gotek should select `ALF.ADF`. On first boot ALF reads and validates `ALFCAT.BIN`, saves its prepared library in the ADF, and displays your games. Wait for SAVING GAME LIST to finish. On later unchanged boots it checks the small source identifier and loads the saved records. This still involves Direct Access seeks to cylinder 255 and back; it avoids the full source transfer, decrunch and parse. The actual cached hardware time remains to be measured.
 
-Press **F10** after startup: CACHE SAVED means the refresh was stored, SAVED LIBRARY means reuse, and CACHE NOT SAVED means the list is usable but will be read again next boot. Press **F9** to force a full reread and rebuild, or hold the **left mouse button** while ALF starts. Regenerating a changed catalog automatically causes one refresh; replacing the launcher ADF starts with an empty cache. Saved favourites remain through F9 and catalog regeneration while game paths and the same launcher ADF are kept. Replacing the ADF resets its cache and preferences; back it up. FAVS NOT SAVED means the current choices are only in memory. See the [favourites and category guide](favourites-and-categories.md). See the [cache guide](identifier-based-adf-cache.md) for the accepted integrity policy and emulator measurements.
+Press **F10** after startup: CACHE SAVED means the refresh was stored, SAVED LIBRARY means reuse, and CACHE NOT SAVED means the list is usable but will be read again next boot. Press **F9** to force a full reread and rebuild, or hold the **left mouse button** while ALF starts. Regenerating a changed catalog automatically causes one refresh; replacing the launcher ADF starts with an empty cache. Saved favourites remain through F9 and catalog regeneration while game paths and the same launcher ADF are kept. Replacing the ADF with a fresh build resets its cache and preferences; back it up. FAVS NOT SAVED means the current choices are only in memory. See the [favourites and category guide](favourites-and-categories.md). See the [cache guide](identifier-based-adf-cache.md) for the accepted integrity policy and emulator measurements.
 
 ## 6. Optional: install the Load Startup firmware
 

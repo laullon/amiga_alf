@@ -10,8 +10,9 @@ from build_ui import USB_CATALOG_BYTES, USB_CATALOG_GAMES, read_game_catalog
 def catalog_text(path):
     """Serialize verified records as ALF3, including both disk fingerprints.
 
-    Paths are resolved by the host builder; the Amiga receives short names
-    relative to the launcher folder, not desktop filesystem paths.
+    Paths are resolved by the host builder. Folder launches receive a short
+    folder and stable boot key; physical disk names may be long. Root launches
+    still receive an actual short filename. No FAT alias guessing is involved.
     """
     lines = ['ALF3']
     records = read_game_catalog(path, maximum=USB_CATALOG_GAMES)

@@ -8,6 +8,8 @@ import tempfile
 import unittest
 import zlib
 
+sys.path.insert(0, str(Path(__file__).parents[1] / 'tools'))
+
 spec = importlib.util.spec_from_file_location('build_ui', Path(__file__).parents[1] / 'tools/build_ui.py')
 build_ui = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(build_ui)

@@ -21,6 +21,8 @@ Follow the **[first-tester tutorial](docs/first-test-guide.md)** for the complet
 5. Launch a game and change multidisk images with the Gotek controls.
 6. Optionally install the firmware that adds **Load Startup** to the eject menu.
 
+Game disk filenames can be readable, such as `D1 Full Game Name.adf`; see the [filename and migration guide](docs/readable-disk-names.md).
+
 The tutorial includes a complete USB layout, copyable examples, troubleshooting, rollback and a test-report checklist. The catalog generator runs on a desktop computer with Python 3.10+. Building an ADF from source requires the Amiga compiler; the bundled installer currently supports Apple Silicon macOS. A supplied matching ADF is universal: ALF creates and refreshes its cache on the Amiga, without a compiler or collection-specific build. The starter archive can be built with the [packaging instructions](docs/starter-pack-building.md).
 
 ## What works and what remains open

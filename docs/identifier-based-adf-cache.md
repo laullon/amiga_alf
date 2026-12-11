@@ -226,3 +226,28 @@ and multidisk launch, and return. Change one catalog entry on the computer and
 confirm one refresh followed by reuse; also try F9 and a write-protected copy.
 Do not deliberately interrupt writes on the only copy of a library. Physical
 persistence, complete timing and game launch/return remain open until reported.
+
+## Optional desktop prefill
+
+Advanced users can prepare the same universal ADF with a verified catalog using
+Python only. This does not require the Amiga compiler and is optional; automatic
+first-boot caching remains the normal installation path.
+
+```sh
+python3 tools/prepare_adf.py build/ALF.adf build/ALFCAT.BIN build/ALF-ready.adf
+```
+
+Keep the input ADF and catalog. Install the output as `ALF/ALF.ADF` alongside the
+same root `ALFCAT.BIN`. The tool verifies ALZ2 block CRCs and the source identifier,
+serializes the prepared records in explicit 68000 byte order, clears both old
+catalog banks and commits bank zero. It checks launcher identity/checksum and the
+reserved program boundary. Only reserved catalog bytes change; any independent
+favourite pages already present in the input ADF are preserved. A fresh official
+ADF has no saved user favourites. This tool does not merge preferences from a
+different ADF. The existing F9 recovery path and future catalog refreshes work
+normally. The CLI writes a separate output so the input remains a backup.
+
+Host differential tests compare all 4,096 prepared records with the production C
+parser and load the resulting image through the production C cache loader. The
+full real library can be prepared on the host without running a large emulator
+fixture. First hardware reuse of this prefilled image remains a separate check.

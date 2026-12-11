@@ -888,3 +888,36 @@ instance and reopened the fixed eight-game build. Click captures; F12 opens the
 menu/releases capture. Actual host arrow/mouse behavior awaits user confirmation.
 Catalog/settings/cache formats, USB, firmware, games, local ROM privacy and the
 existing starter ZIP remain unchanged.
+
+## 2026-12-11 — Prepare the full library with readable disk names
+
+The user requested the full catalog and physical names `D1 Full Game Name.adf`,
+without added brackets. Inspected the connected normal USB: 3,145 imported games,
+4,617 installed disks and 11,371 original ADFs under the separate source collection.
+The existing USB still carried the older ALZ1 launcher/catalog pair. Backed up
+launcher, catalog, configuration, import report and manifest locally before any
+USB filename change. No game overwrite or firmware update is involved.
+
+Verified the exact v3.44 LFN configuration and full-name comparator. Folder
+launches let physical filenames change while preserving short catalog/favourite
+identities. Added host-only naming validation/import defaults, a journaled
+rename/resume/rollback tool and optional Python-only ADF cache prefill. The Amiga
+runtime, record size and catalog formats stay unchanged. New fixtures are small;
+the 4,096-record differential preparation check runs on the host, not the emulator.
+
+All 46 host tests pass, including production C parser/cache loading comparisons,
+canonical catalog stability, case/order/path rejection, interrupted rename and
+rollback. Compared every actual 3,145-game prepared record with the production C
+parser. Markdown fences/local links and patch formatting pass. The release starter
+ZIP retains its previous SHA-256. No KS2.04/AROS or large emulator run.
+
+The filename migration is in progress. Each current installed ADF is SHA-256
+hashed before its rename, with synced intent and completion journal records;
+post-rename size and modification time are checked. Its current game content is
+preserved, including any saves. The local plan can restore old names. Final
+whole-library hash comparison, matched ADF/catalog copy, configuration/layout
+verification and safe eject follow after the rename pass. Hardware launch, disk
+swaps, saved-library startup and physical input remain user checks. See
+[ADR 0016](adr/0016-readable-disk-names.md), the
+[migration guide](readable-disk-names.md) and
+[structured evidence](research-results/2026-12-11-readable-disk-names.json).

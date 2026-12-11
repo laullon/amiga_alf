@@ -34,7 +34,7 @@ class LibraryImportTests(unittest.TestCase):
             report = import_library.plan_library(source, root / 'ALF')
             self.assertEqual(report['adf_files_scanned'], 5)
             self.assertEqual(report['games_selected'], 1)
-            self.assertEqual(report['games'][0]['disks'], ['D01.ADF', 'D02.ADF'])
+            self.assertEqual(report['games'][0]['disks'], ['D1 Game.adf', 'D2 Game.adf'])
             self.assertIn('[cr Good]', report['games'][0]['sources'][0]['source'])
             self.assertEqual(len(report['unsupported_files']), 1)
             self.assertEqual(len(report['unavailable_titles']), 1)
@@ -58,7 +58,7 @@ class LibraryImportTests(unittest.TestCase):
             disk.write_bytes(original)
             report = import_library.plan_library(source, root / 'ALF')
             import_library.copy_library(report, root / 'copy.jsonl')
-            copied = root / 'ALF' / report['games'][0]['folder'] / 'D01.ADF'
+            copied = root / 'ALF' / report['games'][0]['folder'] / 'D1 Game.adf'
             self.assertEqual(copied.read_bytes(), original)
             self.assertEqual(disk.read_bytes(), original)
             import_library.copy_library(report, root / 'copy.jsonl')

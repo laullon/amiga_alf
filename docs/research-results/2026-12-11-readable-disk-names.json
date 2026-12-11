@@ -1,0 +1,22 @@
+{
+  "date": "2026-12-11",
+  "status": "host-verified; USB migration in progress; hardware pending",
+  "games": 3145,
+  "disks": 4617,
+  "naming": "D1 Full Game Name.adf; D01 prefix for sets of ten or more",
+  "runtime_record_bytes": 74,
+  "catalog_format_changed": false,
+  "runtime_code_changed": false,
+  "host_tests_passed": 46,
+  "differential_prefill_games": 4096,
+  "real_prefill_c_parser_games": 3145,
+  "prefilled_adf_sha256": "ed4b15298b0fcfc52bf3d640f8fb5c8115457c51ce23562d9a67b7b343bbd0cf",
+  "catalog_sha256": "c0caf73b25d3a4d40eba056235d3c975aa567d2a36c5ba4965e42460b4f8441a",
+  "catalog_source_id": "f52b360d01e14cbe883c1393d24fc89fa5d35ed55df72bc2e650e79033d4b2d4",
+  "private_manifest_and_journal": "ignored local build directory; not published",
+  "firmware_changed": false,
+  "starter_zip_rebuilt": false,
+  "large_emulator_run": false,
+  "ks204_or_aros_run": false,
+  "physical_hardware_result": "not yet reported"
+}

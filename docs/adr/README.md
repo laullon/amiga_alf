@@ -19,4 +19,6 @@
 
 - [0015: KS1.3 raw keyboard with ROM text conversion](0015-ks13-raw-keyboard.md)
 
+- [0016: Readable disk names with stable folder identities](0016-readable-disk-names.md)
+
 Add a dated ADR for meaningful changes; supersede rather than silently erase old decisions.

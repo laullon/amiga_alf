@@ -126,3 +126,11 @@ and separates host-only binary size experiments from native/hardware results.
 - [x] Save through a low-priority KS1.3 task with immutable snapshots and revision checks.
 - [x] Show saving/saved/failure state; drain saves before launch/F9.
 - [ ] Qualify background saves, input, reset/return and writable-media behavior on hardware when available.
+
+## Readable library deployment — ADR 0016
+
+- [x] Support readable disk filenames without enlarging runtime/catalog records.
+- [x] Preserve short favourite identities during filename-only migration.
+- [x] Add journaled rename/resume/rollback for installed game copies.
+- [x] Add optional Python-only ADF cache prefill, checked against production C.
+- [ ] Qualify the full-library prefilled ADF, physical long-name insertion and multidisk switching on the real Gotek.

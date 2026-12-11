@@ -233,3 +233,37 @@ still pass. The [evidence](research-results/2026-12-10-ks13-cursor-fix.json) rec
 all ten delivery cases, 30 native assertions, 38 host tests and exact builds.
 Read the FS-UAE capture/full-keyboard options and corrected the local interactive
 runner separately. Host input confirmation remains distinct from guest delivery.
+
+## 2026-12-11 — Readable physical disk names
+
+Re-read ALF's actual folder-selection branch in `amiga/flashfloppy/transport.c`:
+folder targets use `target->folder`; `target->name` is only used without a folder.
+Boot verification uses the existing content fingerprints. A short stable boot
+key can therefore remain in ALF3 and the 74-byte cache record while physical
+filenames become `D1 Full Game Name.adf`. It is not a FAT short alias.
+
+Downloaded and inspected the exact v3.44 files at
+`830edcda740a1582d3dc76e0ee774b71ad400053`, independently of the newer initial
+research checkout. [FatFs configuration](https://github.com/keirf/flashfloppy/blob/830edcda740a1582d3dc76e0ee774b71ad400053/src/fatfs/ffconf.h#L112)
+enables LFN with 255-character buffers. The
+[native selector](https://github.com/keirf/flashfloppy/blob/830edcda740a1582d3dc76e0ee774b71ad400053/src/main.c#L722)
+uses full `fname` values and sorts the full names case-insensitively. Unlike the
+newer checkout's comparator, v3.44 does not separate basename and extension.
+The shared numbered prefix keeps ordering correct in either implementation.
+
+Local source SHA-256 checksums:
+
+| v3.44 file | SHA-256 |
+| --- | --- |
+| `src/fatfs/ffconf.h` | `bb11abb558b535881c2318b4f2d992132a1a217d1db9e70555fedd42cba90a07` |
+| `src/main.c` | `7317b7bb55827a4c1dc6886a5e8358bb181140667ac31a5d4bb1dddfa67a6051` |
+| `src/image/da.c` | `539564cf3d2f2c60ea058c2cc0c75839741b811366d22d1968ceccf1caf50da6` |
+
+Verified in host tests: logical record stability, long-name order, FAT-invalid
+characters/case collisions, root-launch restriction, rename conflict preflight,
+intent recovery and rollback. Optional Python-only prefill matches production C
+parsing and C cache loading for 4,096 records; the actual 3,145-game prefill was
+also compared record-for-record with the C parser. No large emulator run, ROM
+publication, firmware change or starter ZIP rebuild. Physical long-name mounting,
+multidisk operation and this prefilled ADF's startup remain hypotheses to confirm
+on the user's Amiga. See [ADR 0016](adr/0016-readable-disk-names.md).

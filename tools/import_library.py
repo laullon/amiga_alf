@@ -16,6 +16,7 @@ import shutil
 import unicodedata
 import zlib
 from build_ui import checksum, USB_CATALOG_GAMES
+from library_names import readable_disk_names, valid_disk_name, boot_key
 
 DISK = re.compile(r'\(Disk\s+(\d+)\s+of\s+(\d+)\)', re.I)
 PARENS = re.compile(r'\(([^()]*)\)')
@@ -111,7 +112,8 @@ def plan_library(source, destination):
             raise ValueError(f'folder-name collision for {title}; plan needs a different alias')
         used_names.add(folder)
         selected.append({'title': title[:23], 'source_title': disks[0]['title'], 'folder': folder,
-                         'year': disks[0]['year'], 'disks': [f'D{n:02}.ADF' for n in range(1, len(disks) + 1)],
+                         'year': disks[0]['year'], 'disks': readable_disk_names(disks[0]['title'], len(disks)),
+                         'boot_key': 'D01.ADF',
                          'sources': disks, 'alternatives': [r['source'] for r in rows if r not in disks]})
     disk_count = sum(len(game['sources']) for game in selected)
     report = {'source': str(source), 'destination': str(destination), 'adf_files_scanned': len(files),
@@ -124,7 +126,7 @@ def plan_library(source, destination):
 
 def manifest(report):
     return {'directory': report['destination'], 'games': [
-        {key: game[key] for key in ['title', 'folder', 'year', 'disks']} for game in report['games']]}
+        {key: game[key] for key in ['title', 'folder', 'year', 'disks', 'boot_key'] if key in game} for game in report['games']]}
 
 
 def source_path(report, relative):
@@ -147,10 +149,13 @@ def validate_plan(report):
             raise ValueError('invalid or duplicate planned game folder')
         folders.add(folder)
         names, sources = game['disks'], game['sources']
-        if not 1 <= len(names) <= 99 or len(names) != len(sources) or len(set(names)) != len(names):
+        if not 1 <= len(names) <= 99 or len(names) != len(sources) or len({n.casefold() for n in names}) != len(names):
             raise ValueError('planned disk names and source counts differ')
+        boot_key(game, names)
+        if names != sorted(names, key=str.casefold):
+            raise ValueError('planned disks must be in filename order')
         for name, row in zip(names, sources):
-            if not re.fullmatch(r'D[0-9]{2}\.ADF', name) or row['bytes'] != ADF_BYTES:
+            if not valid_disk_name(name) or row['bytes'] != ADF_BYTES:
                 raise ValueError('invalid planned disk name or size')
             source_path(report, row['source'])
 
@@ -250,9 +255,11 @@ def copy_library(report, journal):
         if not re.fullmatch(r'[A-Z0-9_]{8}', game['folder']):
             raise ValueError('invalid planned folder name')
         folder = destination / game['folder']
-        if not folder.exists(): needed += unit
+        if not folder.exists():
+            entries = 2 + sum(1 + (len(n) + 12) // 13 for n in game['disks'])
+            needed += ((entries * 32 + unit - 1) // unit) * unit
         for name, row in zip(game['disks'], game['sources']):
-            if not re.fullmatch(r'D[0-9]{2}\.ADF', name):
+            if not valid_disk_name(name):
                 raise ValueError('invalid planned disk name')
             source_path(report, row['source'])
             if not (folder / name).exists():

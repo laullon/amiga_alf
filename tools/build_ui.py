@@ -9,6 +9,7 @@ import stat
 import struct
 import subprocess
 import zlib
+from library_names import SHORT_ADF, valid_disk_name, boot_key
 
 ROOT = Path(__file__).resolve().parents[1]
 DEFAULT_TOOLCHAIN = ROOT / '.local/toolchain/m68k-amigaos-gcc-16.2'
@@ -220,9 +221,9 @@ def read_game_catalog(path, maximum):
             raise ValueError('disks must be a non-empty list of up to 99 ADFs')
         disk_names = set()
         for filename in images:
-            if not isinstance(filename, str) or not re.fullmatch(r'[A-Z0-9_]{1,8}\.ADF', filename):
-                raise ValueError('game image must have an uppercase 8.3 ADF name')
-            if filename in disk_names or filename in ('ALFGAMES.ADF', 'ALFBOOT.ADF'):
+            if not valid_disk_name(filename) or (not folder and not SHORT_ADF.fullmatch(filename)):
+                raise ValueError('game image needs a valid FAT ADF name; root launches require uppercase 8.3')
+            if filename.casefold() in {n.casefold() for n in disk_names} or filename.upper() in ('ALFGAMES.ADF', 'ALFBOOT.ADF'):
                 raise ValueError(f'duplicate or reserved image name: {filename}')
             image = disk_directory / filename
             if image.stat().st_size != ADF_SECTORS * ADF_SECTOR_BYTES:
@@ -236,18 +237,20 @@ def read_game_catalog(path, maximum):
                 crc = zlib.crc32(cylinder)
                 checksums[image] = crc
 
-        name = images[0]
+        # Serialize a compact stable identity for folder launches, but keep
+        # using the actual first filename for every host read/fingerprint.
+        name = boot_key(entry, images)
         selection = folder or name
         if selection in selections:
             raise ValueError(f'duplicate launch target: {selection}')
         if folder:
-            if images != sorted(images):
+            if images != sorted(images, key=str.casefold):
                 raise ValueError(f'disks must be in filename order in the game folder: {folder}')
             visible = selectable_entries(disk_directory)
             if visible != disk_names:
                 differences = ', '.join(sorted(visible ^ disk_names))
                 raise ValueError(f'selectable entries differ from the disk list in {folder}: {differences}')
-        image = disk_directory / name
+        image = disk_directory / images[0]
         with image.open('rb') as disk:
             boot = disk.read(1024)
         if len(boot) != 1024 or checksum(boot) != 0xffffffff:
