@@ -70,6 +70,8 @@ Save the following as `build/my-games.json`. Replace `/path/to/USB/ALF` with the
 }
 ```
 
+Supply genres to populate the scrolling category strip. Imported lists without genre facts default to UNKNOWN. The [offline genre guide](catalog-genres.md) describes bulk metadata joins and metadata-only updates.
+
 Optional JSON fields restore the original menu metadata:
 
 ```json

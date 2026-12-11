@@ -21,4 +21,6 @@
 
 - [0016: Readable disk names with stable folder identities](0016-readable-disk-names.md)
 
+- [0017: Offline genre enrichment](0017-offline-genre-enrichment.md)
+
 Add a dated ADR for meaningful changes; supersede rather than silently erase old decisions.

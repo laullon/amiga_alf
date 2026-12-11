@@ -134,3 +134,12 @@ and separates host-only binary size experiments from native/hardware results.
 - [x] Add journaled rename/resume/rollback for installed game copies.
 - [x] Add optional Python-only ADF cache prefill, checked against production C.
 - [ ] Qualify the full-library prefilled ADF, physical long-name insertion and multidisk switching on the real Gotek.
+
+## Full-catalog genres and next cache benchmark — ADR 0017
+
+- [x] Enrich the full manifest from local bulk genre facts; retain uncertain matches in OTHER.
+- [x] Repack metadata without changing launch identities/fingerprints; preserve user favourites on prefill.
+- [x] Verify and install the new pair; successfully eject the USB.
+- [ ] Check physical genre filtering/overflow and collect the saved-library F10 breakdown.
+- [ ] Refine the 244 unresolved genre entries using reviewed metadata.
+- [ ] Benchmark compressed prepared-cache reads/decrunch/validation and total startup on KS1.3 before changing the deployed format.

@@ -936,3 +936,35 @@ Hardware launch, disk swaps, saved-library startup and physical input remain
 user checks. See [ADR 0016](adr/0016-readable-disk-names.md), the
 [migration guide](readable-disk-names.md) and
 [structured evidence](research-results/2026-12-11-readable-disk-names.json).
+
+## 2026-12-11 — Add real genres and preserve the tested favourites
+
+The user reported approximately 30 seconds loading and requested genre categories.
+The USB returned as disk18 with the same volume UUID. Its program and prepared
+catalog bytes matched the first deployment; only 80 bytes in the independent
+preference region differed. Preserved that tested image and its current settings
+before rebuilding. The initial eject/detach observations are historical; this
+new deployment completed a successful `diskutil eject disk18`.
+
+Downloaded bulk genre metadata from GameBase Amiga 2.0 and the WHDLoad Database.
+Extracted only MDB data tables, using a pinned parser in an ignored local folder;
+no downloaded executable was run. Added a Python-only CSV genre join and a
+metadata-only repacker that checks source/order/identities and keeps all seven
+launch fields unchanged. The new full library has 2,901 matched games across
+17 genre labels and 244 unresolved entries in OTHER. Kept detailed match/source
+reports locally. Source hashes and matching rules are documented.
+
+All 49 host tests pass. All 3,145 new prepared records match the C parser, the
+saved-favourite region is byte-identical to the tested input, and the installed
+ADF/catalog pair was byte-verified. Configuration, firmware and game files were
+unchanged. Copied the updated manifest locally and successfully ejected disk18.
+No large emulator, KS2.04/AROS or starter ZIP rebuild was needed for metadata-only
+changes. Physical category navigation is the next user check.
+
+Recorded the approximate 30-second baseline with unspecified measurement bounds.
+A host-only compression probe reduced the 232,730-byte prepared body to 109,102
+bytes including the LZ4 container. Native decode cost and complete startup timing
+remain unmeasured; the deployed cache format is unchanged. See
+[ADR 0017](adr/0017-offline-genre-enrichment.md), the
+[genre and performance notes](catalog-genres.md) and
+[deployment evidence](research-results/2026-12-11-catalog-genres.json).

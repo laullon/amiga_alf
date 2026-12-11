@@ -267,3 +267,20 @@ also compared record-for-record with the C parser. No large emulator run, ROM
 publication, firmware change or starter ZIP rebuild. Physical long-name mounting,
 multidisk operation and this prefilled ADF's startup remain hypotheses to confirm
 on the user's Amiga. See [ADR 0016](adr/0016-readable-disk-names.md).
+
+## 2026-12-11 — Bulk genre metadata and cached startup baseline
+
+The full imported catalog contained no meaningful genres. Selected metadata-only
+facts from [GameBase Amiga](https://gbamiga.elowar.com/) and the
+[WHDLoad Database](https://github.com/MrV2K/WHDLoad-Database). The GameBase site used
+a self-signed certificate; a local metadata retrieval accepted it explicitly.
+Downloaded files were treated as data, and only MDB tables were extracted. No
+per-game scraping service, credentials or downloaded executable was used.
+The [genre report](catalog-genres.md) records content hashes, matching rules,
+2,901 matches, 244 unresolved entries and the successful second USB deployment.
+
+The user's approximately 30-second loading report is an initial physical baseline;
+no exact F10 phase measurements were provided. A host-only size probe suggests
+compressed prepared records are worth benchmarking (109,102 versus 232,730 bytes).
+This establishes a byte saving, not a native timing result. No cache format or
+accepted integrity policy changed in the genre update.
