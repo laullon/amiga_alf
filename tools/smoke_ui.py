@@ -20,6 +20,29 @@ ROOT = Path(__file__).resolve().parents[1]
 EMULATOR = '/Applications/FS-UAE.app/Contents/MacOS/fs-uae'
 
 
+def verify_banner(out):
+    """Check two live Copper palettes against pixels that use each animated pen."""
+    first, second = [struct.unpack('>2048H', (out / f'{stage}-palette.bin').read_bytes())
+                     for stage in ('menu', 'menu-motion')]
+    planes = [(out / f'menu-p{i}.bin').read_bytes() for i in range(3)]
+    def changes(pen, top, bottom):
+        for y in range(top, bottom):
+            if first[8*y+pen] == second[8*y+pen]:
+                continue
+            for x in range(320):
+                mask = 128 >> (x & 7)
+                actual = sum(1 << i for i in range(3) if planes[i][40*y + x//8] & mask)
+                if actual == pen:
+                    return True
+        return False
+
+    if not changes(3, 4, 44) or not changes(7, 60, 78):
+        raise RuntimeError('missing star or water animation in the menu')
+    if first[78*8:] != first[:8]*(256-78) or second[78*8:] != second[:8]*(256-78):
+        raise RuntimeError('animated colours leaked below the banner')
+    print('Verified live star and reflection colours with unchanged idle bitplanes', flush=True)
+
+
 def verify_frame_changes(out, pan_first):
     def changed_pixels(before, after):
         plane_pairs = [((out / f'{before}-p{i}.bin').read_bytes(),
@@ -33,10 +56,11 @@ def verify_frame_changes(out, pan_first):
                     yield ((offset % 40) * 8 + bit, offset // 40)
 
     cases = [
-        ('category-origin', 'category-overflow', [(83, 64, 314, 83)]),
-        ('menu', 'selected', [(8, 100, 308, 113), (8, 114, 308, 127)]),
+        ('category-origin', 'category-overflow', [(83, 80, 314, 99)]),
+        ('menu', 'menu-motion', []),
+        ('menu', 'selected', [(8, 116, 308, 129), (8, 130, 308, 143)]),
         ('selected', 'dismiss', []),
-        ('dismiss', 'favourite', [(294, 114, 308, 127), (110, 218, 240, 232)]),
+        ('dismiss', 'favourite', [(294, 130, 308, 143), (8, 234, 128, 248)]),
     ]
     for before, after, bounds in cases:
         if not (out / f'{before}-p0.bin').exists(): continue
@@ -51,7 +75,7 @@ def verify_frame_changes(out, pan_first):
             else:
                 raise RuntimeError(f'{before} → {after}: unexpected pixel change at {x},{y}')
         # The saved-state label can stay put when the star changes.
-        required = {0, 1} if before == 'menu' else {0} if bounds else set()
+        required = {0} if after == 'favourite' else set(range(len(bounds)))
         if not required.issubset(changed_regions):
             raise RuntimeError(f'{before} → {after}: expected changes in all affected regions')
     print('Verified selection, dialog restoration and favourite frame differences', flush=True)
@@ -138,7 +162,7 @@ def run(kickstart, out=None, probe=False, adf_cache_benchmark=False, adf_cache_w
         process.stdin.write((command + '\n').encode())
         process.stdin.flush()
 
-    stages = ['splash-early', 'splash-late', 'menu', 'selected', 'launch', 'dismiss', 'favourite', 'empty', 'mouse', 'scroll', 'catalog-last', 'timing-report', 'counter-report', 'report-closed']
+    stages = ['splash-early', 'splash-late', 'menu', 'menu-motion', 'selected', 'launch', 'dismiss', 'favourite', 'empty', 'mouse', 'scroll', 'catalog-last', 'timing-report', 'counter-report', 'report-closed']
     if adf_cache_benchmark:
         stages = ['adf-cache-report'] + stages[2:]
     if probe:
@@ -309,10 +333,10 @@ def run(kickstart, out=None, probe=False, adf_cache_benchmark=False, adf_cache_w
                 send(f'S {target} {address:x} {stride*rows:x}')
                 prompt()
             raster = None
-            if stage.startswith('splash-'):
+            if stage not in ('timing-report', 'counter-report', 'result', 'seek-idle', 'cylinder-crc'):
                 pointers = re.findall(r'A2\s+([0-9A-Fa-f]{8})', state)
                 if not pointers or int(pointers[-1], 16) == 0:
-                    raise RuntimeError('splash Copper list did not bind')
+                    raise RuntimeError(f'{stage}: Copper list did not bind')
                 raster = out / f'{stage}-palette.bin'
                 send(f'S {raster} {pointers[-1]} 1000')
                 prompt()
@@ -380,6 +404,7 @@ def run(kickstart, out=None, probe=False, adf_cache_benchmark=False, adf_cache_w
             scanlines['splash-setup'] = scanlines.pop('splash-early')
             scanlines.pop('splash-late')
         verify_frame_changes(out, pan_first)
+        verify_banner(out)
         for plane in range(3):
             if (out / f'catalog-last-p{plane}.bin').read_bytes() != (out / f'report-closed-p{plane}.bin').read_bytes():
                 raise RuntimeError('closing F10 report did not restore the menu')

@@ -36,8 +36,10 @@ old preference; identical path aliases share it. No fingerprints or game files
 are changed by a star edit.
 
 After one second without input, ALF saves changed pages in a low-priority task.
-The footer shows SAVING FAVOURITES..., FAVOURITES SAVED, or FAVS NOT SAVED. Wait
-for the saved message before powering off or manually changing Gotek images.
+The left side of the footer shows SAVING FAVOURITES... during a write. Wait
+for FAVOURITES SAVED before powering off or changing Gotek images. The message
+lasts three seconds on PAL, then the shortcuts return. FAVS NOT SAVED stays
+visible on failure.
 Game launch and F9 finish pending saves before taking ownership of DF0 for
 Direct Access. Write errors remain nonfatal; the in-memory choices still work.
 After an I/O failure, further writes stop until restart/reload to avoid reusing

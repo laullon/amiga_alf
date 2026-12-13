@@ -1139,3 +1139,33 @@ dialog dismissal and F10 restoration. The [emulator instructions](emulator-testi
 describe the interactive check. The separate hardware preview compiled
 to a 58,072-byte payload. Physical testing is pending. No changes were
 made to the USB, firmware, ROM or starter archive.
+
+## 2026-12-13 — Animated Afterglow library
+
+Raised the header from 64 to 80 pixels and retained eight game rows and
+horizontal categories. The footer now uses one line. Favourite save status
+temporarily replaces its first two hints. F9 and F10 remain available.
+Removed the Play button and its hit area. A double-click on the same game
+uses Intuition's time threshold and a four-pixel tolerance. Star clicks
+cannot launch a game. Enter and joystick fire keep their existing roles.
+
+The Copper now animates five groups of stars on both screens. In the menu
+it also shifts the sky gradient and water reflections. The scene and logo
+are drawn once. VBlank updates colour words at 25 Hz without repainting
+the library. The launcher checks the palette restore instructions, detaches
+the list for F10 and switches scenes on F9. A static image is the fallback
+when the Copper list cannot be installed.
+
+All 53 host tests and both small KS1.3 PAL smoke runs passed. The first
+idle test wrongly expected a selection change. Its corrected comparison
+requires identical bitplanes and checks the moving colours separately.
+Eight cached games measured 9.34 ms for a cursor move and 12 directly
+painted games measured 36.22 ms. Both runs exercised double-clicks, stars,
+F9 and F10. The no-Gotek probe recovered without selecting a disk.
+
+The [animation](screenshots/afterglow-library.gif) uses 64 distinct Copper
+palette samples and the native idle menu. All 64 GIF frames matched the
+decoded pixels on readback. The [emulator guide](emulator-testing.md#afterglow-preview)
+has the controls and test steps. The hardware payload compiled at 59,392
+bytes. Real CRT appearance and physical input remain untested. The USB,
+firmware, private ROM and release package were left alone.

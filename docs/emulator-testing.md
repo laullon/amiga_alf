@@ -15,7 +15,7 @@ The emulator profile boots `build/ALF-emulator.adf` without an HDD or Workbench.
 ## Afterglow preview
 
 ![Afterglow loading in FS-UAE](screenshots/afterglow-loading.png)
-![Afterglow library in FS-UAE](screenshots/afterglow-library.png)
+![Afterglow library animation in FS-UAE](screenshots/afterglow-library.gif)
 
 Run these commands from the project root with your local Kickstart 1.3 ROM.
 
@@ -24,7 +24,9 @@ python3 tools/build_ui.py --emulator --splash-preview --catalog-fixture emulator
 python3 tools/run_ui.py --splash-preview
 ```
 
-The preview animates the counter up to the number of sample titles and waits at the sunset. Press Enter, Space or click to continue. The hardware build uses actual loading progress and continues automatically. Neither the sample catalog nor the emulator contains game disks. Enter on a title opens a simulated launch dialog.
+The preview animates the counter up to the number of sample titles and waits at the sunset. Press Enter, Space or click to continue. The hardware build uses actual loading progress and continues automatically. Neither the sample catalog nor the emulator contains game disks. Enter or double-click on a title to open a simulated launch dialog. A single click selects. Two clicks on the star column toggle the favourite twice without launching. F9 and F10 still rebuild the library and open diagnostics even though the compact footer omits those hints.
+
+The [still image](screenshots/afterglow-library.png) and animation use native 320×256 bitplanes. The loop combines one idle menu with 64 samples of the Copper colour registers, taken every second PAL frame in a temporary emulator build. Five groups of stars brighten at different times. The horizon, tabs, favourite markers and game text should stay steady.
 
 Press **Left** from ALL to wrap to [STRATEGY](screenshots/afterglow-genre.png). **Right** returns to ALL and restores the first group of genres. Click the pink arrow at the right edge to pan the tabs while keeping your game selected. Click a genre to apply it.
 
@@ -40,7 +42,7 @@ python3 tools/smoke_ui.py
 python3 tools/smoke_ui.py --kickstart .local/roms/kick37175.A500
 ```
 
-Two splash checkpoints capture the actual per-line Copper palette and moving text strip. The test requires both to change. Nine further checkpoints capture the actual live bitplanes after native input: menu, selection, launch modal, dismissal, favourite, empty favourites, mouse selection, scrolling and the final catalog entry. The final checkpoint verifies the complete count and last game ID, including values above 255. Pixel comparisons check that panning changes only the genre strip, moving between visible games changes only the two affected rows, closing the dialog restores the previous frame and starring changes just the star and save notice. The smoke also requires delivery of the VBlank signal to the UI task. Captures and scanline timings stay under ignored `build/`.
+Two splash checkpoints capture the actual per-line Copper palette and moving text strip. The test requires both to change. Two idle menu captures must have identical bitplanes and different star and water colours at visible pixels. The harness also captures selection, the launch dialog, dismissal, favourites, empty lists, mouse selection, scrolling and the final catalog entry. The final checkpoint verifies the complete count and last game ID, including values above 255. Pixel comparisons check that panning changes only the genre strip, moving between visible games changes only the two affected rows, closing the dialog restores the previous frame and starring changes just the star and save notice. The smoke also requires delivery of the VBlank signal to the UI task. Captures and scanline timings stay under ignored `build/`.
 
 ## Runtime failure path
 

@@ -1,4 +1,4 @@
-/* Afterglow. Copper animates the sky and sun above the loading meter.
+/* Afterglow. The loading scene and library header share one Copper list.
  * All allocation, text rendering and Copper merging happen in task context.
  * During synchronous disk reads, VBlank only updates pre-bound Copper values
  * and a small strip of screen memory. It does not use CIA timers or the blitter.
@@ -28,7 +28,11 @@ static UBYTE *strip, *shifted_strip;
 static UWORD gradient[LINES + 16];
 enum { SHIFT_BYTES = 8 * STRIP_BYTES };
 static unsigned int period, scroll, frame, last_games, last_total;
+enum { STOPPED, LOADING, BROWSING };
+enum { BANNER_LINES = ALF_BANNER_HEIGHT - TOP - 2, STARS = 5, STAR_HEIGHT = 8 };
 static volatile UWORD active;
+static struct Screen *owner;
+static volatile UWORD *starlight[STARS];
 static const BYTE wave[64] = {
     0,3,6,9,12,15,18,20,23,25,27,28,30,31,31,32,
     32,32,31,31,30,28,27,25,23,20,18,15,12,9,6,3,
@@ -66,10 +70,6 @@ static void scenery(struct BitMap *bitmap, const struct landscape *art)
     for (unsigned int i = 0; i < 3; i++)
         alf_lz4_decode(art->plane[i], art->size[i], bitmap->Planes[i], art->height * 40u);
 }
-void alf_draw_banner(struct BitMap *bitmap)
-{
-    scenery(bitmap, &banner);
-}
 
 static void text(int x, int y, UWORD pen, const char *message)
 {
@@ -88,30 +88,138 @@ static void rect(int x, int y, int w, int h, UWORD pen)
 
 /* Bind exactly the marker moves emitted by our UCopList, never arbitrary
  * system palette writes. The OS owns the merged list and its memory. */
-static int bind_copper(void)
+static int bind_copper(unsigned int lines)
 {
     struct cprlist *list = GfxBase->ActiView->LOFCprList;
-    unsigned int bg = 0, fg = 0;
+    unsigned int bg = 0, fg = 0, twinkle = 0, restored = 0;
     for (; list; list = list->Next) {
         UWORD *words = list->start;
         for (int i = 0; i < list->MaxCount; i++, words += 2) {
             if (words[0] == 0xffff && words[1] == 0xfffe) break;
-            if (words[0] == 0x182 && words[1] == 0x123 && bg < LINES)
+            if (words[0] == 0x182 && words[1] == 0x123 && bg < lines)
                 background[bg++] = words + 1;
-            if (words[0] == 0x18e && words[1] == 0x456 && fg < LINES)
+            if (words[0] == 0x18e && words[1] == 0x456 && fg < lines)
                 foreground[fg++] = words + 1;
+            if (words[0] == 0x186 && words[1] == 0x789 && twinkle < STARS)
+                starlight[twinkle++] = words + 1;
+            /* Reject a truncated list even if all the animated moves fit. */
+            if (twinkle == STARS && words[0] == 0x186 && words[1] == colours[3]) restored |= 1;
+            if (bg == lines && words[0] == 0x182 && words[1] == colours[1]) restored |= 2;
+            if (fg == lines && words[0] == 0x18e && words[1] == colours[7]) restored |= 4;
         }
     }
-    return bg == LINES && fg == LINES;
+    return bg == lines && fg == lines && twinkle == STARS && restored == 7;
+}
+
+/* Stop VBlank writes before any OS call can replace the merged list.
+ * Leave a plain eight-colour image when memory or binding is unavailable. */
+static void detach_copper(void)
+{
+    Disable();
+    active = STOPPED;
+    Enable();
+    if (owner && owner->ViewPort.UCopIns == &copper) {
+        owner->ViewPort.UCopIns = saved_copper;
+        RethinkDisplay();
+        WaitTOF();
+    }
+    owner = 0;
+    if (copper.FirstCopList) {
+        FreeCopList(copper.FirstCopList);
+        copper.FirstCopList = copper.CopList = 0;
+    }
+}
+static int attach_copper(struct Screen *screen, unsigned int lines)
+{
+    if (!UCopperListInit(&copper, lines * 3 + STARS + 5)) return 0;
+    for (unsigned int y = 0; y < lines; y++) {
+        CWAIT(&copper, TOP + y, 0);
+        CMOVE(&copper, custom->color[1], 0x123);
+        CMOVE(&copper, custom->color[7], 0x456);
+        if (y < STARS * STAR_HEIGHT && y % STAR_HEIGHT == 0) {
+            CMOVE(&copper, custom->color[3], 0x789);
+        }
+        if (y == STARS * STAR_HEIGHT) {
+            CMOVE(&copper, custom->color[3], colours[3]);
+        }
+    }
+    /* Restore all borrowed pens before the tabs or splash feedback. */
+    CWAIT(&copper, TOP + lines, 0);
+    CMOVE(&copper, custom->color[1], colours[1]);
+    CMOVE(&copper, custom->color[7], colours[7]);
+    CEND(&copper);
+    owner = screen;
+    saved_copper = screen->ViewPort.UCopIns;
+    screen->ViewPort.UCopIns = &copper;
+    WaitBlit();
+    RethinkDisplay();
+    WaitTOF();
+    if (bind_copper(lines)) return 1;
+    detach_copper();
+    return 0;
+}
+
+/* Only the Copper colour words move while browsing. The backdrop, logo,
+ * game rows and favourite stars all stay in their original bitplanes. */
+static void twinkle_stars(unsigned int phase)
+{
+    static const UWORD blink[32] = {
+        0x536,0x646,0x757,0x96a,0xb9e,0xcef,0xfff,0xfff,
+        0xcff,0xadf,0x9ae,0x88c,0x779,0x557,0x435,0x324,
+        0x324,0x435,0x536,0x658,0x87a,0x98b,0x99c,0x99c,
+        0x88b,0x77a,0x669,0x557,0x435,0x324,0x324,0x435
+    };
+    for (unsigned int i = 0; i < STARS; i++)
+        *starlight[i] = blink[((phase >> 1) + i * 13) & 31];
+}
+static void banner_tick(unsigned int phase)
+{
+    twinkle_stars(phase);
+    /* Each ripple travels towards the viewer. The reflected light is
+     * independent of the stationary sun and the gold stars below the art. */
+    for (unsigned int y = BANNER_HORIZON - TOP; y < BANNER_LINES; y++)
+        *foreground[y] = sun[(y * 3 - phase) & 15];
+    /* No need to rewrite the sky until the wave has shifted by a line. */
+    int shift = wave[phase] / 8;
+    if (phase && shift == wave[phase-1] / 8) return;
+    const UWORD *band = gradient + 8 + shift;
+    for (unsigned int y = 0; y < BANNER_HORIZON - TOP; y++)
+        *background[y] = band[y];
+}
+void alf_draw_banner(struct Screen *screen)
+{
+    scenery(&screen->BitMap, &banner);
+    if (active == BROWSING) return;
+    if (!attach_copper(screen, BANNER_LINES)) return;
+    for (unsigned int i = 0; i < BANNER_HORIZON - TOP + 16; i++) {
+        int shade = ((int)i - 8) / 4;
+        gradient[i] = sky[shade < 0 ? 0 : shade > 14 ? 14 : shade];
+    }
+    for (unsigned int y = 0; y < BANNER_HORIZON - TOP; y++)
+        *foreground[y] = sun[y >> 2];
+    for (unsigned int y = BANNER_HORIZON - TOP; y < BANNER_LINES; y++)
+        *background[y] = sky[3];
+    banner_tick(0);
+    frame = 0;
+    active = BROWSING;
+}
+void alf_banner_end(void)
+{
+    if (active == BROWSING) detach_copper();
 }
 
 void alf_splash_tick(void)
 {
     if (!active) return;
     unsigned int tick = frame++, phase = (tick >> 1) & 63;
+    if (active == BROWSING) {
+        if (!(tick & 1)) banner_tick(phase);
+        return;
+    }
     /* The colour phase advances at 25 Hz; avoid writing the identical
      * Copper values twice. The scroller still moves every video frame. */
     if (!(tick & 1)) {
+        twinkle_stars(phase);
         const UWORD *band = gradient + 8 + wave[phase] / 4;
         for (unsigned int y = 0; y < LINES; y++) {
             *background[y] = y < 101 ? band[y] : sky[3];
@@ -190,6 +298,7 @@ void alf_splash_status(const char *message)
 
 int alf_splash_begin(struct Screen *screen, struct RastPort *rp)
 {
+    alf_banner_end(); /* F9 changes scene while the library is live. */
     display = screen;
     port = rp;
     scroll = frame = 0;
@@ -248,41 +357,14 @@ int alf_splash_begin(struct Screen *screen, struct RastPort *rp)
         int shade = y < 0 ? 0 : y / 7;
         gradient[i] = sky[shade > 15 ? 15 : shade];
     }
-    if (!UCopperListInit(&copper, LINES * 3 + 4)) return 0;
-    for (unsigned int y = 0; y < LINES; y++) {
-        CWAIT(&copper, TOP + y, 0);
-        CMOVE(&copper, custom->color[1], 0x123);
-        CMOVE(&copper, custom->color[7], 0x456);
-    }
-    CWAIT(&copper, TOP + LINES, 0);
-    CMOVE(&copper, custom->color[1], colours[1]);
-    CMOVE(&copper, custom->color[7], colours[7]);
-    CEND(&copper);
-    saved_copper = screen->ViewPort.UCopIns;
-    screen->ViewPort.UCopIns = &copper;
-    WaitBlit();
-    RethinkDisplay();
-    WaitTOF();
-    if (!bind_copper()) return 0;
-    active = 1;
+    if (!attach_copper(screen, LINES)) return 0;
+    active = LOADING;
     return 1;
 }
 
 void alf_splash_end(void)
 {
-    /* Disable publication before detaching/freeing any animation resources. */
-    Disable();
-    active = 0;
-    Enable();
-    if (display && display->ViewPort.UCopIns == &copper) {
-        display->ViewPort.UCopIns = saved_copper;
-        RethinkDisplay();
-        WaitTOF();
-    }
-    if (copper.FirstCopList) {
-        FreeCopList(copper.FirstCopList);
-        copper.FirstCopList = copper.CopList = 0;
-    }
+    detach_copper();
     if (strip) { FreeMem(strip, STRIP_BYTES); strip = 0; }
     if (shifted_strip) { FreeMem(shifted_strip, SHIFT_BYTES); shifted_strip = 0; }
     display = 0;
@@ -296,7 +378,9 @@ UWORD *alf_splash_capture_palette(void)
     static UWORD rows[256][8];
     for (unsigned int y = 0; y < 256; y++) {
         for (unsigned int pen = 0; pen < 8; pen++) rows[y][pen] = colours[pen];
-        if (y >= TOP && y < TOP + LINES && active) {
+        if (active && y >= TOP && y < TOP + (active == BROWSING ? BANNER_LINES : LINES)) {
+            if (y < TOP + STARS * STAR_HEIGHT)
+                rows[y][3] = *starlight[(y-TOP) / STAR_HEIGHT];
             rows[y][1] = *background[y - TOP];
             rows[y][7] = *foreground[y - TOP];
         }

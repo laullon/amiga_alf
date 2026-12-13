@@ -203,7 +203,7 @@ An unchanged version means the update has not been confirmed. Stop and use the u
 
 ## 7. Launch, change disks and return
 
-Use Up/Down to select a game and Shift+Up/Down to move a page. Type a letter to jump to the next matching title in the current category/FAVS; repeats cycle and wrap. Either Amiga key selects another random game in that list. Space toggles a saved favourite; Enter launches. Mouse selection and PLAY are also supported. Start with the keyboard for the first test; physical joystick coverage is limited.
+Use Up/Down to select a game and Shift+Up/Down to move a page. Type a letter to jump to the next matching title in the current category/FAVS; repeats cycle and wrap. Either Amiga key selects another random game in that list. Space toggles a saved favourite. Press Enter or joystick fire to launch. With the mouse, click a title once to select it or double-click to launch. The star column only changes favourites. Physical joystick coverage is limited.
 
 A.L.F. sends the selection, leaves Direct Access, verifies the mounted game's fingerprints and reboots. Wait for the game to reach its own startup screen. A failed verification should leave an error dialog rather than rebooting into an unknown disk.
 

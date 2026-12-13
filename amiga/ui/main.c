@@ -49,7 +49,7 @@ static struct IOStdReq *launcher_disk;
 #endif
 static struct alf_preferences *preferences;
 static int preferences_failed, displayed_preference_notice;
-static uint32_t last_user_frame;
+static uint32_t last_user_frame, saved_at;
 static uint32_t random_state, keyboard_cursor;
 static struct alf_preferences_job preferences_job;
 static int preferences_busy;
@@ -78,16 +78,17 @@ struct TextFont *alf_open_compact_font(void);
 static struct alf_ui ui;
 enum pen { INK, PANEL, RULE, MUTED, ACCENT, PINK, WHITE, GOLD };
 enum {
-    DEPTH = 3, TAB_Y = 64, TAB_HEIGHT = 19,
+    DEPTH = 3, TAB_Y = ALF_BANNER_HEIGHT, TAB_HEIGHT = 19,
     ALL_X = 6, ALL_WIDTH = 36, FAVS_X = 43, FAVS_WIDTH = 40,
     PAN_WIDTH = 14, PAN_LEFT = ALF_TAB_BEGIN - PAN_WIDTH, PAN_RIGHT = ALF_TAB_END,
-    HEADER_Y = TAB_Y + TAB_HEIGHT, LIST_X = 8, LIST_Y = 100, LIST_WIDTH = 300,
+    HEADER_Y = TAB_Y + TAB_HEIGHT, LIST_X = 8, LIST_Y = HEADER_Y + 17, LIST_WIDTH = 300,
     ROW_STEP = 14, ROW_HEIGHT = 13,
     ROW_PLANE_BYTES = ((LIST_WIDTH + 15) / 16 * 2) * ROW_HEIGHT,
     ROW_BYTES = ROW_PLANE_BYTES * DEPTH,
     SCROLL_X = 311, GENRE_X = 166, YEAR_X = 230, DISKS_X = 263, STAR_X = 294,
     LIST_AREA_WIDTH = SCROLL_X + 2 - LIST_X,
-    PLAY_X = 242, PLAY_Y = 220, PLAY_WIDTH = 70, PLAY_HEIGHT = 27
+    FOOTER_Y = LIST_Y + ROW_STEP * ALF_VISIBLE_ROWS + 2,
+    HINT_Y = FOOTER_Y + 14
 };
 static const UWORD palette[1 << DEPTH] = {
 #include "palette.inc"
@@ -203,12 +204,12 @@ static void draw_list(int restore)
 {
     if (restore || ui.count != displayed.count) {
         box(LIST_X, HEADER_Y, LIST_AREA_WIDTH, LIST_Y-HEADER_Y, INK);
-        label(LIST_X+10, 94, ACCENT, "GAMES");
-        number(LIST_X+46, 94, WHITE, ui.count);
-        label(GENRE_X, 94, ACCENT, "GENRE");
-        label(YEAR_X, 94, ACCENT, "YEAR");
-        label(DISKS_X, 94, ACCENT, "DISKS");
-        star(STAR_X+3, 89, GOLD);
+        label(LIST_X+10, LIST_Y-6, ACCENT, "GAMES");
+        number(LIST_X+46, LIST_Y-6, WHITE, ui.count);
+        label(GENRE_X, LIST_Y-6, ACCENT, "GENRE");
+        label(YEAR_X, LIST_Y-6, ACCENT, "YEAR");
+        label(DISKS_X, LIST_Y-6, ACCENT, "DISKS");
+        star(STAR_X+3, LIST_Y-11, GOLD);
     }
     if (!ui.count || !displayed.count || restore)
         box(LIST_X, LIST_Y, LIST_AREA_WIDTH, ROW_STEP*ALF_VISIBLE_ROWS, INK);
@@ -229,42 +230,16 @@ static void draw_list(int restore)
     }
     if (!ui.count) {
         if (catalog_error) {
-            label(96, 116, PINK, "COULD NOT LOAD CATALOG");
-            label(96, 136, WHITE, catalog_error);
-            label(96, 156, MUTED, "CHECK " ALF_CATALOG_NAME " AND RESET");
+            label(96, LIST_Y+34, PINK, "COULD NOT LOAD CATALOG");
+            label(96, LIST_Y+54, WHITE, catalog_error);
+            label(96, LIST_Y+74, MUTED, "CHECK " ALF_CATALOG_NAME " AND RESET");
         } else {
-            label(96, 132, WHITE, ui.filter == ALF_FILTER_FAVS ? "NO FAVOURITES" : "NO GAMES IN CATEGORY");
-            label(96, 150, MUTED, ui.filter == ALF_FILTER_FAVS ? "ADD WITH SPACE IN ALL" : "CHOOSE ALL TO SEE YOUR GAMES");
+            label(96, LIST_Y+46, WHITE, ui.filter == ALF_FILTER_FAVS ? "NO FAVOURITES" : "NO GAMES IN CATEGORY");
+            label(96, LIST_Y+64, MUTED, ui.filter == ALF_FILTER_FAVS ? "ADD WITH SPACE IN ALL" : "CHOOSE ALL TO SEE YOUR GAMES");
         }
     }
 }
 
-/* The two axes in the footer mirror the on-screen controls. Draw them
- * with the static chrome so game selection only touches two rows. */
-static void draw_navigation(void)
-{
-    for (int i=0; i<4; i++) {
-        box(10+i, 225-i, 1, 1+2*i, ACCENT);
-        box(61-i, 223+i, 1+2*i, 1, ACCENT);
-        box(70-i, 226-i, 1+2*i, 1, ACCENT);
-    }
-    triangle(17, 222, ACCENT);
-    label(26, 228, MUTED, "GENRE");
-    label(78, 228, MUTED, "GAME");
-}
-static void draw_play(void)
-{
-    int pen = ui.count ? PINK : RULE;
-    /* Forward slashes echo the raked lettering across the horizon. */
-    for (int i=0; i<PLAY_HEIGHT; i+=3) {
-        int x = PLAY_X+8-i/3;
-        box(x, PLAY_Y+i, 2, 3, pen);
-        box(x+4, PLAY_Y+i, 2, 3, pen);
-        box(x+8, PLAY_Y+i, 54, 3, pen);
-    }
-    label(PLAY_X+23, PLAY_Y+16, INK, "PLAY");
-    triangle(PLAY_X+51, PLAY_Y+10, INK);
-}
 static void draw_tab(uint16_t filter, int x, int width)
 {
     int selected = filter == ui.filter;
@@ -299,15 +274,24 @@ static int preference_notice(void)
 {
     if (preferences_failed) return 3;
     if (preferences && (preferences_busy || alf_preferences_pending(preferences))) return 1;
-    return preferences && preferences->generation?2:0;
+    /* Let a completed write give the shortcuts back after three seconds.
+     * Keep an error visible until the user reloads the library. */
+    return saved_at && profile_clock()-saved_at < 150u ? 2 : 0;
 }
 static void favourite_notice(void)
 {
-    int notice=preference_notice();
-    box(110, 218, 130, 14, INK);
-    label(112, 228, notice == 3 ? PINK : notice ? GOLD : MUTED,
-          notice == 3 ? "FAVS NOT SAVED" : notice == 1 ? "SAVING FAVOURITES..." :
-          notice == 2 ? "FAVOURITES SAVED" : "F9 REBUILD  F10 STATS");
+    int notice = preference_notice();
+    box(8, FOOTER_Y+4, 120, 14, INK);
+    if (notice) {
+        label(8, HINT_Y, notice == 3 ? PINK : GOLD,
+              notice == 3 ? "FAVS NOT SAVED" : notice == 1 ? "SAVING FAVOURITES..." :
+              "FAVOURITES SAVED");
+    } else {
+        label(8, HINT_Y, ACCENT, "A-Z");
+        label(31, HINT_Y, MUTED, "JUMP");
+        label(66, HINT_Y, ACCENT, "F1");
+        label(83, HINT_Y, MUTED, "FAVS");
+    }
 }
 static void load_favourites(struct IOStdReq *boot_io)
 {
@@ -348,30 +332,30 @@ static void draw_dialog(uint16_t game)
 {
     /* Keep the overlay within the game area for exact list-only recovery. */
     box(LIST_X, LIST_Y, LIST_AREA_WIDTH, ROW_STEP*ALF_VISIBLE_ROWS, INK);
-    box(52, 105, 216, 102, RULE);
-    box(53, 106, 214, 100, PANEL);
-    box(53, 106, 214, 2, PINK);
-    box(53, 108, 59, 2, ACCENT);
+    box(52, LIST_Y+5, 216, 102, RULE);
+    box(53, LIST_Y+6, 214, 100, PANEL);
+    box(53, LIST_Y+6, 214, 2, PINK);
+    box(53, LIST_Y+8, 59, 2, ACCENT);
 #if defined(ALF_EMULATOR) && !defined(ALF_EMULATOR_PROBE)
-    label(63, 123, PINK, "SIMULATED LAUNCH");
-    label(63, 146, WHITE, alf_games[game].title);
-    label(63, 164, MUTED, "NO DISK WAS LOADED");
-    box(63, 174, 192, 1, RULE);
-    label(63, 192, ACCENT, "ENTER / ESC TO RETURN");
+    label(63, LIST_Y+23, PINK, "SIMULATED LAUNCH");
+    label(63, LIST_Y+46, WHITE, alf_games[game].title);
+    label(63, LIST_Y+64, MUTED, "NO DISK WAS LOADED");
+    box(63, LIST_Y+74, 192, 1, RULE);
+    label(63, LIST_Y+92, ACCENT, "ENTER / ESC TO RETURN");
 #else
     if (launch_needs_restore) {
-        label(63, 123, PINK, "RESTORE A.L.F.");
-        label(63, 150, WHITE, "CHOOSE LOAD STARTUP ON GOTEK");
-        label(63, 169, MUTED, "OR MOUNT THE ALF DISK");
-        label(63, 192, ACCENT, "ENTER / ESC TO RETURN");
+        label(63, LIST_Y+23, PINK, "RESTORE A.L.F.");
+        label(63, LIST_Y+50, WHITE, "CHOOSE LOAD STARTUP ON GOTEK");
+        label(63, LIST_Y+69, MUTED, "OR MOUNT THE ALF DISK");
+        label(63, LIST_Y+92, ACCENT, "ENTER / ESC TO RETURN");
     } else if (launch_error) {
-        label(63, 123, PINK, "COULD NOT LAUNCH");
-        label(63, 150, WHITE, launch_error);
-        label(63, 192, ACCENT, "ENTER / ESC TO RETURN");
+        label(63, LIST_Y+23, PINK, "COULD NOT LAUNCH");
+        label(63, LIST_Y+50, WHITE, launch_error);
+        label(63, LIST_Y+92, ACCENT, "ENTER / ESC TO RETURN");
     } else {
-        label(63, 123, ACCENT, "STARTING GAME");
-        label(63, 150, WHITE, alf_games[game].title);
-        label(63, 175, MUTED, "READING GOTEK. PLEASE WAIT.");
+        label(63, LIST_Y+23, ACCENT, "STARTING GAME");
+        label(63, LIST_Y+50, WHITE, alf_games[game].title);
+        label(63, LIST_Y+75, MUTED, "READING GOTEK. PLEASE WAIT.");
     }
 #endif
 }
@@ -396,8 +380,8 @@ static void launch_from_menu(uint16_t game)
     /* ACK means the command was queued. Only the independent media check
      * makes it safe to reboot into the selected game. */
     if (probe == PROBE_OK && swap == SWAP_ACK && remount == REMOUNT_OK) {
-        box(63, 167, 192, 18, PANEL);
-        label(63, 175, ACCENT, "DISK READY. RESTARTING AMIGA.");
+        box(63, LIST_Y+67, 192, 18, PANEL);
+        label(63, LIST_Y+75, ACCENT, "DISK READY. RESTARTING AMIGA.");
         WaitBlit();
         alf_reboot_after_mount();
     }
@@ -422,24 +406,20 @@ static void launch_from_menu(uint16_t game)
 static void draw_static(void)
 {
     box(0,0,320,256,INK);
-    alf_draw_banner(rp->BitMap);
-    label(18, 54, WHITE, "AMIGA GAME LIBRARY");
-    box(0, 62, 320, 1, PINK);
-    box(0, 63, 320, 1, RULE);
+    alf_draw_banner(screen);
+    label(30, TAB_Y-14, WHITE, "AMIGA GAME LIBRARY");
+    box(0, TAB_Y-2, 320, 1, PINK);
+    box(0, TAB_Y-1, 320, 1, RULE);
     draw_tabs();
     draw_list(1);
-    box(8, 214, 304, 1, RULE);
-    draw_navigation();
+    box(8, FOOTER_Y, 304, 1, RULE);
     favourite_notice();
-    label(9, 244, ACCENT, "A-Z");
-    label(32, 244, MUTED, "JUMP");
-    label(65, 244, ACCENT, "F1");
-    label(82, 244, MUTED, "FAVS");
-    label(115, 244, ACCENT, "SPACE");
-    label(150, 244, MUTED, "STAR");
-    label(183, 244, ACCENT, "AMIGA");
-    label(218, 244, MUTED, "RND");
-    draw_play();
+    label(128, HINT_Y, ACCENT, "SPACE");
+    label(163, HINT_Y, MUTED, "STAR");
+    label(197, HINT_Y, ACCENT, "AMIGA");
+    label(232, HINT_Y, MUTED, "RND");
+    label(260, HINT_Y, ACCENT, "ENTER");
+    label(295, HINT_Y, MUTED, "RUN");
 }
 /* Development report: F10 cycles timings/counters/menu; Escape closes.
  * These are exclusive elapsed PAL ticks, including preemption. The last
@@ -472,6 +452,7 @@ static int diagnostic_key(UWORD code)
     else if (diagnostic_page && code == 0x45) diagnostic_page = 0;
     else return diagnostic_page != 0;
     if (!diagnostic_page) { draw_static(); return 1; }
+    alf_banner_end();
     /* The window RastPort can clip the screen title strip. The banner was
      * written directly to the planes, so clear the entire bitmap here. */
     WaitBlit();
@@ -547,7 +528,6 @@ static void redraw(void)
                 draw_row(row);
         }
     }
-    if ((!ui.count) != (!displayed.count)) draw_play();
     if (ui.modal && game != ALF_NO_GAME) {
 #if defined(ALF_EMULATOR) && !defined(ALF_EMULATOR_PROBE)
         draw_dialog(game);
@@ -682,8 +662,15 @@ static uint16_t expected_letter(unsigned int letter)
     return alf_ui_game(&ui);
 }
 #endif
-static int mouse(int x, int y)
+/* Use Intuition's double-click interval. A click on a star, tab, blank
+ * space or a different title can never complete a pending launch. */
+static uint16_t clicked_game = ALF_NO_GAME;
+static int mouse_click(int x, int y, ULONG seconds, ULONG micros)
 {
+    static ULONG last_seconds, last_micros;
+    static int last_x, last_y;
+    uint16_t previous = clicked_game;
+    clicked_game = ALF_NO_GAME;
     if (diagnostic_page) { diagnostic_key(0x45); return 0; }
     if (ui.modal) return action(ALF_BACK);
     if (y >= TAB_Y && y < TAB_Y + TAB_HEIGHT) {
@@ -700,18 +687,32 @@ static int mouse(int x, int y)
         }
         return 0;
     }
-    if (inside(x, y, PLAY_X, PLAY_Y, PLAY_WIDTH, PLAY_HEIGHT))
-        return action(ALF_PLAY);
     if (inside(x, y, LIST_X, LIST_Y, LIST_WIDTH, ALF_VISIBLE_ROWS * ROW_STEP)
         && (y - LIST_Y) % ROW_STEP < ROW_HEIGHT)
     {
-        uint16_t index=ui.first+(y-LIST_Y)/ROW_STEP;
-        int changed=alf_ui_select(&ui,index);
-        if (index<ui.count && x>=STAR_X) changed|=action(ALF_FAVOURITE);
+        uint16_t index = ui.first + (y-LIST_Y)/ROW_STEP;
+        if (index >= ui.count) return 0;
+        int changed = alf_ui_select(&ui, index);
+        if (x >= STAR_X) return changed | action(ALF_FAVOURITE);
+        if (!changed && previous == alf_ui_game(&ui)
+                && inside(x, y, last_x-4, last_y-4, 9, 9)
+                && DoubleClick(last_seconds, last_micros, seconds, micros))
+            return action(ALF_PLAY);
+        clicked_game = alf_ui_game(&ui);
+        last_x = x;
+        last_y = y;
+        last_seconds = seconds;
+        last_micros = micros;
         return changed;
     }
     return 0;
 }
+#ifdef ALF_UI_SMOKE
+static int mouse(int x, int y)
+{
+    return mouse_click(x, y, 0, 0);
+}
+#endif
 /* The assembly interrupt server reads these fields at offsets 0, 4 and 8. */
 static struct {
     struct Task *task;
@@ -743,6 +744,11 @@ extern int alf_catalog_smoke(struct alf_catalog_parser *, const uint8_t *, size_
                               uint32_t (*)(void), void *);
 #endif
 extern void alf_smoke_break(struct BitMap *bitmap, ULONG value);
+extern void alf_splash_break(struct BitMap *, ULONG, UWORD *);
+static void capture_menu(ULONG value)
+{
+    alf_splash_break(rp->BitMap, value, alf_splash_capture_palette());
+}
 static ULONG scanlines(void)
 {
     ULONG frames;
@@ -767,7 +773,7 @@ static void capture_frame(ULONG start)
     /* Exec must deliver the VBlank signal to the launcher task. */
     if (!vblank.mask || !(SetSignal(0, vblank.mask) & vblank.mask))
         elapsed = ~0UL;
-    alf_smoke_break(rp->BitMap, elapsed);
+    capture_menu(elapsed);
 }
 #endif
 
@@ -781,6 +787,7 @@ static void poll_favourites(void)
     } else if (status && preferences_busy) {
         alf_preferences_finish(preferences,&preferences_job,result);preferences_busy=0;
         if (result) preferences_failed=1;
+        else saved_at=profile_clock();
     }
     if (preference_notice()!=displayed_preference_notice) {
         if (!diagnostic_page) {
@@ -977,7 +984,6 @@ void ui_main(struct IOStdReq *boot_io)
         if (frame==250) alf_splash_progress(ALF_PREVIEW_GAMES, ALF_PREVIEW_GAMES);
 #ifdef ALF_UI_SMOKE
         if (frame == 60 || frame == 180) {
-            extern void alf_splash_break(struct BitMap *, ULONG, UWORD *);
             alf_splash_break(rp->BitMap, frame == 60 ? splash_setup : frame, alf_splash_capture_palette());
 #ifdef ALF_EMULATOR_PROBE
             if (frame == 60) {
@@ -1074,6 +1080,9 @@ void ui_main(struct IOStdReq *boot_io)
      * Break after completed frames so the host can read actual chip planes. */
     {
         capture_frame(start);
+        /* Idle a fraction of a second. Only the header palette may change. */
+        for (int i=0; i<12; i++) WaitTOF();
+        capture_frame(scanlines());
         alf_smoke_break(rp->BitMap, (ULONG)&alf_metrics);
         WaitTOF();
         start = scanlines();
@@ -1111,7 +1120,7 @@ void ui_main(struct IOStdReq *boot_io)
         capture_frame(start);
         alf_ui_select(&ui, ui.count ? ui.count - 1 : 0);
         redraw();
-        alf_smoke_break(rp->BitMap, (ULONG)alf_game_count << 16 | alf_ui_game(&ui));
+        capture_menu((ULONG)alf_game_count << 16 | alf_ui_game(&ui));
 #ifdef ALF_EMULATOR_PROBE
         alf_smoke_break(rp->BitMap, (ULONG)&alf_metrics);
 #endif
@@ -1206,6 +1215,22 @@ void ui_main(struct IOStdReq *boot_io)
     keyboard_event(IDCMP_VANILLAKEY,letter,0);KEY_CHECK(ui.modal && alf_ui_game(&ui)==key_game);
     smoke_amiga_key(0x67,IEQUALIFIER_RCOMMAND);KEY_CHECK(ui.modal && alf_ui_game(&ui)==key_game);
     keyboard_event(IDCMP_VANILLAKEY,27,0);KEY_CHECK(!ui.modal);
+    /* A title needs two nearby clicks inside Intuition's time window.
+     * A stale click, a star, or the old button area cannot launch it. */
+    alf_ui_set_filter(&ui,ALF_FILTER_ALL);alf_ui_select(&ui,0);
+    mouse_click(25,LIST_Y+ROW_STEP+4,9,950000);
+    mouse_click(25,LIST_Y+4,10,0);
+    FEATURE_CHECK(!ui.modal && alf_ui_game(&ui)==0);
+    mouse_click(25,LIST_Y+4,15,0);
+    FEATURE_CHECK(!ui.modal);
+    mouse_click(25,LIST_Y+4,15,100000);
+    FEATURE_CHECK(ui.modal);
+    action(ALF_BACK);
+    mouse_click(270,HINT_Y,16,0);
+    FEATURE_CHECK(!ui.modal && alf_ui_game(&ui)==0);
+    mouse_click(STAR_X+3,LIST_Y+4,17,0);
+    mouse_click(STAR_X+3,LIST_Y+4,17,100000);
+    FEATURE_CHECK(!ui.modal);
     /* Restore initial star, and persist the second game as a user override. */
     alf_ui_set_filter(&ui,ALF_FILTER_ALL);alf_ui_select(&ui,0);
     if (!alf_games[0].favourite) action(ALF_FAVOURITE);
@@ -1251,6 +1276,7 @@ void ui_main(struct IOStdReq *boot_io)
 #undef KEY_CHECK
     redraw();capture_frame(scanlines());
     alf_smoke_break(rp->BitMap,(ULONG)&feature_report);
+    while (preference_notice() == 2) WaitTOF(); /* Stable shortcut row across F9. */
     alf_ui_set_filter(&ui,ALF_FILTER_ALL);alf_ui_select(&ui,0);
     draw_static();remember_display();capture_frame(scanlines());
 #undef FEATURE_CHECK
@@ -1268,17 +1294,21 @@ void ui_main(struct IOStdReq *boot_io)
         else WaitTOF();
         poll_favourites();
         dirty|=poll_amiga_keys();
+        if (dirty) clicked_game=ALF_NO_GAME;
         while ((message = (struct IntuiMessage *)GetMsg(window->UserPort))) {
             ULONG type = message->Class;
             UWORD code = message->Code;
             UWORD qualifier = message->Qualifier;
             WORD x = message->MouseX, y = message->MouseY;
+            ULONG seconds = message->Seconds, micros = message->Micros;
             APTR key_previous=type==IDCMP_RAWKEY && message->IAddress?*(APTR *)message->IAddress:0;
             ReplyMsg((struct Message *)message);
             last_user_frame=profile_clock();
-            if (type==IDCMP_RAWKEY || type==IDCMP_VANILLAKEY)
+            if (type==IDCMP_RAWKEY || type==IDCMP_VANILLAKEY) {
+                clicked_game=ALF_NO_GAME;
                 dirty|=keyboard_event_context(type,code,qualifier,key_previous);
-            if (type == IDCMP_MOUSEBUTTONS && code == SELECTDOWN) dirty |= mouse(x, y);
+            }
+            if (type == IDCMP_MOUSEBUTTONS && code == SELECTDOWN) dirty |= mouse_click(x, y, seconds, micros);
         }
         if (rebuild_requested) {
             save_favourites(1);
@@ -1291,7 +1321,7 @@ void ui_main(struct IOStdReq *boot_io)
             draw_static();WaitBlit();remember_display();alf_profile_end();
             previous=held=0;dirty=0;
 #if defined(ALF_UI_SMOKE) && defined(ALF_EMULATOR) && !defined(ALF_EMULATOR_PROBE) && !defined(ALF_ADF_CACHE_BENCHMARK)
-            alf_smoke_break(rp->BitMap,(ULONG)alf_game_count<<16 | alf_ui_game(&ui));
+            capture_menu((ULONG)alf_game_count<<16 | alf_ui_game(&ui));
 #endif
         }
         if ((!vblank.mask || (signals & vblank.mask)) && !diagnostic_page) {
@@ -1304,7 +1334,7 @@ void ui_main(struct IOStdReq *boot_io)
             if (joy & 2) state |= 8;
             if (!(*(volatile UBYTE *)0xbfe001 & 0x80)) state |= 16;
             if (state != previous) held = 0;
-            if (state) last_user_frame=profile_clock();
+            if (state) { last_user_frame=profile_clock();clicked_game=ALF_NO_GAME; }
             if (state && (!held || (held >= 18 && !(held & 3)))) {
                 if (state & 1) dirty |= action(ALF_UP);
                 else if (state & 2) dirty |= action(ALF_DOWN);
