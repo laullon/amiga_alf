@@ -171,3 +171,16 @@ physical category browsing or game launch/return results.
 The [compressed physical follow-up](hardware-results/2026-12-13-compressed-adf-timing.md)
 records a 3.76 s / 13.0% saving. Next isolate the remaining 5.88 s setup phase;
 its favourite/category attribution is still unmeasured.
+
+## Amiga visual refresh and loading feedback — ADR 0019
+
+The user paused further performance tuning to focus on visuals.
+
+- [x] Add real game counts and known-total prepared-cache progress to Copper Dreams.
+- [x] Retain unknown-total source import feedback without a made-up percentage.
+- [x] Apply an eight-colour chrome/bevel/amber visual pass to menu, controls and dialogs.
+- [x] Verify small KS1.3 input, category/favourite persistence and bounded partial redraw.
+- [ ] Qualify the refreshed visuals and loading feedback on the physical Amiga.
+
+See the [visual guide](amiga-visual-refresh.md); older full-library performance
+measurements precede the extra feedback drawing and remain historical baselines.

@@ -15,7 +15,7 @@
 
 extern struct GfxBase *GfxBase;
 static struct Custom *const custom = (struct Custom *)0xdff000;
-enum { TOP = 56, LINES = 112, SCROLL_Y = 210, STRIDE = 256, STRIP_BYTES = STRIDE * 8 };
+enum { TOP = 56, LINES = 112, SCROLL_Y = 214, STRIDE = 256, STRIP_BYTES = STRIDE * 8 };
 static struct Screen *display;
 static struct RastPort *port;
 static struct UCopList copper;
@@ -24,7 +24,7 @@ static volatile UWORD *background[LINES], *foreground[LINES];
 static UBYTE *strip, *shifted_strip;
 static UWORD *band_frames;
 enum { BAND_BYTES = 64 * LINES * sizeof(UWORD), SHIFT_BYTES = 8 * STRIP_BYTES };
-static unsigned int period, scroll, frame;
+static unsigned int period, scroll, frame, last_games, last_total;
 static volatile UWORD active;
 static const BYTE wave[64] = {
     0,3,6,9,12,15,18,20,23,25,27,28,30,31,31,32,
@@ -134,12 +134,43 @@ void alf_splash_tick(void)
     }
 }
 
+/* The small feedback strip never overlaps Copper animation or the scroller.
+ * Blitter completion is task-only; the interrupt remains a CPU/Copper updater. */
+static char *digits(char *at,unsigned int value)
+{
+    char reverse[10];unsigned int n=0;
+    do { reverse[n++]=(char)('0'+value%10);value/=10; } while(value);
+    while(n)*at++=reverse[--n];
+    return at;
+}
+void alf_splash_progress(unsigned int games,unsigned int total)
+{
+    if(!display || (games==last_games && total==last_total))return;
+    if(total && games>total)games=total;
+    last_games=games;last_total=total;
+    char message[48],*at=digits(message,games);
+    if(total) { *at++=' ';*at++='/';*at++=' ';at=digits(at,total); }
+    const char *suffix=total?" GAMES":" GAMES FOUND";
+    while(*suffix)*at++=*suffix++;
+    *at=0;
+    rect(12,188,296,11,0);
+    text((320-(int)(at-message)*6)/2,195,6,message);
+    rect(31,201,258,6,5);rect(32,202,256,4,0);
+    if(total) {
+        unsigned int width=(ULONG)games*256/total;
+        if(width)rect(32,202,width,4,4);
+        /* Dark segment cuts read well on a CRT without an animated full redraw. */
+        for(unsigned int x=48;x<32+width;x+=16)rect(x,202,1,4,0);
+    } else for(unsigned int x=33;x<287;x+=8)rect(x,203,4,2,3);
+    WaitBlit();
+}
 void alf_splash_status(const char *message)
 {
-    rect(0, 174, 320, 16, 0);
+    if(!display)return;
+    rect(0, 172, 320, 15, 0);
     int length = 0;
     while (message[length]) length++;
-    text((320 - length * 6) / 2, 185, 6, message);
+    text((320 - length * 6) / 2, 182, 6, message);
     WaitBlit();
 }
 
@@ -148,16 +179,18 @@ int alf_splash_begin(struct Screen *screen, struct RastPort *rp)
     display = screen;
     port = rp;
     scroll = frame = 0;
+    last_games=last_total=~0u;
     rect(0, 0, 320, 256, 0);
     LoadRGB4(&screen->ViewPort, colours, 8);
+    rect(12,13,296,1,5);rect(12,14,72,1,4);
     text(100, 31, 6, "A.L.F. PRESENTS");
     text(121, 48, 3, "COPPER DREAMS");
     draw_logo();
     text(67, 161, 6, "AMIGA LAUNCHER FOR FLASHFLOPPY");
-    rect(12, 200, 296, 1, 5);
-    rect(12, 226, 296, 1, 5);
+    rect(12,228,296,1,5);
     text(79, 245, 3, "68000  /  COPPER  /  PURE AMIGA");
-    alf_splash_status("OPENING USB");
+    alf_splash_status("CHECKING YOUR GAME CATALOG");
+    alf_splash_progress(0,0);
     /* Render a repeated message once; prepare its eight bit alignments below.
      * VBlank copies an aligned 320x8 window without variable bit shifts. */
     static const char message[] = "   A.L.F. IS RAIDING YOUR USB...   GREETINGS TO THE AMIGA SCENE!   "

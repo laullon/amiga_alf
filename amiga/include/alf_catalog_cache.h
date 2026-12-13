@@ -39,6 +39,9 @@ struct alf_cache_io {
     void *(*allocate)(size_t);
     void (*release)(void *, size_t);
     uint32_t *unpack_ticks;
+    /* Optional task-context observer; completed prepared records, not elapsed
+     * time or an estimate. Never called while a device request is pending. */
+    void (*progress)(void *,size_t,size_t);
 };
 enum alf_cache_outcome { ALF_CACHE_NONE, ALF_CACHE_HIT, ALF_CACHE_CREATED, ALF_CACHE_UNSAVED };
 struct alf_cache_report {

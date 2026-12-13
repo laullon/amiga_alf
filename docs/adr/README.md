@@ -25,4 +25,6 @@
 
 - [0018: Compressed prepared ADF cache](0018-compressed-prepared-adf-cache.md)
 
+- [0019: Amiga visual refresh and loading feedback](0019-amiga-visual-feedback.md)
+
 Add a dated ADR for meaningful changes; supersede rather than silently erase old decisions.

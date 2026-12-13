@@ -132,5 +132,5 @@ void alf_cache_disk_io(struct alf_cache_disk *d, struct alf_cache_io *io)
 {
     io->context=d;io->read=read_bytes;io->write=write_bytes;io->sync=sync;
     io->clear=clear;io->stage=0;io->clock=0;io->validation_ticks=0;
-    io->allocate=cache_allocate;io->release=cache_release;io->unpack_ticks=0;
+    io->allocate=cache_allocate;io->release=cache_release;io->unpack_ticks=0;io->progress=0;
 }

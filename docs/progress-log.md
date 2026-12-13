@@ -1070,3 +1070,31 @@ interaction, launch/return and automatic C-encoder refresh/reload remain separat
 checks. Validated integer ledger sums, counter relationships, arithmetic and
 Markdown/local links. No runtime, ADF, USB, firmware, ROM or starter ZIP changes;
 no emulator run or runtime test was needed for this evidence-only update.
+
+## 2026-12-13 — Amiga visuals and loading feedback — ADR 0019
+
+The user deferred more performance work and requested loading feedback and a
+late-1980s/early-1990s Amiga visual pass. Kept Copper Dreams/scroller and the
+full-width list. Added original chrome pixel logo shading, an eight-colour
+blue-grey/amber palette, bevelled tabs/play/dialog, row edges, tiny floppy glyphs
+and static copper-style trim. Kept the compact font, six rows, pinned filters,
+keyboard controls and old/new-row selection redraw.
+
+Added a stage-local game count and segmented loading bar. Cache observers report
+completed prepared records and the descriptor total between completed I/O/decode
+batches. USB imports show actual games found without an invented total. The final
+parsed count is published before returning the source. Favourite/model stages
+retain the available count. No graphics calls were added to VBlank. Real boots
+have no fake count or delay; only the eight-game emulator preview demonstrates
+intermediate fixture counts over its existing simulated read.
+
+The first KS1.3 small smoke passes actual input delivery, category overflow,
+partial redraw differences, dialog restoration, favourite persistence and F9.
+Selection redraw is 10.24 ms with small-catalog row tiles. All 53 host tests pass,
+including bounds/monotonicity of the new cache observer. The native hardware and
+normal/held emulator builds compile below the reserved cache descriptor boundary.
+The final native captures and [design/feedback guide](amiga-visual-refresh.md)
+record the result; the original layout reference is preserved. No hardware
+responsiveness or startup improvement is claimed for this visual pass. Physical
+feedback/rendering checks remain open. No USB, firmware, ROM or release ZIP was
+changed; detailed loading-performance work is deferred.

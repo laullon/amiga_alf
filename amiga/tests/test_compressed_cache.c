@@ -7,7 +7,14 @@
 #include <stdlib.h>
 #include <string.h>
 struct disk { uint8_t bytes[901120];unsigned int writes,fail; };
-static unsigned int denied,allocations;
+static unsigned int denied,allocations,progress_calls;
+static size_t progress_last;
+static void progress(void *context,size_t complete,size_t total)
+{
+    assert(context && total==4096 && complete<=total);
+    if(!complete) { progress_last=0;progress_calls=0; }
+    assert(complete>=progress_last);progress_last=complete;progress_calls++;
+}
 static void *allocate(size_t n) { if(denied)return 0;assert(n<=41472);void *p=malloc(n);if(p)allocations++;return p; }
 static void release(void *p,size_t n) { (void)n;assert(p&&allocations);allocations--;free(p); }
 static int read_mem(void *ctx,uint32_t at,void *out,size_t n)
@@ -41,7 +48,7 @@ int main(void)
         strcpy(games[i].image,"D01.ADF");strcpy(games[i].genre,i%2?"RACING":"ACTION");strcpy(games[i].year,"1991");
         games[i].crc=i*7919;games[i].sample_crc=i*104729;games[i].sample_sector=22+i%1738;games[i].disks=1;games[i].category=i%2?2:1;
     }
-    struct alf_cache_io io={0};io.context=disk;io.read=read_mem;io.write=write_mem;io.sync=sync_mem;io.clear=sync_mem;io.allocate=allocate;io.release=release;
+    struct alf_cache_io io={0};io.context=disk;io.read=read_mem;io.write=write_mem;io.sync=sync_mem;io.clear=sync_mem;io.allocate=allocate;io.release=release;io.progress=progress;
     uint8_t id[32]={1};uint32_t verified;struct alf_cache_descriptor slots[2];
     assert(!alf_cache_scan(&io,slots));
     assert(!alf_cache_store(&io,slots,id,games,4096,4096,&verified));assert(!allocations);
@@ -49,6 +56,7 @@ int main(void)
     assert(!alf_cache_scan(&io,slots));int active=alf_cache_match(slots,id);assert(active>=0);
     assert(slots[active].codec==ALF_CACHE_LZ4&&slots[active].stored_bytes==verified&&verified<303104);
     assert(!alf_cache_load(&io,&slots[active],loaded,4096)&&!allocations);
+    assert(progress_last==4096 && progress_calls>=slots[active].blocks+1);
     for(unsigned int i=0;i<4096;i++) {
         assert(!strcmp(games[i].title,loaded[i].title)&&!strcmp(games[i].folder,loaded[i].folder));
         assert(games[i].crc==loaded[i].crc&&games[i].sample_crc==loaded[i].sample_crc&&games[i].sample_sector==loaded[i].sample_sector);

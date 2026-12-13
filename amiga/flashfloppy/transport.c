@@ -190,6 +190,7 @@ struct catalog_request {
     struct alf_packed_stream *stream;
     enum alf_catalog_read_result result;
     void (*on_reading)(void);
+    void (*on_progress)(unsigned int,unsigned int);
     const struct alf_cache_descriptor *candidates;
     unsigned int header_seen;
     int cached_slot;
@@ -207,7 +208,10 @@ static int catalog_consume(void *context, const uint8_t *bytes, size_t length)
         if (request->cached_slot>=0) return 1;
         if (request->on_reading) request->on_reading();
     }
-    return alf_packed_feed(request->stream,bytes,length);
+    int result=alf_packed_feed(request->stream,bytes,length);
+    if(!result && request->on_progress)
+        request->on_progress((unsigned int)request->stream->parser->count,0);
+    return result;
 }
 
 struct da_window {
@@ -556,6 +560,7 @@ enum probe_result alf_probe_df0(struct IOStdReq *boot_io, struct alf_da_status *
 
 static enum alf_catalog_read_result read_catalog_source(struct IOStdReq *boot_io,
     struct alf_catalog_parser *parser, void (*on_reading)(void),
+    void (*on_progress)(unsigned int,unsigned int),
     const struct alf_cache_descriptor *candidates, uint8_t *id, int *slot)
 {
     struct alf_packed_stream *stream = AllocMem(sizeof(*stream), MEMF_PUBLIC);
@@ -563,6 +568,7 @@ static enum alf_catalog_read_result read_catalog_source(struct IOStdReq *boot_io
     alf_packed_begin(stream, parser);
     struct catalog_request request;
     request.stream=stream;request.result=ALF_CATALOG_NOT_READ;request.on_reading=on_reading;
+    request.on_progress=on_progress;
     request.candidates=candidates;request.header_seen=0;request.cached_slot=-1;
     struct alf_da_status status;
     enum remount_result remount;
@@ -587,7 +593,7 @@ static enum alf_catalog_read_result read_catalog_source(struct IOStdReq *boot_io
 enum alf_catalog_read_result alf_df0_read_catalog(struct IOStdReq *boot_io,
     struct alf_catalog_parser *parser, void (*on_reading)(void))
 {
-    return read_catalog_source(boot_io,parser,on_reading,0,0,0);
+    return read_catalog_source(boot_io,parser,on_reading,0,0,0,0);
 }
 enum alf_catalog_read_result alf_df0_catalog_source(void *context,
     const struct alf_cache_descriptor *candidates, struct alf_catalog_game *games, size_t capacity,
@@ -597,11 +603,12 @@ enum alf_catalog_read_result alf_df0_catalog_source(void *context,
     struct alf_catalog_parser parser;
     alf_catalog_begin(&parser,games,capacity);
     enum alf_catalog_read_result result=read_catalog_source(source->boot_io,&parser,
-        source->on_reading,candidates,id,slot);
+        source->on_reading,source->on_progress,candidates,id,slot);
     if (result==ALF_CATALOG_READ) {
         int parsed=alf_catalog_finish(&parser);
         if (parsed<0) return ALF_CATALOG_INVALID;
         *count=(size_t)parsed;
+        if(source->on_progress)source->on_progress((unsigned int)parsed,(unsigned int)parsed);
     }
     return result;
 }

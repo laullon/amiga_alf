@@ -23,7 +23,7 @@ int main(void)
 {
     struct disk *d=calloc(1,sizeof(*d));struct alf_preferences *p=malloc(sizeof(*p)),*q=malloc(sizeof(*q));
     uint8_t *saved=malloc(901120);assert(d&&p&&q&&saved);
-    struct alf_cache_io io={d,read_mem,write_mem,sync_mem,sync_mem,0,0,0,0,0,0};
+    struct alf_cache_io io={d,read_mem,write_mem,sync_mem,sync_mem,0,0,0,0,0,0,0};
     assert(!alf_preferences_load(p,&io));unsigned int value;
     assert(!alf_preferences_get(p,"GAME","D01.ADF",&value));
     assert(alf_preferences_set(p,"GAME","D01.ADF",1)==1);

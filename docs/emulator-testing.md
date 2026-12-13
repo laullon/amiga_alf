@@ -14,14 +14,14 @@ The emulator profile boots `build/ALF-emulator.adf` without an HDD or Workbench.
 
 ## Copper Dreams preview
 
-![Native Copper Dreams splash captured from FS-UAE](screenshots/alf-splash.png)
+![Native Copper Dreams loading feedback captured from FS-UAE](screenshots/alf-loading-feedback.png)
 
 ```sh
 python3 tools/build_ui.py --emulator --splash-preview
 python3 tools/run_ui.py --splash-preview
 ```
 
-This explicit preview keeps the loading splash visible until Enter, Space or a mouse click. Its Copper bands and greetings scroller use the same native code as the runtime. Normal emulator builds simulate a six-second read; the official build has no minimum hold and closes the splash when loading/preparation finishes.
+The [current visual pass](amiga-visual-refresh.md) adds stage/count feedback and a segmented progress bar. This explicit preview keeps the loading splash visible until Enter, Space or a mouse click. Its Copper bands and greetings scroller use the same native code as the runtime. Normal emulator builds simulate a six-second read; the official build has no minimum hold and closes the splash when loading/preparation finishes.
 
 ## Scripted screen checks
 

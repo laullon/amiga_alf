@@ -159,7 +159,14 @@ static int load_raw(const struct alf_cache_io *io,const struct alf_cache_descrip
     uint8_t block[512];uint32_t base=alf_cache_data_offset(d->slot);
 #ifdef __m68k__
     uint32_t full=d->bytes&~UINT32_C(511),tail=d->bytes-full;
-    if (full && io->read(io->context,base,games,full)) return -1;
+    /* Match cache_disk's existing 22-sector transfer batches, publishing only
+     * between completed requests. Raw fallback keeps the same disk I/O shape. */
+    for(uint32_t at=0;at<full;) {
+        uint32_t take=full-at;if(take>22u*512u)take=22u*512u;
+        if(io->read(io->context,base+at,((uint8_t *)games)+at,take))return -1;
+        at+=take;
+        if(io->progress)io->progress(io->context,at/ALF_CACHE_RECORD_BYTES,d->count);
+    }
     if (tail) {
         if (io->read(io->context,base+full,block,512)) return -1;
         copy(((uint8_t *)games)+full,block,tail);
@@ -220,6 +227,7 @@ static int load_compressed(const struct alf_cache_io *io,const struct alf_cache_
         }
 #endif
         produced+=raw;offset+=padded;
+        if(io->progress)io->progress(io->context,produced/ALF_CACHE_RECORD_BYTES,d->count);
     }
     io->release(work,workspace_bytes);
     return error||produced!=d->bytes?-1:0;
@@ -246,9 +254,11 @@ int alf_cache_load(const struct alf_cache_io *io,const struct alf_cache_descript
         if(total!=d->stored_bytes)return -1;
     } else return -1;
     if(io->stage)io->stage(io->context,ALF_CACHE_LOADING);
+    if(io->progress)io->progress(io->context,0,d->count);
     int error=d->codec==ALF_CACHE_RAW?load_raw(io,d,games):
         d->codec==ALF_CACHE_LZ4?load_compressed(io,d,games):-1;
     if(error)return -1;
+    if(io->progress)io->progress(io->context,d->count,d->count);
     /* Keep bounded-field/scalar checks, without a whole-body checksum. */
     uint32_t start=io->clock?io->clock():0;
 #ifdef ALF_PROFILE_ENABLED

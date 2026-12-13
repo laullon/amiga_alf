@@ -20,6 +20,10 @@ static enum alf_catalog_read_result source(void *context, const struct alf_cache
         && alf_cache_disk_revalidate(c->disk)) return ALF_CATALOG_IO;
     return result;
 }
+static void progress(void *context,size_t complete,size_t total)
+{
+    (void)context;alf_splash_progress((unsigned int)complete,(unsigned int)total);
+}
 static void stage(void *context, enum alf_cache_stage step)
 {
     (void)context;
@@ -31,8 +35,8 @@ enum alf_catalog_read_result alf_df0_load_library(struct IOStdReq *boot,
 {
     struct alf_cache_disk disk;struct alf_cache_io io;
     if (alf_cache_disk_open(&disk,boot,0)) return ALF_CATALOG_MEMORY;
-    alf_cache_disk_io(&disk,&io);io.stage=stage;
-    struct source_context c={{boot,on_reading},&disk};
+    alf_cache_disk_io(&disk,&io);io.stage=stage;io.progress=progress;
+    struct source_context c={{boot,on_reading,alf_splash_progress},&disk};
     enum alf_catalog_read_result result=alf_cache_library(&io,source,&c,games,capacity,force,&alf_library_cache);
     *count=result==ALF_CATALOG_READ?alf_library_cache.count:0;
     alf_cache_disk_close(&disk);
