@@ -118,5 +118,41 @@
   "usb_modified": false,
   "firmware_changed": false,
   "starter_zip_rebuilt": false,
-  "scope_analysis_revision": "ae58a7d774e46d011bc89aa75b75621c6b974c5d"
+  "scope_analysis_revision": "ae58a7d774e46d011bc89aa75b75621c6b974c5d",
+  "usb_adf_comparison": [
+    {
+      "path": "USB Direct Access, plain ALF3",
+      "payload_bytes": 224021,
+      "capture_seconds": 36.92,
+      "mfm_decode_seconds": 8.58,
+      "command_dma_ack_seconds": 5.52,
+      "fetch_decode_subtotal_seconds": 51.02,
+      "startup_seconds": 64.46,
+      "source_record": "2026-12-10-scanner-parser-startup.json"
+    },
+    {
+      "path": "USB Direct Access, LZ4 ALF3",
+      "payload_bytes": 126977,
+      "capture_seconds": 22.02,
+      "mfm_decode_seconds": 5.28,
+      "command_dma_ack_seconds": 3.32,
+      "fetch_decode_subtotal_seconds": 30.62,
+      "startup_seconds": 49.76,
+      "source_record": "2026-12-10-compressed-startup.json"
+    },
+    {
+      "path": "ADF uncompressed prepared cache",
+      "payload_bytes_assumed": 232730,
+      "adf_read_bucket_seconds": 13.34,
+      "startup_seconds": 28.96,
+      "limits": "ADF driver decode is inside DoIO; bucket also includes auxiliary ADF reads. Last 3145-game build is assumed from deployment."
+    },
+    {
+      "path": "ADF LZ4 prepared cache",
+      "host_size_probe_bytes": 109102,
+      "read_seconds": null,
+      "startup_seconds": null,
+      "limits": "Host size only; no native/hardware compressed-cache timing exists."
+    }
+  ]
 }

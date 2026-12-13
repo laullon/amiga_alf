@@ -81,3 +81,44 @@ The two seeks account for 2.74 s together. No new STEP interval, firmware or
 hardware change is justified by this page. The next F10 counters page is needed
 to assess request/window counts and retries/timeouts. No runtime, ADF, USB,
 firmware, ROM, or release archive was changed while recording this result.
+
+## USB and ADF: plain and compressed full-library comparison
+
+Use the scanner-optimized plain USB run rather than the earlier 79.24-second
+revision, so scanner changes do not get credited to compression. The two USB
+runs read exactly the same 224,021-byte ALF3 source. They describe the 3,145-game
+collection; the later ADF row assumes the last 3,145-game deployment and stores
+prepared binary records with added genres. These are practical path comparisons,
+not equal-file storage-only benchmarks or repeated-run averages.
+
+| Path | File/body bytes | Capture / ADF-read bucket | Complete startup |
+| --- | ---: | ---: | ---: |
+| USB Direct Access, plain catalog | 224,021 | 36.92 s | 64.46 s |
+| USB Direct Access, LZ4 catalog | 126,977 | 22.02 s | 49.76 s |
+| ADF, uncompressed prepared cache | 232,730 assumed | 13.34 s | 28.96 s |
+| ADF, LZ4 prepared cache | 109,102 host size probe | Unmeasured | Unmeasured |
+
+For USB, the capture column adds status and data capture. Plain data capture
+alone is 18.62 s, with another 18.30 s of status capture. Compressed data capture
+is 11.00 s, with another 11.02 s of status capture. MFM scanning/decoding/checking
+adds 8.58 s and 5.28 s respectively. Command encoding, command DMA and ACK settle
+add 5.52 s and 3.32 s. The resulting capture/decode/command subtotals are **51.02 s
+plain** and **30.62 s compressed**, excluding the two seeks, source parsing,
+LZ4/block CRC work and other setup. These are sums of the recorded exclusive
+phases, not new measurements or isolated USB-device throughput.
+
+For ADF, ROM trackdisk decoding is already inside the measured read DoIO calls.
+The 13.34-second bucket includes auxiliary ADF reads as described above; cache-only
+bytes/time cannot be isolated from this page. Its small USB identifier probe
+remains elsewhere in the full 28.96-second startup. Complete startup also includes
+cached-record validation and the later favourites/category model work.
+
+USB compression reduced captures by 14.90 s (40.4%) and whole startup by 14.70 s
+(22.8%). The measured ADF route costs less while fetching more prepared bytes
+than the compressed USB file. Shared floppy-wire bandwidth does not imply equal
+application throughput: repeated Direct Access status/data windows, commands
+and decoding add substantial overhead in the current implementation.
+
+The compressed ADF case still needs a native benchmark. A size-proportional
+prediction would ignore fixed reads/seeks and the added decrunch cost, so no
+compressed-cache boot time is claimed here.

@@ -993,3 +993,15 @@ visible. Transport counters and category/game/return checks were not supplied.
 No runtime code, USB, firmware, ROM or release ZIP changed. Verified the integer
 ledger and documentation formatting/links; no emulator or runtime tests were
 needed for this evidence-only update.
+
+## 2026-12-13 — Compare USB/ADF plain and compressed reading
+
+Compared the recorded full-library paths using their original exclusive ledgers.
+USB plain status/data captures are 36.92 s; compressed captures are 22.02 s.
+With MFM decoding and command/ACK phases, their fetch subtotals are 51.02 s and
+30.62 s. The new ADF read bucket is 13.34 s, including driver decode and auxiliary
+ADF reads. Full startups are 64.46, 49.76 and 28.96 s respectively. The compressed
+ADF's 109,102 bytes remain a host-only size probe with no timing result. Recorded
+scope differences, prepared-versus-text representation, changed metadata and
+single-run/workload assumptions in the [comparison](hardware-results/2026-12-13-saved-library-timing.md#usb-and-adf-plain-and-compressed-full-library-comparison).
+Verified all source ledger sums and arithmetic. No runtime, USB or firmware change.
