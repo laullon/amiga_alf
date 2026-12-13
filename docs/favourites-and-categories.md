@@ -36,7 +36,7 @@ old preference; identical path aliases share it. No fingerprints or game files
 are changed by a star edit.
 
 After one second without input, ALF saves changed pages in a low-priority task.
-The header shows SAVING FAVOURITES..., FAVOURITES SAVED, or FAVS NOT SAVED. Wait
+The footer shows SAVING FAVOURITES..., FAVOURITES SAVED, or FAVS NOT SAVED. Wait
 for the saved message before powering off or manually changing Gotek images.
 Game launch and F9 finish pending saves before taking ownership of DF0 for
 Direct Access. Write errors remain nonfatal; the in-memory choices still work.
@@ -68,8 +68,10 @@ Dynamic category preparation uses an 8 KiB index and a 16 KiB hash/rank table.
 It deduplicates genre names before sorting only the distinct categories. A
 first full-game heap sort added about ten seconds to the 4,096-game test and
 was replaced. The hash table is reused for rank mapping; no third array is needed. Runtime cursor movement inspects only
-visible rows. Panning category tabs redraws only the 18-pixel category strip,
-not the list. Category changes rebuild the bounded filtered IDs as before.
+visible rows. Panning the category tabs redraws only the 19-pixel strip. Choosing a
+category rebuilds the filtered list. The tabs use the same measured positions
+for drawing and mouse clicks. Returning to ALL or FAVS reveals the first
+genres again.
 
 ## ADF settings layout
 

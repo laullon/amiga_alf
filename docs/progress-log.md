@@ -1116,3 +1116,26 @@ adjusted the long-title spacing, launch dialog bounds and sample title,
 then built and opened the interactive preview. The hardware build compiled
 with a 58,064-byte payload. Real Amiga display and input checks remain open.
 No USB, firmware, private ROM or release archive changed.
+
+## 2026-12-13 — Horizontal categories in Afterglow
+
+Moved categories directly below the sunset so Left and Right move along
+the tabs while Up and Down move through the eight game rows. ALL and FAVS
+stay pinned. The extra row width fits the year and disk count alongside
+each title. The footer now shows the two navigation directions.
+
+The [updated menu](screenshots/afterglow-library.png) uses measured tab
+widths shared by drawing and mouse input. Arrow clicks pan the genres
+without moving the game selection. Wrapping left from ALL brings the
+[last genre](screenshots/afterglow-genre.png) into view by measuring at
+most one screen of labels. Returning to a pinned filter resets the strip.
+
+All 53 host tests passed, including mixed widths and 4,096 distinct genres.
+PAL A500 FS-UAE tests under KS1.3 passed on both small catalogs. The eight-game
+run used cached rows and measured 9.22 ms for selection redraw. The 12-game
+run used direct drawing and measured 35.84 ms. Both verified scrolling,
+mouse and cursor input, star persistence on a disposable disk, F9 reload,
+dialog dismissal and F10 restoration. The [emulator instructions](emulator-testing.md#afterglow-preview)
+describe the interactive check. The separate hardware preview compiled
+to a 58,072-byte payload. Physical testing is pending. No changes were
+made to the USB, firmware, ROM or starter archive.

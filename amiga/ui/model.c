@@ -55,23 +55,66 @@ const char *alf_ui_filter_name(uint16_t filter)
     if (filter==ALF_FILTER_FAVS) return "FAVS";
     return filter<alf_ui_filter_count()?genre(genre_order[filter-2u]):"";
 }
-/* Pinned filters sit above a fixed-height genre list. Jump directly to a
- * distant selection, even when wrapping from ALL to the last of 4096 genres. */
+/* A shared layout keeps the renderer, mouse and keyboard on the same
+ * boundaries. The catalog limits names to nine six-pixel cells. */
+static unsigned int tab_span(uint16_t ordinal)
+{
+    const char *name = alf_ui_filter_name(ordinal + 2u);
+    unsigned int length = 0;
+    while (name[length]) length++;
+    return length * 6 + 10; /* four pixels on each side and a two-pixel gap */
+}
+void alf_ui_tabs(const struct alf_ui *ui, struct alf_tabs *tabs)
+{
+    uint16_t at = ui->genre_first;
+    unsigned int x = ALF_TAB_BEGIN;
+    tabs->count = 0;
+    tabs->left = at != 0;
+    while (at < genre_count && tabs->count < ALF_TAB_MAX_VISIBLE) {
+        unsigned int span = tab_span(at);
+        if (x + span > ALF_TAB_END) break;
+        struct alf_tab *tab = &tabs->items[tabs->count++];
+        tab->filter = at + 2u;
+        tab->x = x;
+        tab->width = span - 2;
+        x += span;
+        at++;
+    }
+    tabs->end = at;
+    tabs->right = at < genre_count;
+}
+/* Fit the target and as many predecessors as possible without shifting a
+ * visible tab. Wrapping ALL -> last costs at most one screen of measurements
+ * even if all 4096 games have distinct genres. */
 static void reveal_filter(struct alf_ui *ui)
 {
-    if (ui->filter < 2) return;
+    if (ui->filter < 2) {
+        /* After wraparound, Right from FAVS should select its neighbour. */
+        ui->genre_first = 0;
+        return;
+    }
     uint16_t at = ui->filter - 2;
-    if (at < ui->genre_first) ui->genre_first = at;
-    else if (at >= ui->genre_first + ALF_VISIBLE_GENRES)
-        ui->genre_first = at - ALF_VISIBLE_GENRES + 1;
+    unsigned int remaining = ALF_TAB_END - ALF_TAB_BEGIN - tab_span(at);
+    while (at > ui->genre_first) {
+        unsigned int span = tab_span(at - 1);
+        if (span > remaining) break;
+        remaining -= span;
+        at--;
+    }
+    ui->genre_first = at;
 }
 int alf_ui_scroll_categories(struct alf_ui *ui, int direction)
 {
-    if (ui->modal) return 0;
-    if (direction < 0 && ui->genre_first) ui->genre_first--;
-    else if (direction > 0 && ui->genre_first + ALF_VISIBLE_GENRES < genre_count)
+    if (ui->modal || !direction) return 0;
+    if (direction < 0) {
+        if (!ui->genre_first) return 0;
+        ui->genre_first--;
+    } else {
+        struct alf_tabs tabs;
+        alf_ui_tabs(ui, &tabs);
+        if (!tabs.right) return 0;
         ui->genre_first++;
-    else return 0;
+    }
     return 1;
 }
 uint16_t alf_ui_game(const struct alf_ui *ui)

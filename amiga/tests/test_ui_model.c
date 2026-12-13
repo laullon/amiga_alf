@@ -14,7 +14,20 @@ static void invariant(const struct alf_ui *ui)
         if(i) assert(ui->ids[i-1]<id);
     }
     unsigned int genres = alf_ui_filter_count() - 2;
-    assert(!ui->genre_first || ui->genre_first + ALF_VISIBLE_GENRES <= genres);
+    struct alf_tabs tabs;
+    alf_ui_tabs(ui, &tabs);
+    assert(tabs.count <= ALF_TAB_MAX_VISIBLE && (!genres || tabs.count));
+    assert(tabs.end == ui->genre_first + tabs.count && tabs.end <= genres);
+    assert(tabs.left == (ui->genre_first != 0) && tabs.right == (tabs.end < genres));
+    unsigned int x = ALF_TAB_BEGIN;
+    for (unsigned int i=0; i<tabs.count; i++) {
+        const struct alf_tab *tab = &tabs.items[i];
+        assert(tab->filter == ui->genre_first + i + 2);
+        assert(tab->x == x && tab->width == strlen(alf_ui_filter_name(tab->filter))*6 + 8);
+        x += tab->width + 2;
+        assert(x <= ALF_TAB_END);
+    }
+    if (tabs.right) assert(x + strlen(alf_ui_filter_name(tabs.end+2))*6 + 10 > ALF_TAB_END);
 }
 static void keyboard_navigation(void)
 {
@@ -58,9 +71,37 @@ static void keyboard_navigation(void)
     alf_game_count=0;alf_ui_init(&test);
     assert(!alf_ui_random(&test,&random) && !alf_ui_jump(&test,'b'));
 }
+static void horizontal_filters(void)
+{
+    static const char *names[] = {"A","ADVENTURE","B","C","D","E","F","G","H","I",
+                                  "J","K","L","M","N","O","P","PLATFORM","STRATEGY"};
+    struct alf_ui ui;
+    struct alf_tabs tabs;
+    alf_game_count = sizeof(names)/sizeof(names[0]);
+    for (unsigned int i=0; i<alf_game_count; i++) alf_games[i].genre = names[i];
+    alf_ui_init(&ui);
+    assert(!alf_ui_scroll_categories(&ui,-1) && !alf_ui_scroll_categories(&ui,0));
+    for (unsigned int pass=0; pass<2; pass++) {
+        for (unsigned int i=0; i<alf_ui_filter_count(); i++) {
+            assert(alf_ui_action(&ui,pass ? ALF_PREV_FILTER : ALF_NEXT_FILTER));
+            invariant(&ui);
+            alf_ui_tabs(&ui,&tabs);
+            if (ui.filter >= 2) assert(ui.filter >= ui.genre_first+2 && ui.filter < tabs.end+2);
+        }
+        assert(ui.filter == ALF_FILTER_ALL && !ui.genre_first);
+    }
+    assert(alf_ui_set_filter(&ui,2));
+    assert(alf_ui_scroll_categories(&ui,1) && ui.filter==2 && alf_ui_game(&ui)==0);
+    assert(alf_ui_set_filter(&ui,2) && ui.genre_first==0);
+    assert(alf_ui_scroll_categories(&ui,1) && alf_ui_scroll_categories(&ui,1));
+    alf_ui_tabs(&ui,&tabs);
+    assert(tabs.count==ALF_TAB_MAX_VISIBLE);
+    invariant(&ui);
+}
 int main(void)
 {
     keyboard_navigation();
+    horizontal_filters();
     struct alf_ui ui;
     const char *names[]={"ACTION","RACING","ADVENTURE","PUZZLE","SPORT","ADVENTURE","SPORT","RACING"};
     alf_game_count=8;
@@ -106,7 +147,8 @@ int main(void)
     for(unsigned int i=2;i<alf_ui_filter_count();i++) {
         alf_ui_set_filter(&ui,(uint16_t)i);assert(ui.count==1);
         if(i>2) assert(strcmp(alf_ui_filter_name(i-1),alf_ui_filter_name(i))<0);
-        assert(i>=ui.genre_first+2u && i<ui.genre_first+ALF_VISIBLE_GENRES+2u);invariant(&ui);
+        struct alf_tabs tabs;alf_ui_tabs(&ui,&tabs);
+        assert(i>=ui.genre_first+2u && i<tabs.end+2u);invariant(&ui);
     }
     assert(ui.filter>255 && ui.genre_first>255);
     alf_ui_action(&ui,ALF_NEXT_FILTER);assert(ui.filter==0);
@@ -128,7 +170,7 @@ int main(void)
     }
     assert(beyond_byte);
     /* Scrolling genres never refilters or moves the current game. */
-    ui.genre_first=0;uint16_t selected=alf_ui_game(&ui);
+    uint16_t selected=alf_ui_game(&ui);
     unsigned int steps=0;while(alf_ui_scroll_categories(&ui,1)) { steps++;invariant(&ui); }
     assert(steps>4000 && alf_ui_game(&ui)==selected);
     while(alf_ui_scroll_categories(&ui,-1)) invariant(&ui);

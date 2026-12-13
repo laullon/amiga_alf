@@ -6,7 +6,17 @@
 #define ALF_NO_GAME UINT16_MAX
 #define ALF_FILTER_ALL 0u
 #define ALF_FILTER_FAVS 1u
-#define ALF_VISIBLE_GENRES 5
+/* Horizontal genre window in 320-pixel mode. Tab spans are half-open.
+ * A one-letter name occupies one six-pixel cell plus ten pixels of spacing. */
+#define ALF_TAB_BEGIN 97
+#define ALF_TAB_END 300
+#define ALF_TAB_MAX_VISIBLE ((ALF_TAB_END-ALF_TAB_BEGIN)/16)
+struct alf_tab { uint16_t filter, x, width; };
+struct alf_tabs {
+    struct alf_tab items[ALF_TAB_MAX_VISIBLE];
+    uint16_t count, end; /* end is the first off-screen genre ordinal */
+    uint8_t left, right;
+};
 struct alf_game {
     const char *title, *genre, *year;
     uint16_t category; /* UI-derived genre ID; independent of the cache byte. */
@@ -26,6 +36,7 @@ uint16_t alf_ui_game(const struct alf_ui *ui);
 uint16_t alf_ui_filter_count(void);
 const char *alf_ui_filter_name(uint16_t filter);
 int alf_ui_set_filter(struct alf_ui *ui, uint16_t filter);
+void alf_ui_tabs(const struct alf_ui *ui, struct alf_tabs *tabs);
 int alf_ui_scroll_categories(struct alf_ui *ui, int direction);
 int alf_ui_action(struct alf_ui *ui, enum alf_action action);
 int alf_ui_select(struct alf_ui *ui, uint16_t index);

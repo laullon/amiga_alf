@@ -20,7 +20,7 @@ ROOT = Path(__file__).resolve().parents[1]
 EMULATOR = '/Applications/FS-UAE.app/Contents/MacOS/fs-uae'
 
 
-def verify_frame_changes(out):
+def verify_frame_changes(out, pan_first):
     def changed_pixels(before, after):
         plane_pairs = [((out / f'{before}-p{i}.bin').read_bytes(),
                         (out / f'{after}-p{i}.bin').read_bytes()) for i in range(3)]
@@ -33,15 +33,15 @@ def verify_frame_changes(out):
                     yield ((offset % 40) * 8 + bit, offset // 40)
 
     cases = [
-        ('category-origin', 'category-overflow', [(8, 116, 80, 212)]),
-        ('menu', 'selected', [(88, 84, 308, 99), (88, 100, 308, 115), (8, 218, 108, 232)]),
+        ('category-origin', 'category-overflow', [(83, 64, 314, 83)]),
+        ('menu', 'selected', [(8, 100, 308, 113), (8, 114, 308, 127)]),
         ('selected', 'dismiss', []),
-        ('dismiss', 'favourite', [(88, 100, 308, 115), (110, 218, 240, 232)]),
+        ('dismiss', 'favourite', [(294, 114, 308, 127), (110, 218, 240, 232)]),
     ]
     for before, after, bounds in cases:
         if not (out / f'{before}-p0.bin').exists(): continue
-        if before == 'category-origin' and all((out / f'{before}-p{i}.bin').read_bytes() == (out / f'{after}-p{i}.bin').read_bytes() for i in range(3)):
-            continue  # A single-category catalog has no overflow.
+        if before == 'category-origin' and not pan_first:
+            bounds = []  # When all genres fit, both images must be identical.
         changed_regions = set()
         for x, y in changed_pixels(before, after):
             for index, (left, top, right, bottom) in enumerate(bounds):
@@ -50,7 +50,7 @@ def verify_frame_changes(out):
                     break
             else:
                 raise RuntimeError(f'{before} → {after}: unexpected pixel change at {x},{y}')
-        # Year/disks can be identical. A saved-state label can also stay put.
+        # The saved-state label can stay put when the star changes.
         required = {0, 1} if before == 'menu' else {0} if bounds else set()
         if not required.issubset(changed_regions):
             raise RuntimeError(f'{before} → {after}: expected changes in all affected regions')
@@ -155,6 +155,7 @@ def run(kickstart, out=None, probe=False, adf_cache_benchmark=False, adf_cache_w
     if not probe and not adf_cache_benchmark:
         stages.extend(['category-origin','category-overflow','category-selected','letter-jump','random-jump','favourites-view',
                        'features-report','favourites-ready','rebuild-menu'])
+    pan_first = 0
     scanlines = {}
     codecs, profiles, parser_report = {}, {}, {}
     try:
@@ -183,6 +184,7 @@ def run(kickstart, out=None, probe=False, adf_cache_benchmark=False, adf_cache_w
                     raise RuntimeError(f'native UI feature check failed: {feature_report}')
                 if expect_saved_favourites and (not feature_report['startup_generation'] or feature_report['startup_favourite'] != 1):
                     raise RuntimeError('fresh boot did not apply the saved favourite override')
+                pan_first = feature_report['pan_first']
                 feature_report['max_move_ms'] = round(feature_report['max_move_lines'] * 0.064,3)
                 feature_report['save_ms'] = round(feature_report['save_lines'] * 0.064,3)
                 (out / 'features.json').write_text(json.dumps(feature_report,indent=2)+'\n')
@@ -377,7 +379,7 @@ def run(kickstart, out=None, probe=False, adf_cache_benchmark=False, adf_cache_w
             print('Verified animated Copper colours and moving scroller', flush=True)
             scanlines['splash-setup'] = scanlines.pop('splash-early')
             scanlines.pop('splash-late')
-        verify_frame_changes(out)
+        verify_frame_changes(out, pan_first)
         for plane in range(3):
             if (out / f'catalog-last-p{plane}.bin').read_bytes() != (out / f'report-closed-p{plane}.bin').read_bytes():
                 raise RuntimeError('closing F10 report did not restore the menu')

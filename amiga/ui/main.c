@@ -78,13 +78,15 @@ struct TextFont *alf_open_compact_font(void);
 static struct alf_ui ui;
 enum pen { INK, PANEL, RULE, MUTED, ACCENT, PINK, WHITE, GOLD };
 enum {
-    DEPTH = 3, HEADER_Y = 64, SIDEBAR_X = 6, SIDEBAR_WIDTH = 76,
-    LIST_X = 88, LIST_Y = 84, LIST_WIDTH = 220, ROW_STEP = 16, ROW_HEIGHT = 15,
+    DEPTH = 3, TAB_Y = 64, TAB_HEIGHT = 19,
+    ALL_X = 6, ALL_WIDTH = 36, FAVS_X = 43, FAVS_WIDTH = 40,
+    PAN_WIDTH = 14, PAN_LEFT = ALF_TAB_BEGIN - PAN_WIDTH, PAN_RIGHT = ALF_TAB_END,
+    HEADER_Y = TAB_Y + TAB_HEIGHT, LIST_X = 8, LIST_Y = 100, LIST_WIDTH = 300,
+    ROW_STEP = 14, ROW_HEIGHT = 13,
     ROW_PLANE_BYTES = ((LIST_WIDTH + 15) / 16 * 2) * ROW_HEIGHT,
     ROW_BYTES = ROW_PLANE_BYTES * DEPTH,
-    SCROLL_X = 311, GENRE_X = 240, STAR_X = 294,
-    GENRE_UP = 51, GENRE_DOWN = 66, GENRE_CONTROLS = LIST_Y + 2 * ROW_STEP,
-    GENRE_Y = GENRE_CONTROLS + ROW_STEP,
+    SCROLL_X = 311, GENRE_X = 166, YEAR_X = 230, DISKS_X = 263, STAR_X = 294,
+    LIST_AREA_WIDTH = SCROLL_X + 2 - LIST_X,
     PLAY_X = 242, PLAY_Y = 220, PLAY_WIDTH = 70, PLAY_HEIGHT = 27
 };
 static const UWORD palette[1 << DEPTH] = {
@@ -142,13 +144,17 @@ static void paint_row(uint16_t id, int selected, int x, int y)
 {
     box(x, y, LIST_WIDTH, ROW_HEIGHT, selected ? ACCENT : INK);
     if (selected) {
-        triangle(x+3, y+4, INK);
+        triangle(x+3, y+3, INK);
         box(x, y, LIST_WIDTH, 1, WHITE);
     }
-    /* Every legal title fits in 23 six-pixel cells. Star and genre have
-     * independent columns even for the longest catalog records. */
-    label(x+10, y+10, selected ? INK : WHITE, alf_games[id].title);
-    label(x+GENRE_X-LIST_X, y+10, selected ? PANEL : MUTED, alf_games[id].genre);
+    /* Tile and screen share one layout. Leave 23 cells for the longest
+     * title, nine for the genre and space for two-digit disk counts. */
+    const struct alf_game *game = &alf_games[id];
+    int detail = selected ? PANEL : MUTED;
+    label(x+10, y+9, selected ? INK : WHITE, game->title);
+    label(x+GENRE_X-LIST_X, y+9, detail, game->genre);
+    label(x+YEAR_X-LIST_X, y+9, detail, game->year);
+    number(x+DISKS_X-LIST_X+(game->disks < 10 ? 12 : 9), y+9, detail, game->disks);
 }
 /* Cache both selection colours for small catalogs in blitter-visible Chip
  * RAM. Larger catalogs paint rows directly to keep memory use bounded. */
@@ -191,19 +197,21 @@ static void draw_row(int row)
     } else {
         paint_row(id, selected, LIST_X, y);
     }
-    if (alf_games[id].favourite) star(STAR_X+3, y+4, selected ? INK : GOLD);
+    if (alf_games[id].favourite) star(STAR_X+3, y+3, selected ? INK : GOLD);
 }
 static void draw_list(int restore)
 {
     if (restore || ui.count != displayed.count) {
-        box(LIST_X, HEADER_Y, 226, LIST_Y-HEADER_Y, INK);
-        label(LIST_X+4, 76, ACCENT, "GAMES");
-        number(LIST_X+40, 76, WHITE, ui.count);
-        label(GENRE_X, 76, ACCENT, "GENRE");
-        star(STAR_X+3, 70, GOLD);
+        box(LIST_X, HEADER_Y, LIST_AREA_WIDTH, LIST_Y-HEADER_Y, INK);
+        label(LIST_X+10, 94, ACCENT, "GAMES");
+        number(LIST_X+46, 94, WHITE, ui.count);
+        label(GENRE_X, 94, ACCENT, "GENRE");
+        label(YEAR_X, 94, ACCENT, "YEAR");
+        label(DISKS_X, 94, ACCENT, "DISKS");
+        star(STAR_X+3, 89, GOLD);
     }
     if (!ui.count || !displayed.count || restore)
-        box(LIST_X, LIST_Y, 226, ROW_STEP*ALF_VISIBLE_ROWS, INK);
+        box(LIST_X, LIST_Y, LIST_AREA_WIDTH, ROW_STEP*ALF_VISIBLE_ROWS, INK);
     int row;
     for (row = 0; row < ALF_VISIBLE_ROWS && row + ui.first < ui.count; row++)
         draw_row(row);
@@ -231,38 +239,18 @@ static void draw_list(int restore)
     }
 }
 
-/* Change only the text that differs. The floppy icon survives cursor moves.
- * A year is either four digits or a dash, stored in separate record arrays. */
-static int same_year(const char *a, const char *b)
+/* The two axes in the footer mirror the on-screen controls. Draw them
+ * with the static chrome so game selection only touches two rows. */
+static void draw_navigation(void)
 {
-    while (*a && *a == *b) { a++; b++; }
-    return *a == *b;
-}
-static void game_details(uint16_t old)
-{
-    uint16_t game = alf_ui_game(&ui);
-    if (game == ALF_NO_GAME) {
-        box(8, 218, 100, 14, INK);
-        return;
+    for (int i=0; i<4; i++) {
+        box(10+i, 225-i, 1, 1+2*i, ACCENT);
+        box(61-i, 223+i, 1+2*i, 1, ACCENT);
+        box(70-i, 226-i, 1+2*i, 1, ACCENT);
     }
-    if (old == ALF_NO_GAME) {
-        box(43, 221, 8, 8, ACCENT);
-        box(45, 221, 4, 3, PANEL);
-        box(45, 226, 4, 3, PANEL);
-    }
-    if (old == ALF_NO_GAME || !same_year(alf_games[old].year, alf_games[game].year)) {
-        box(8, 218, 30, 14, INK);
-        label(9, 228, WHITE, alf_games[game].year);
-    }
-    unsigned int disks = alf_games[game].disks;
-    if (old == ALF_NO_GAME || disks != alf_games[old].disks) {
-        static char count[] = "00 DISKS";
-        if (disks > 9) count[0] = '0' + disks / 10;
-        count[1] = '0' + disks % 10;
-        count[7] = disks == 1 ? 0 : 'S';
-        box(55, 218, 53, 14, INK);
-        label(56, 228, WHITE, count + (disks < 10));
-    }
+    triangle(17, 222, ACCENT);
+    label(26, 228, MUTED, "GENRE");
+    label(78, 228, MUTED, "GAME");
 }
 static void draw_play(void)
 {
@@ -277,34 +265,35 @@ static void draw_play(void)
     label(PLAY_X+23, PLAY_Y+16, INK, "PLAY");
     triangle(PLAY_X+51, PLAY_Y+10, INK);
 }
-static void filter_row(int y, uint16_t filter)
+static void draw_tab(uint16_t filter, int x, int width)
 {
-    int selected = ui.filter == filter;
+    int selected = filter == ui.filter;
     int pen = selected ? INK : WHITE;
-    if (selected) box(SIDEBAR_X, y, SIDEBAR_WIDTH, ROW_HEIGHT, PINK);
-    if (filter == ALF_FILTER_FAVS) star(9, y+4, selected ? INK : GOLD);
-    else if (filter == ALF_FILTER_ALL) {
-        for (int i=0; i<4; i++) box(9+4*(i&1), y+4+4*(i/2), 3, 3, pen);
-    } else if (selected) triangle(10, y+4, INK);
-    const char *name = filter == ALF_FILTER_ALL ? "All games" :
-                       filter == ALF_FILTER_FAVS ? "Favourites" : alf_ui_filter_name(filter);
-    label(20, y+10, pen, name);
-}
-static void draw_sidebar(void)
-{
-    box(0, HEADER_Y, 84, 150, PANEL);
-    label(10, 76, PINK, "LIBRARY");
-    filter_row(LIST_Y, ALF_FILTER_ALL);
-    filter_row(LIST_Y+ROW_STEP, ALF_FILTER_FAVS);
-    label(10, GENRE_CONTROLS+10, PINK, "GENRES");
-    unsigned int start = ui.genre_first + 2u, end = alf_ui_filter_count();
-    for (int i=0; i<4; i++) {
-        box(GENRE_UP+6-i, GENRE_CONTROLS+5+i, 1+2*i, 1, ui.genre_first ? WHITE : RULE);
-        box(GENRE_DOWN+6-i, GENRE_CONTROLS+8-i, 1+2*i, 1,
-            start+ALF_VISIBLE_GENRES < end ? WHITE : RULE);
+    int tx = x + 4;
+    if (selected) box(x, TAB_Y+2, width, TAB_HEIGHT-4, PINK);
+    if (filter == ALF_FILTER_ALL) {
+        for (int i=0; i<4; i++) box(tx+4*(i&1), TAB_Y+6+4*(i/2), 3, 3, pen);
+        tx += 10;
+    } else if (filter == ALF_FILTER_FAVS) {
+        star(tx-1, TAB_Y+7, selected ? INK : GOLD);
+        tx += 9;
     }
-    for (unsigned int i=0; i<ALF_VISIBLE_GENRES && start+i<end; i++)
-        filter_row(GENRE_Y+i*ROW_STEP, start+i);
+    label(tx, TAB_Y+12, pen, alf_ui_filter_name(filter));
+}
+static void draw_tabs(void)
+{
+    struct alf_tabs tabs;
+    alf_ui_tabs(&ui, &tabs);
+    box(0, TAB_Y, 320, TAB_HEIGHT, PANEL);
+    draw_tab(ALF_FILTER_ALL, ALL_X, ALL_WIDTH);
+    draw_tab(ALF_FILTER_FAVS, FAVS_X, FAVS_WIDTH);
+    for (int i=0; i<4; i++)
+        box(PAN_LEFT+5+i, TAB_Y+9-i, 1, 1+2*i, tabs.left ? PINK : RULE);
+    for (unsigned int i=0; i<tabs.count; i++) {
+        const struct alf_tab *tab = &tabs.items[i];
+        draw_tab(tab->filter, tab->x, tab->width);
+    }
+    triangle(PAN_RIGHT+5, TAB_Y+6, tabs.right ? PINK : RULE);
 }
 static int preference_notice(void)
 {
@@ -358,31 +347,31 @@ static int action(enum alf_action choice)
 static void draw_dialog(uint16_t game)
 {
     /* Keep the overlay within the game area for exact list-only recovery. */
-    box(LIST_X, LIST_Y, 226, ROW_STEP*ALF_VISIBLE_ROWS, INK);
-    box(90, 92, 216, 102, RULE);
-    box(91, 93, 214, 100, PANEL);
-    box(91, 93, 214, 2, PINK);
-    box(91, 95, 59, 2, ACCENT);
+    box(LIST_X, LIST_Y, LIST_AREA_WIDTH, ROW_STEP*ALF_VISIBLE_ROWS, INK);
+    box(52, 105, 216, 102, RULE);
+    box(53, 106, 214, 100, PANEL);
+    box(53, 106, 214, 2, PINK);
+    box(53, 108, 59, 2, ACCENT);
 #if defined(ALF_EMULATOR) && !defined(ALF_EMULATOR_PROBE)
-    label(101, 110, PINK, "SIMULATED LAUNCH");
-    label(101, 133, WHITE, alf_games[game].title);
-    label(101, 151, MUTED, "NO DISK WAS LOADED");
-    box(101, 161, 192, 1, RULE);
-    label(101, 179, ACCENT, "ENTER / ESC TO RETURN");
+    label(63, 123, PINK, "SIMULATED LAUNCH");
+    label(63, 146, WHITE, alf_games[game].title);
+    label(63, 164, MUTED, "NO DISK WAS LOADED");
+    box(63, 174, 192, 1, RULE);
+    label(63, 192, ACCENT, "ENTER / ESC TO RETURN");
 #else
     if (launch_needs_restore) {
-        label(101, 110, PINK, "RESTORE A.L.F.");
-        label(101, 137, WHITE, "CHOOSE LOAD STARTUP ON GOTEK");
-        label(101, 156, MUTED, "OR MOUNT THE ALF DISK");
-        label(101, 179, ACCENT, "ENTER / ESC TO RETURN");
+        label(63, 123, PINK, "RESTORE A.L.F.");
+        label(63, 150, WHITE, "CHOOSE LOAD STARTUP ON GOTEK");
+        label(63, 169, MUTED, "OR MOUNT THE ALF DISK");
+        label(63, 192, ACCENT, "ENTER / ESC TO RETURN");
     } else if (launch_error) {
-        label(101, 110, PINK, "COULD NOT LAUNCH");
-        label(101, 137, WHITE, launch_error);
-        label(101, 179, ACCENT, "ENTER / ESC TO RETURN");
+        label(63, 123, PINK, "COULD NOT LAUNCH");
+        label(63, 150, WHITE, launch_error);
+        label(63, 192, ACCENT, "ENTER / ESC TO RETURN");
     } else {
-        label(101, 110, ACCENT, "STARTING GAME");
-        label(101, 137, WHITE, alf_games[game].title);
-        label(101, 162, MUTED, "READING GOTEK. PLEASE WAIT.");
+        label(63, 123, ACCENT, "STARTING GAME");
+        label(63, 150, WHITE, alf_games[game].title);
+        label(63, 175, MUTED, "READING GOTEK. PLEASE WAIT.");
     }
 #endif
 }
@@ -407,8 +396,8 @@ static void launch_from_menu(uint16_t game)
     /* ACK means the command was queued. Only the independent media check
      * makes it safe to reboot into the selected game. */
     if (probe == PROBE_OK && swap == SWAP_ACK && remount == REMOUNT_OK) {
-        box(101, 154, 192, 18, PANEL);
-        label(101, 162, ACCENT, "DISK READY. RESTARTING AMIGA.");
+        box(63, 167, 192, 18, PANEL);
+        label(63, 175, ACCENT, "DISK READY. RESTARTING AMIGA.");
         WaitBlit();
         alf_reboot_after_mount();
     }
@@ -437,10 +426,10 @@ static void draw_static(void)
     label(18, 54, WHITE, "AMIGA GAME LIBRARY");
     box(0, 62, 320, 1, PINK);
     box(0, 63, 320, 1, RULE);
-    draw_sidebar();
+    draw_tabs();
     draw_list(1);
     box(8, 214, 304, 1, RULE);
-    game_details(ALF_NO_GAME);
+    draw_navigation();
     favourite_notice();
     label(9, 244, ACCENT, "A-Z");
     label(32, 244, MUTED, "JUMP");
@@ -537,7 +526,7 @@ static int list_changed(void)
     return 0;
 }
 /* Compare with the last displayed model. A selection move repaints
- * two rows and the small year/disk field; scrolling or closing a dialog restores the list.
+ * two rows. Scrolling the games or closing a dialog restores the list.
  * Snapshot after drawing so the next input can calculate its own changes. */
 static void redraw(void)
 {
@@ -546,7 +535,7 @@ static void redraw(void)
     int row;
 
     if (preference_notice()!=displayed_preference_notice) favourite_notice();
-    if (ui.filter != displayed.filter || ui.genre_first != displayed.genre_first) draw_sidebar();
+    if (ui.filter != displayed.filter || ui.genre_first != displayed.genre_first) draw_tabs();
     if (uncovered || list_changed()) {
         draw_list(uncovered);
     } else {
@@ -558,8 +547,6 @@ static void redraw(void)
                 draw_row(row);
         }
     }
-    uint16_t old = alf_ui_game(&displayed);
-    if (game != old) game_details(old);
     if ((!ui.count) != (!displayed.count)) draw_play();
     if (ui.modal && game != ALF_NO_GAME) {
 #if defined(ALF_EMULATOR) && !defined(ALF_EMULATOR_PROBE)
@@ -699,15 +686,19 @@ static int mouse(int x, int y)
 {
     if (diagnostic_page) { diagnostic_key(0x45); return 0; }
     if (ui.modal) return action(ALF_BACK);
-    if (inside(x, y, SIDEBAR_X, LIST_Y, SIDEBAR_WIDTH, ALF_VISIBLE_ROWS*ROW_STEP)) {
-        int row = (y-LIST_Y)/ROW_STEP;
-        if (row < 2) return alf_ui_set_filter(&ui, row);
-        if (row == 2) {
-            if (x >= GENRE_DOWN) return alf_ui_scroll_categories(&ui, 1);
-            if (x >= GENRE_UP) return alf_ui_scroll_categories(&ui, -1);
-            return 0;
+    if (y >= TAB_Y && y < TAB_Y + TAB_HEIGHT) {
+        if (x >= ALL_X && x < ALL_X + ALL_WIDTH) return alf_ui_set_filter(&ui, ALF_FILTER_ALL);
+        if (x >= FAVS_X && x < FAVS_X + FAVS_WIDTH) return alf_ui_set_filter(&ui, ALF_FILTER_FAVS);
+        if (x >= PAN_LEFT && x < ALF_TAB_BEGIN) return alf_ui_scroll_categories(&ui, -1);
+        if (x >= PAN_RIGHT && x < PAN_RIGHT + PAN_WIDTH) return alf_ui_scroll_categories(&ui, 1);
+        struct alf_tabs tabs;
+        alf_ui_tabs(&ui, &tabs);
+        for (unsigned int i=0; i<tabs.count; i++) {
+            const struct alf_tab *tab = &tabs.items[i];
+            if (x >= tab->x && x < tab->x + tab->width)
+                return alf_ui_set_filter(&ui, tab->filter);
         }
-        return alf_ui_set_filter(&ui, ui.genre_first + 2 + row-3);
+        return 0;
     }
     if (inside(x, y, PLAY_X, PLAY_Y, PLAY_WIDTH, PLAY_HEIGHT))
         return action(ALF_PLAY);
@@ -1111,7 +1102,7 @@ void ui_main(struct IOStdReq *boot_io)
         capture_frame(start);
         WaitTOF();
         start = scanlines();
-        mouse(20, LIST_Y+5); mouse(LIST_X+20, LIST_Y+ROW_STEP+5); redraw();
+        mouse(ALL_X+8, TAB_Y+9); mouse(LIST_X+20, LIST_Y+ROW_STEP+5); redraw();
         capture_frame(start);
         WaitTOF();
         start = scanlines();
@@ -1133,20 +1124,36 @@ void ui_main(struct IOStdReq *boot_io)
     /* Native feature checks use the same keyboard, mouse, model and writer.
      * Host verifies live bitplanes, then cold-boots a disposable written ADF. */
 #define FEATURE_CHECK(test) do { if (!(test) && !feature_report.failure) feature_report.failure=__LINE__; } while (0)
-    alf_ui_set_filter(&ui,ALF_FILTER_ALL);alf_ui_select(&ui,0);ui.genre_first=0;
+    alf_ui_set_filter(&ui,ALF_FILTER_ALL);alf_ui_select(&ui,0);
     draw_static();remember_display();capture_frame(scanlines());
-    while (ui.genre_first + 2 + ALF_VISIBLE_GENRES < alf_ui_filter_count()) {
+    struct alf_tabs tabs;
+    alf_ui_tabs(&ui, &tabs);
+    while (tabs.right) {
         uint16_t start = ui.genre_first;
-        mouse(GENRE_DOWN+5, GENRE_CONTROLS+7);
+        mouse(PAN_RIGHT+7, TAB_Y+9);
         FEATURE_CHECK(ui.genre_first == start+1);
         if (ui.genre_first == start) break;
+        alf_ui_tabs(&ui, &tabs);
     }
     feature_report.pan_first=ui.genre_first;
     FEATURE_CHECK(ui.filter==ALF_FILTER_ALL && alf_ui_game(&ui)==0);
+    FEATURE_CHECK(!mouse(PAN_RIGHT+7, TAB_Y+9));
     redraw();capture_frame(scanlines());
-    alf_ui_set_filter(&ui,alf_ui_filter_count()-1);
+    if (tabs.left) {
+        FEATURE_CHECK(mouse(PAN_LEFT+7, TAB_Y+9));
+        FEATURE_CHECK(mouse(PAN_RIGHT+7, TAB_Y+9));
+    }
+    /* The final visible tab must work by mouse and by left-wrap from ALL. */
+    if (tabs.count) {
+        struct alf_tab *last = &tabs.items[tabs.count-1];
+        FEATURE_CHECK(mouse(last->x+last->width-1, TAB_Y+9));
+        FEATURE_CHECK(ui.filter == alf_ui_filter_count()-1);
+        FEATURE_CHECK(rawkey(0x4e) && ui.filter == ALF_FILTER_ALL && !ui.genre_first);
+        FEATURE_CHECK(rawkey(0x4f) && ui.filter == last->filter);
+    }
     feature_report.categories=alf_ui_filter_count()-2u;feature_report.last_filter=ui.filter;
-    FEATURE_CHECK(ui.filter<ui.genre_first+ALF_VISIBLE_GENRES+2u && ui.filter>=ui.genre_first+2u);
+    alf_ui_tabs(&ui, &tabs);
+    FEATURE_CHECK(ui.filter>=ui.genre_first+2u && ui.filter<tabs.end+2u);
     redraw();capture_frame(scanlines());
     /* Exercise mapped text and raw controls through the live dispatcher. */
 #define KEY_CHECK(test) do { feature_report.keyboard_checks++;FEATURE_CHECK(test); } while (0)
@@ -1244,7 +1251,7 @@ void ui_main(struct IOStdReq *boot_io)
 #undef KEY_CHECK
     redraw();capture_frame(scanlines());
     alf_smoke_break(rp->BitMap,(ULONG)&feature_report);
-    alf_ui_set_filter(&ui,ALF_FILTER_ALL);alf_ui_select(&ui,0);ui.genre_first=0;
+    alf_ui_set_filter(&ui,ALF_FILTER_ALL);alf_ui_select(&ui,0);
     draw_static();remember_display();capture_frame(scanlines());
 #undef FEATURE_CHECK
     rawkey(0x58); /* The ordinary smoke runner resumes into an F9 rebuild. */
