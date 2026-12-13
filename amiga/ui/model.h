@@ -2,7 +2,7 @@
 #define ALF_UI_MODEL_H
 #include <stdint.h>
 #define ALF_GAME_COUNT 4096
-#define ALF_VISIBLE_ROWS 8
+#define ALF_VISIBLE_ROWS 9
 #define ALF_NO_GAME UINT16_MAX
 #define ALF_FILTER_ALL 0u
 #define ALF_FILTER_FAVS 1u

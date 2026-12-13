@@ -58,9 +58,9 @@ def verify_frame_changes(out, pan_first):
     cases = [
         ('category-origin', 'category-overflow', [(83, 80, 314, 99)]),
         ('menu', 'menu-motion', []),
-        ('menu', 'selected', [(8, 116, 308, 129), (8, 130, 308, 143)]),
+        ('menu', 'selected', [(8, 116, 308, 128), (8, 129, 308, 141)]),
         ('selected', 'dismiss', []),
-        ('dismiss', 'favourite', [(294, 130, 308, 143), (8, 234, 128, 248)]),
+        ('dismiss', 'favourite', [(294, 129, 308, 141), (8, 241, 128, 249)]),
     ]
     for before, after, bounds in cases:
         if not (out / f'{before}-p0.bin').exists(): continue
@@ -78,7 +78,15 @@ def verify_frame_changes(out, pan_first):
         required = {0} if after == 'favourite' else set(range(len(bounds)))
         if not required.issubset(changed_regions):
             raise RuntimeError(f'{before} → {after}: expected changes in all affected regions')
-    print('Verified selection, dialog restoration and favourite frame differences', flush=True)
+    # Inspect the actual raster, including the saved-state text. A full
+    # empty font row between divider and shortcuts wastes a game slot.
+    for state in ('menu', 'favourite'):
+        planes = [(out / f'{state}-p{i}.bin').read_bytes() for i in range(3)]
+        rows = [y for y in range(237, 256)
+                if any(any(p[40*y:40*(y+1)]) for p in planes)]
+        if rows != [237, 242, 243, 244, 245, 246, 247]:
+            raise RuntimeError(f'{state}: unexpected footer pixels on lines {rows}')
+    print('Verified selection, dialog restoration, favourite and footer pixels', flush=True)
 
 
 def run(kickstart, out=None, probe=False, adf_cache_benchmark=False, adf_cache_write_test=False, image_override=None, favourites_write_test=False, expect_saved_favourites=False):

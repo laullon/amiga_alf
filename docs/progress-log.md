@@ -1169,3 +1169,23 @@ decoded pixels on readback. The [emulator guide](emulator-testing.md#afterglow-p
 has the controls and test steps. The hardware payload compiled at 59,392
 bytes. Real CRT appearance and physical input remain untested. The USB,
 firmware, private ROM and release package were left alone.
+
+## 2026-12-13 — Compact footer and ninth game row
+
+The original shortcut line had eight blank scanlines above it and eleven
+below. The revised footer leaves four above and eight below for the CRT.
+A 13-pixel row spacing fits nine titles in the [library](screenshots/afterglow-library.png)
+while keeping the 80-pixel animation and the same font. Page navigation
+and mouse selection use the new geometry.
+
+All 53 host tests passed. The KS1.3 smoke runs with eight and twelve games
+verified the shortcut and save-message positions, selection redraws, animated
+header, F9 and F10. The larger fixture checked the bottom pixel of the last
+row and confirmed that the gap and divider ignore clicks. The refreshed
+64-frame preview uses the new menu bitplanes and the recorded Copper cycle
+after verifying the header pixels were identical.
+
+The hardware and emulator previews built separately under
+`build/afterglow/nine-rows/` to preserve the running emulator disk. The
+hardware payload is 59,396 bytes. The lower margin still needs a CRT check.
+No USB, firmware, ROM or release package changes.

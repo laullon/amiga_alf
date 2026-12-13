@@ -29,7 +29,7 @@ The tutorial includes a complete USB layout, copyable examples, troubleshooting,
 
 | Area | Current status |
 | --- | --- |
-| Native menu | Boots without Workbench; keyboard, mouse and joystick navigation with an eight-row game list and horizontal category tabs |
+| Native menu | Boots without Workbench; keyboard, mouse and joystick navigation with a nine-row game list and horizontal category tabs |
 | Runtime catalog | Up to 4,096 entries; compressed ALZ2 blocks with a 512 KiB expanded limit |
 | Favourites and categories | Saved star overrides, pinned ALL/FAVS and scrolling genre categories; emulator checked, physical tests pending |
 | Saved library | Automatic cache in the writable launcher ADF; identifier-based reuse and F9 rebuild; physical retest pending |
@@ -45,7 +45,7 @@ The target is an A500/68000 with 1 MB RAM, PAL display, no HDD and a Gotek as DF
 
 ![Afterglow library with twinkling stars and moving reflections in FS-UAE](docs/screenshots/afterglow-library.gif)
 
-The [Afterglow preview](docs/emulator-testing.md#afterglow-preview) pairs a Copper sunset and game counter with an eight-row library. Use **← →** to choose a category and **↑ ↓** to pick a game. **ALL** and **FAVS** stay on the left as the genre tabs scroll. Each row shows the title, genre, year, disk count and favourite star.
+The [Afterglow preview](docs/emulator-testing.md#afterglow-preview) pairs a Copper sunset and game counter with a nine-row library. Use **← →** to choose a category and **↑ ↓** to pick a game. **ALL** and **FAVS** stay on the left as the genre tabs scroll. Each row shows the title, genre, year, disk count and favourite star.
 
 Press Space or click the star column to toggle a favourite. F1 opens FAVS. Type a letter to cycle matching titles or press either Amiga key to pick a random game in the current list. **Enter**, joystick fire or a double-click on a game launches it. See the [keyboard controls](docs/keyboard-navigation.md). Changes save in the background to the writable launcher ADF, independently of the catalog cache. Wait for FAVOURITES SAVED before power-off. See the [controls and persistence guide](docs/favourites-and-categories.md). Optional catalog metadata supplies genre, year and initial favourites; omitted metadata is filled by the generator. No artwork is shown. The writable launcher ADF saves the prepared library automatically using [bounded LZ4 cache compression](docs/compressed-adf-cache.md). Unchanged boots compare a small catalog identifier and load the saved records without a whole-cache CRC. Press F9 to rebuild from the USB catalog, or hold the left mouse button at startup. Existing ALZ2 catalogs remain compatible with the compressed-cache update; see the [cache behavior and measurements](docs/identifier-based-adf-cache.md). Press F10 to view the loading timing report and transport counters; Escape returns to the library. See the [timing and assembler test notes](docs/mfm-timing-results.md).
 

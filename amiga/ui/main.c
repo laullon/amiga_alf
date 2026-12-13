@@ -82,13 +82,15 @@ enum {
     ALL_X = 6, ALL_WIDTH = 36, FAVS_X = 43, FAVS_WIDTH = 40,
     PAN_WIDTH = 14, PAN_LEFT = ALF_TAB_BEGIN - PAN_WIDTH, PAN_RIGHT = ALF_TAB_END,
     HEADER_Y = TAB_Y + TAB_HEIGHT, LIST_X = 8, LIST_Y = HEADER_Y + 17, LIST_WIDTH = 300,
-    ROW_STEP = 14, ROW_HEIGHT = 13,
+    ROW_STEP = 13, ROW_HEIGHT = ROW_STEP - 1,
     ROW_PLANE_BYTES = ((LIST_WIDTH + 15) / 16 * 2) * ROW_HEIGHT,
     ROW_BYTES = ROW_PLANE_BYTES * DEPTH,
     SCROLL_X = 311, GENRE_X = 166, YEAR_X = 230, DISKS_X = 263, STAR_X = 294,
     LIST_AREA_WIDTH = SCROLL_X + 2 - LIST_X,
-    FOOTER_Y = LIST_Y + ROW_STEP * ALF_VISIBLE_ROWS + 2,
-    HINT_Y = FOOTER_Y + 14
+    /* Keep the shortcut text above the last eight PAL scanlines. The
+     * save message occupies the same six pixel rows as the shortcuts. */
+    FOOTER_Y = LIST_Y + ROW_STEP * ALF_VISIBLE_ROWS + 4,
+    HINT_Y = FOOTER_Y + 10
 };
 static const UWORD palette[1 << DEPTH] = {
 #include "palette.inc"
@@ -281,7 +283,7 @@ static int preference_notice(void)
 static void favourite_notice(void)
 {
     int notice = preference_notice();
-    box(8, FOOTER_Y+4, 120, 14, INK);
+    box(8, HINT_Y-6, 120, 8, INK);
     if (notice) {
         label(8, HINT_Y, notice == 3 ? PINK : GOLD,
               notice == 3 ? "FAVS NOT SAVED" : notice == 1 ? "SAVING FAVOURITES..." :
@@ -1228,6 +1230,15 @@ void ui_main(struct IOStdReq *boot_io)
     action(ALF_BACK);
     mouse_click(270,HINT_Y,16,0);
     FEATURE_CHECK(!ui.modal && alf_ui_game(&ui)==0);
+    if (ui.count >= ALF_VISIBLE_ROWS) {
+        /* The last selectable scanline is still above the footer. */
+        int bottom = LIST_Y + ROW_STEP*ALF_VISIBLE_ROWS;
+        mouse_click(25,bottom-2,16,100000);
+        FEATURE_CHECK(ui.selected==ALF_VISIBLE_ROWS-1 && !ui.first);
+        FEATURE_CHECK(!mouse_click(25,bottom-1,16,150000));
+        FEATURE_CHECK(!mouse_click(25,FOOTER_Y,16,200000) && !ui.modal);
+        alf_ui_select(&ui,0);
+    }
     mouse_click(STAR_X+3,LIST_Y+4,17,0);
     mouse_click(STAR_X+3,LIST_Y+4,17,100000);
     FEATURE_CHECK(!ui.modal);

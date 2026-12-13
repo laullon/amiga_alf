@@ -30,7 +30,7 @@ The [still image](screenshots/afterglow-library.png) and animation use native 32
 
 Press **Left** from ALL to wrap to [STRATEGY](screenshots/afterglow-genre.png). **Right** returns to ALL and restores the first group of genres. Click the pink arrow at the right edge to pan the tabs while keeping your game selected. Click a genre to apply it.
 
-Use **Down** to scroll past the eighth game. Check that the long title on row nine leaves room for its genre, year and two-digit disk count. **Space** toggles a star and **F1** opens favourites. A letter cycles matching games and either Amiga key picks a random game.
+With ALL selected, check that the ninth game fits above the footer with its full title, genre, year and two-digit disk count. Press **Down** to reach game ten and scroll the list. **Shift+Down** advances a page of nine games. **Space** toggles a star and **F1** opens favourites. A letter cycles matching games and either Amiga key picks a random game.
 
 The screenshots show native FS-UAE frames under Kickstart 1.3. Compare the [previous menu](screenshots/alf-game-deck.png) and [Copper Dreams splash](screenshots/alf-loading-feedback.png).
 
@@ -135,7 +135,7 @@ restored initial menu. No new KS2.04/AROS run is required for these checks.
 
 ## Saved favourites and category overflow
 
-The default eight games fit on screen and use the cached row images. The 12-game, nine-genre Afterglow fixture below exercises both scrolling axes and draws each row directly. Host tests cover large catalogs.
+The default eight games use cached row images and leave the ninth game slot empty. The 12-game, nine-genre Afterglow fixture below exercises both scrolling axes and draws each row directly. Host tests cover large catalogs.
 
 The overflow run checks horizontal scrolling, wraparound, the pinned
 Favourites view, a background save with concurrent selection redraws, actual readback
