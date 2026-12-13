@@ -58,9 +58,9 @@ def verify_frame_changes(out, pan_first):
     cases = [
         ('category-origin', 'category-overflow', [(83, 80, 314, 99)]),
         ('menu', 'menu-motion', []),
-        ('menu', 'selected', [(8, 116, 308, 128), (8, 129, 308, 141)]),
+        ('menu', 'selected', [(8, 116, 308, 129), (8, 130, 308, 143)]),
         ('selected', 'dismiss', []),
-        ('dismiss', 'favourite', [(294, 129, 308, 141), (8, 241, 128, 249)]),
+        ('dismiss', 'favourite', [(294, 130, 308, 143), (8, 246, 128, 254)]),
     ]
     for before, after, bounds in cases:
         if not (out / f'{before}-p0.bin').exists(): continue
@@ -82,9 +82,9 @@ def verify_frame_changes(out, pan_first):
     # empty font row between divider and shortcuts wastes a game slot.
     for state in ('menu', 'favourite'):
         planes = [(out / f'{state}-p{i}.bin').read_bytes() for i in range(3)]
-        rows = [y for y in range(237, 256)
+        rows = [y for y in range(243, 256)
                 if any(any(p[40*y:40*(y+1)]) for p in planes)]
-        if rows != [237, 242, 243, 244, 245, 246, 247]:
+        if rows != [243, 247, 248, 249, 250, 251, 252]:
             raise RuntimeError(f'{state}: unexpected footer pixels on lines {rows}')
     print('Verified selection, dialog restoration, favourite and footer pixels', flush=True)
 

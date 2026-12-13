@@ -82,15 +82,15 @@ enum {
     ALL_X = 6, ALL_WIDTH = 36, FAVS_X = 43, FAVS_WIDTH = 40,
     PAN_WIDTH = 14, PAN_LEFT = ALF_TAB_BEGIN - PAN_WIDTH, PAN_RIGHT = ALF_TAB_END,
     HEADER_Y = TAB_Y + TAB_HEIGHT, LIST_X = 8, LIST_Y = HEADER_Y + 17, LIST_WIDTH = 300,
-    ROW_STEP = 13, ROW_HEIGHT = ROW_STEP - 1,
+    ROW_STEP = 14, ROW_HEIGHT = ROW_STEP - 1,
     ROW_PLANE_BYTES = ((LIST_WIDTH + 15) / 16 * 2) * ROW_HEIGHT,
     ROW_BYTES = ROW_PLANE_BYTES * DEPTH,
     SCROLL_X = 311, GENRE_X = 166, YEAR_X = 230, DISKS_X = 263, STAR_X = 294,
     LIST_AREA_WIDTH = SCROLL_X + 2 - LIST_X,
-    /* Keep the shortcut text above the last eight PAL scanlines. The
-     * save message occupies the same six pixel rows as the shortcuts. */
-    FOOTER_Y = LIST_Y + ROW_STEP * ALF_VISIBLE_ROWS + 4,
-    HINT_Y = FOOTER_Y + 10
+    /* Centre the six-pixel text in the last twelve scanlines. Both the
+     * shortcuts and the save status use three pixels of padding per side. */
+    FOOTER_Y = LIST_Y + ROW_STEP * ALF_VISIBLE_ROWS + 1,
+    HINT_Y = FOOTER_Y + 9
 };
 static const UWORD palette[1 << DEPTH] = {
 #include "palette.inc"

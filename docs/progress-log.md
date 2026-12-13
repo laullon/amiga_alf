@@ -1173,8 +1173,8 @@ firmware, private ROM and release package were left alone.
 ## 2026-12-13 — Compact footer and ninth game row
 
 The original shortcut line had eight blank scanlines above it and eleven
-below. The revised footer leaves four above and eight below for the CRT.
-A 13-pixel row spacing fits nine titles in the [library](screenshots/afterglow-library.png)
+below. The first trial left four above and eight below for the CRT.
+The trial used 13-pixel row spacing to fit nine titles
 while keeping the 80-pixel animation and the same font. Page navigation
 and mouse selection use the new geometry.
 
@@ -1187,5 +1187,17 @@ after verifying the header pixels were identical.
 
 The hardware and emulator previews built separately under
 `build/afterglow/nine-rows/` to preserve the running emulator disk. The
-hardware payload is 59,396 bytes. The lower margin still needs a CRT check.
+hardware payload is 59,396 bytes. The next revision replaces this trial.
 No USB, firmware, ROM or release package changes.
+
+### Full-height PAL layout
+
+Removed the overscan allowance at the user's request. The final menu keeps
+nine titles at the original 14-pixel spacing. The divider sits at scanline
+243 and shortcuts occupy lines 247 through 252. This centres the text with
+three blank lines above and below. The same geometry applies while saving.
+The [animated preview](screenshots/afterglow-library.gif) uses the final
+KS1.3 framebuffer. The new hardware and interactive ADFs are in
+`build/afterglow/full-height/`, separate from earlier mounted preview images.
+All 53 host tests and both small KS1.3 runs passed again, including the
+three-pixel padding check for the shortcut and save messages.
