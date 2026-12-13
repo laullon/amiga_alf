@@ -1098,3 +1098,21 @@ record the result; the original layout reference is preserved. No hardware
 responsiveness or startup improvement is claimed for this visual pass. Physical
 feedback/rendering checks remain open. No USB, firmware, ROM or release ZIP was
 changed; detailed loading-performance work is deferred.
+
+## 2026-12-13 — Afterglow visual trial
+
+Kept the earlier design on `main` and tried [Afterglow](emulator-testing.md#afterglow-preview)
+on `preview/afterglow`. The desktop build generates and compresses the original
+sunset artwork so the 68000 can unpack it directly into three display planes.
+The Copper animates the sky. The library uses a shorter banner to fit eight
+titles and a sidebar with five scrolling genres plus two pinned filters.
+Moving between visible games redraws the affected rows and selected details.
+
+All 53 host tests passed. The PAL A500 KS1.3 smoke run with 12 titles and
+nine genres covered splash motion, cursor keys, filter overflow, partial
+redraw, simulated launch, favourite writes to a disposable ADF, F9 reload
+and F10 restoration. Fixed a strip of leftover sky in F10. After the run,
+adjusted the long-title spacing, launch dialog bounds and sample title,
+then built and opened the interactive preview. The hardware build compiled
+with a 58,064-byte payload. Real Amiga display and input checks remain open.
+No USB, firmware, private ROM or release archive changed.

@@ -55,36 +55,23 @@ const char *alf_ui_filter_name(uint16_t filter)
     if (filter==ALF_FILTER_FAVS) return "FAVS";
     return filter<alf_ui_filter_count()?genre(genre_order[filter-2u]):"";
 }
-void alf_ui_tabs(const struct alf_ui *ui, struct alf_tabs *tabs)
-{
-    int x=ALF_TAB_BEGIN;uint16_t at=ui->tab_first;
-    tabs->count=0;tabs->left=at!=0;
-    while (at<genre_count && tabs->count<ALF_TAB_MAX_VISIBLE) {
-        const char *name=alf_ui_filter_name(at+2u);int length=0;
-        while (name[length]) length++;
-        int width=length*6+14;
-        if (x+width>ALF_TAB_END) break;
-        struct alf_tab *tab=&tabs->items[tabs->count++];
-        tab->filter=at+2u;tab->x=x;tab->width=width;
-        x+=width+4;at++;
-    }
-    tabs->end=at;tabs->right=at<genre_count;
-}
+/* Pinned filters sit above a fixed-height genre list. Jump directly to a
+ * distant selection, even when wrapping from ALL to the last of 4096 genres. */
 static void reveal_filter(struct alf_ui *ui)
 {
-    if (ui->filter<2u) return;
-    uint16_t ordinal=ui->filter-2u;
-    if (ordinal<ui->tab_first) ui->tab_first=ordinal;
-    struct alf_tabs tabs;alf_ui_tabs(ui,&tabs);
-    while (ordinal>=tabs.end && ui->tab_first<ordinal) {
-        ui->tab_first++;alf_ui_tabs(ui,&tabs);
-    }
+    if (ui->filter < 2) return;
+    uint16_t at = ui->filter - 2;
+    if (at < ui->genre_first) ui->genre_first = at;
+    else if (at >= ui->genre_first + ALF_VISIBLE_GENRES)
+        ui->genre_first = at - ALF_VISIBLE_GENRES + 1;
 }
 int alf_ui_scroll_categories(struct alf_ui *ui, int direction)
 {
-    struct alf_tabs tabs;alf_ui_tabs(ui,&tabs);
-    if (ui->modal || (direction<0?!tabs.left:!tabs.right)) return 0;
-    if (direction<0) ui->tab_first--;else ui->tab_first++;
+    if (ui->modal) return 0;
+    if (direction < 0 && ui->genre_first) ui->genre_first--;
+    else if (direction > 0 && ui->genre_first + ALF_VISIBLE_GENRES < genre_count)
+        ui->genre_first++;
+    else return 0;
     return 1;
 }
 uint16_t alf_ui_game(const struct alf_ui *ui)
@@ -108,14 +95,14 @@ static void refresh(struct alf_ui *ui, uint16_t keep, uint16_t fallback)
 }
 void alf_ui_init(struct alf_ui *ui)
 {
-    categories();ui->filter=ui->tab_first=ui->modal=0;
+    categories();ui->filter=ui->genre_first=ui->modal=0;
     refresh(ui,ALF_NO_GAME,0);
 }
 int alf_ui_set_filter(struct alf_ui *ui, uint16_t filter)
 {
     if (ui->modal || filter>=alf_ui_filter_count()) return 0;
     if (filter==ui->filter) {
-        uint16_t previous=ui->tab_first;reveal_filter(ui);return previous!=ui->tab_first;
+        uint16_t previous=ui->genre_first;reveal_filter(ui);return previous!=ui->genre_first;
     }
     uint16_t keep=alf_ui_game(ui);ui->filter=filter;reveal_filter(ui);
     refresh(ui,keep,0);return 1;

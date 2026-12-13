@@ -12,16 +12,23 @@ python3 tools/run_ui.py --kickstart .local/roms/kick37175.A500
 
 The emulator profile boots `build/ALF-emulator.adf` without an HDD or Workbench. `emulator/catalog.txt` contains illustrative ALF3 records; it has no game files. An optional `--catalog-fixture path/to/catalog.txt` build argument replaces that fixture. Selection shows a simulated launch dialog. The official build has neither fixture fallback nor simulator dialog.
 
-## Copper Dreams preview
+## Afterglow preview
 
-![Native Copper Dreams loading feedback captured from FS-UAE](screenshots/alf-loading-feedback.png)
+![Afterglow loading in FS-UAE](screenshots/afterglow-loading.png)
+![Afterglow library in FS-UAE](screenshots/afterglow-library.png)
+
+Run these commands from the project root with your local Kickstart 1.3 ROM.
 
 ```sh
-python3 tools/build_ui.py --emulator --splash-preview
+python3 tools/build_ui.py --emulator --splash-preview --catalog-fixture emulator/afterglow.txt
 python3 tools/run_ui.py --splash-preview
 ```
 
-The [current visual pass](amiga-visual-refresh.md) adds stage/count feedback and a segmented progress bar. This explicit preview keeps the loading splash visible until Enter, Space or a mouse click. Its Copper bands and greetings scroller use the same native code as the runtime. Normal emulator builds simulate a six-second read; the official build has no minimum hold and closes the splash when loading/preparation finishes.
+The preview animates the counter up to the number of sample titles and waits at the sunset. Press Enter, Space or click to continue. The hardware build uses actual loading progress and continues automatically. Neither the sample catalog nor the emulator contains game disks. Enter on a title opens a simulated launch dialog.
+
+Try moving past the eighth game and fifth visible genre. Up and Down select games, Left and Right cycle filters, Space toggles a star and F1 opens favourites. The year and disk count follow the highlighted title. A letter cycles matching games and either Amiga key picks a random game.
+
+The images above are from the KS1.3 smoke run, before final spacing adjustments. Compare the [previous menu](screenshots/alf-game-deck.png) and [Copper Dreams splash](screenshots/alf-loading-feedback.png).
 
 ## Scripted screen checks
 
@@ -31,7 +38,7 @@ python3 tools/smoke_ui.py
 python3 tools/smoke_ui.py --kickstart .local/roms/kick37175.A500
 ```
 
-Two splash checkpoints capture the actual per-line Copper palette and moving text strip. The test requires both to change. Nine further checkpoints capture the actual live bitplanes after native input: menu, selection, launch modal, dismissal, favourite, empty favourites, mouse selection, scrolling and the final catalog entry. The final checkpoint verifies the complete count and last game ID, including values above 255. Pixel comparisons require selection changes to stay inside the two rows, dismissal to restore the previous frame, and favourite changes to repaint only their row. The smoke also requires delivery of the VBlank signal to the UI task. Captures and scanline timings stay under ignored `build/`.
+Two splash checkpoints capture the actual per-line Copper palette and moving text strip. The test requires both to change. Nine further checkpoints capture the actual live bitplanes after native input: menu, selection, launch modal, dismissal, favourite, empty favourites, mouse selection, scrolling and the final catalog entry. The final checkpoint verifies the complete count and last game ID, including values above 255. Pixel comparisons check the two selection rows and the year/disk field, verify that closing the dialog restores the previous frame, and check the favourite redraw. The smoke also requires delivery of the VBlank signal to the UI task. Captures and scanline timings stay under ignored `build/`.
 
 ## Runtime failure path
 
@@ -124,15 +131,15 @@ restored initial menu. No new KS2.04/AROS run is required for these checks.
 
 ## Saved favourites and category overflow
 
-Use the default eight-game catalog for routine UI checks, as requested by the user. It already has five genres and exercises overflow. Keep large-count boundaries in fast host tests; repeat large emulator runs only for a specific size/memory change or explicit request.
+The default eight games and five genres fit on screen. Use the 12-game, nine-genre Afterglow fixture below to exercise scrolling in both lists. Host tests cover large catalogs.
 
-Ordinary UI smoke now captures category-strip panning, a far genre, the pinned
-FAVS view, a background save with concurrent selection redraws, actual readback
+The overflow run checks sidebar scrolling, a far genre, the pinned
+Favourites view, a background save with concurrent selection redraws, actual readback
 and F9 with retained stars. The worker's main-task snapshot has a revision so
 edits during a save remain pending. A private KS1.3 task owns its reply port.
 
 ```sh
-python3 tools/build_ui.py --emulator --smoke
+python3 tools/build_ui.py --emulator --smoke --catalog-fixture emulator/afterglow.txt
 python3 tools/smoke_ui.py --favourites-write-test --output build/favourites-write-ks13
 python3 tools/smoke_ui.py --image build/favourites-write-ks13/writable-favourites.adf --expect-saved-favourites --output build/favourites-cold-ks13
 ```

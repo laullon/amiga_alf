@@ -323,10 +323,12 @@ def build(toolchain, emulator=False, smoke=False, probe=False,
             cache_fixture_id = source_id(adf_cache_games)
     out = ROOT / 'build'
     out.mkdir(exist_ok=True)
+    from afterglow import generate as assemble_scenery
+    assemble_scenery(out / 'alf_scenery.inc')
     compiler = toolchain / 'bin/m68k-amigaos-gcc'
     objcopy = toolchain / 'bin/m68k-amigaos-objcopy'
     target = 'ALF'
-    common = [str(compiler), '-m68000', '-mcrt=nix13', '-DALF_CATALOG_68000', '-DALF_LZ4_68000', '-DALF_PROFILE_ENABLED',
+    common = [str(compiler), '-iquote', str(out), '-m68000', '-mcrt=nix13', '-DALF_CATALOG_68000', '-DALF_LZ4_68000', '-DALF_PROFILE_ENABLED',
               f'-DALF_CATALOG_NAME="{catalog_name}"',
               f'-DALF_CATALOG_FAT_NAME="{catalog_name.split(".")[0].ljust(8)}BIN"']
     sources = ['amiga/ui/keyboard.c', 'amiga/ui/keyboard_handler.S', 'amiga/ui/favourites_worker.c', 'amiga/ui/model.c', 'amiga/ui/main.c', 'amiga/ui/compact_font.c', 'amiga/ui/splash.c',
@@ -336,7 +338,7 @@ def build(toolchain, emulator=False, smoke=False, probe=False,
                'amiga/src/alf_preferences.c', 'amiga/flashfloppy/cache_disk.c']
     if emulator:
         target += '-emulator'
-        common.extend(['-DALF_EMULATOR', '-iquote', str(out)])
+        common.append('-DALF_EMULATOR')
         if adf_cache_benchmark:
             common.extend(['-DALF_ADF_CACHE_BENCHMARK', f'-DALF_ADF_CACHE_GAMES={adf_cache_games}'])
             sources.extend(['amiga/tests/adf_cache_benchmark.c', 'amiga/tests/cache_checks_vectors.c'])
@@ -349,6 +351,7 @@ def build(toolchain, emulator=False, smoke=False, probe=False,
             # CODE on this toolchain, which can exceed the boot loader's per-hunk
             # bound when the native MFM test corpus and full library coexist.
             from packed_catalog import pack_catalog
+            common.append(f'-DALF_PREVIEW_GAMES={len(fixture.splitlines())-1}')
             packed = pack_catalog(fixture.encode('ascii'))
             (out / 'alf_catalog_emulator.inc').write_text(
                 'static uint8_t fixture[] = {' + ','.join(str(byte) for byte in packed) + '};\n')

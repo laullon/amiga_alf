@@ -33,10 +33,10 @@ def verify_frame_changes(out):
                     yield ((offset % 40) * 8 + bit, offset // 40)
 
     cases = [
-        ('category-origin', 'category-overflow', [(8, 47, 312, 65)]),
-        ('menu', 'selected', [(8, 86, 304, 106), (8, 108, 304, 128)]),
+        ('category-origin', 'category-overflow', [(8, 116, 80, 212)]),
+        ('menu', 'selected', [(88, 84, 308, 99), (88, 100, 308, 115), (8, 218, 108, 232)]),
         ('selected', 'dismiss', []),
-        ('dismiss', 'favourite', [(8, 108, 304, 128), (106, 25, 312, 36)]),
+        ('dismiss', 'favourite', [(88, 100, 308, 115), (110, 218, 240, 232)]),
     ]
     for before, after, bounds in cases:
         if not (out / f'{before}-p0.bin').exists(): continue
@@ -50,7 +50,9 @@ def verify_frame_changes(out):
                     break
             else:
                 raise RuntimeError(f'{before} → {after}: unexpected pixel change at {x},{y}')
-        if (before == 'dismiss' and 0 not in changed_regions) or (before != 'dismiss' and len(changed_regions) != len(bounds)):
+        # Year/disks can be identical. A saved-state label can also stay put.
+        required = {0, 1} if before == 'menu' else {0} if bounds else set()
+        if not required.issubset(changed_regions):
             raise RuntimeError(f'{before} → {after}: expected changes in all affected regions')
     print('Verified selection, dialog restoration and favourite frame differences', flush=True)
 
@@ -367,7 +369,9 @@ def run(kickstart, out=None, probe=False, adf_cache_benchmark=False, adf_cache_w
             print('Verified no-DA failure, fresh boot read and no disk selection', flush=True)
         if not adf_cache_benchmark and (out / 'splash-early-palette.bin').read_bytes() == (out / 'splash-late-palette.bin').read_bytes():
             raise RuntimeError('Copper colours did not animate')
-        if not adf_cache_benchmark and (out / 'splash-early-p1.bin').read_bytes() == (out / 'splash-late-p1.bin').read_bytes():
+        # Compare just the moving text. The counter can change independently.
+        if not adf_cache_benchmark and ((out / 'splash-early-p1.bin').read_bytes()[231*40:239*40] ==
+                                        (out / 'splash-late-p1.bin').read_bytes()[231*40:239*40]):
             raise RuntimeError('greetings scroller did not move')
         if not adf_cache_benchmark:
             print('Verified animated Copper colours and moving scroller', flush=True)
