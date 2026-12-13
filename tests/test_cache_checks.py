@@ -52,7 +52,7 @@ class CacheChecksTests(unittest.TestCase):
             subprocess.run(['cc', '-O2', '-fsanitize=address,undefined',
                 '-fno-omit-frame-pointer', '-std=c99', '-Wall', '-Wextra', '-Werror',
                 '-pedantic', '-I', 'amiga/include', *SOURCES,
-                'amiga/src/alf_catalog_cache.c', 'amiga/tests/test_catalog_cache.c',
+                'amiga/src/alf_catalog_cache.c', 'amiga/src/alf_lz4.c', 'amiga/src/alf_cache_lz4.c', 'amiga/tests/test_catalog_cache.c',
                 '-o', str(binary)], cwd=ROOT, check=True)
             subprocess.run([str(binary)], check=True)
 

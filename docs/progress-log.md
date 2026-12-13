@@ -1005,3 +1005,43 @@ ADF's 109,102 bytes remain a host-only size probe with no timing result. Recorde
 scope differences, prepared-versus-text representation, changed metadata and
 single-run/workload assumptions in the [comparison](hardware-results/2026-12-13-saved-library-timing.md#usb-and-adf-plain-and-compressed-full-library-comparison).
 Verified all source ledger sums and arithmetic. No runtime, USB or firmware change.
+
+## 2026-12-13 — Implement and qualify compressed prepared ADF cache
+
+The user requested the compressed ADF trial. Implemented the single current
+ALFCACH3 layout with a metadata-checked directory of independent 16 KiB blocks,
+raw-sector fallback, bounded temporary workspaces and direct native record-array
+decoding. Reused the existing 68000 LZ4 decoder; added a small C encoder for
+infrequent saves. Preserved source-ID freshness, no whole-body CRC on hits,
+record bounds, the inactive-bank byte-verified commit and source/F9 recovery.
+ALZ2 source catalogs and the independent preference format remain unchanged.
+
+Started with eight games on KS1.3: compressed load, native save, actual ADF-file
+verification and fresh-process reload pass. Then compared the same 3,145-game
+catalog, code and preferences at 100% floppy speed. Raw startup was 23.375 s;
+desktop-compressed startup was 19.024 s, saving 4.351 s / 18.61%. Reads decreased
+13.284 to 6.647 s and decrunch added 2.229 s. The real Gotek ID/transport step is
+excluded; this does not establish a new physical timing against 28.96 s.
+
+The native C writer produced 124,416 stored bytes, committed generation 2 in the
+inactive bank, and reloaded all records correctly in a fresh process. Desktop
+prefill occupies 112,640 sector-aligned body bytes versus 232,960 raw. Both native
+runs ended with identical free-memory counters and intact canaries. All full
+loaded records and launch targets match the independent host oracle. The ordinary
+eight-game keyboard/copper/favourites/F9 UI regression passes. All 53 host tests
+pass, including sanitizer-backed interrupted writes, corrupt streams, allocation
+fallback, mixed blocks and valid legacy-header refresh. No KS2.04 or AROS run.
+
+Added explicit preference-only overlay support for program upgrades and prepared
+the official full-catalog ADF. The user first selected local preparation, then
+reported the USB connected, authorizing the copy/eject continuation. Verified its
+UUID/current files, backed up the tested ADF/catalog/configuration locally,
+rebuilt against its current catalog/favourites, installed and byte-verified only
+ALF/ALF.ADF, then successfully ejected disk16. The catalog, configuration, games
+and firmware stayed byte-identical. The starter ZIP was not rebuilt.
+
+See [ADR 0018](adr/0018-compressed-prepared-adf-cache.md), the
+[format, migration and timing guide](compressed-adf-cache.md) and
+[reproducible benchmark record](research-results/2026-12-13-compressed-adf-cache.json).
+Physical compressed startup, favourites, game launches and return remain the next
+user checks; both F10 pages are requested before Play.

@@ -12,6 +12,7 @@ import build_ui
 import packed_catalog
 import prepare_adf
 from adf_cache_fixture import DESCRIPTOR0, DESCRIPTOR1, OFFSET, RECORD
+from adf_cache_format import image_records
 from test_ui_build import executable
 
 ROOT = Path(__file__).parents[1]
@@ -39,7 +40,7 @@ class PrepareADFTests(unittest.TestCase):
         self.assertEqual(image[78848:78853], b'FAVS!')
         self.assertEqual(image[:DESCRIPTOR0], original[:DESCRIPTOR0])
         self.assertEqual(image[DESCRIPTOR1:DESCRIPTOR1+512], bytes(512))
-        self.assertEqual(RECORD.unpack_from(image, OFFSET)[8], b'-'+bytes(4))
+        self.assertEqual(RECORD.unpack_from(image_records(image))[8], b'-'+bytes(4))
         allowed = [(DESCRIPTOR0,DESCRIPTOR0+512), (DESCRIPTOR1,DESCRIPTOR1+512),
                    (OFFSET,OFFSET+303104), (OFFSET+304128,OFFSET+304128+303104)]
         self.assertTrue(all(any(start <= i < end for start,end in allowed)
@@ -56,6 +57,17 @@ class PrepareADFTests(unittest.TestCase):
         original[4:8] = (build_ui.checksum(original[:1024]) ^ 0xffffffff).to_bytes(4, 'big')
         with self.assertRaisesRegex(ValueError, 'overlaps'):
             prepare_adf.prepare(original, packed_catalog.pack_catalog(raw))
+
+    def test_program_upgrade_copies_only_reserved_preferences(self):
+        base=build_ui.disk_image(bytes(4),executable())
+        donor=bytearray(base);donor[78848:78853]=b'STARS';donor[236544:236549]=b'ROOT!'
+        donor[OFFSET:OFFSET+5]=b'CACHE'
+        changed=prepare_adf.with_preferences(base,donor)
+        self.assertEqual(changed[:DESCRIPTOR0],base[:DESCRIPTOR0])
+        self.assertEqual(changed[OFFSET:],base[OFFSET:])
+        self.assertEqual(changed[78848:78853],b'STARS')
+        self.assertEqual(changed[236544:236549],b'ROOT!')
+        with self.assertRaises(ValueError):prepare_adf.with_preferences(base,bytes(901120))
 
     @unittest.skipUnless(shutil.which('cc'), 'host C compiler unavailable')
     def test_prefill_matches_production_parser_and_loader(self):
@@ -74,13 +86,15 @@ class PrepareADFTests(unittest.TestCase):
             adapter = Path(name) / 'adapter.c'
             adapter.write_text('''#include "alf_catalog_cache.h"
 #include <string.h>
+#include <stdlib.h>
+static void release(void *p,size_t n) { (void)n;free(p); }
 static int rd(void *ctx,uint32_t offset,void *out,size_t n) {
  if(offset>901120 || n>901120-offset)return -1;
  memcpy(out,(const unsigned char *)ctx+offset,n);return 0;
 }
 int load_image(void *image,struct alf_catalog_game *games) {
  struct alf_cache_io io={0};struct alf_cache_descriptor d[2];
- io.context=image;io.read=rd;
+ io.context=image;io.read=rd;io.allocate=malloc;io.release=release;
  if(alf_cache_scan(&io,d)||!d[0].valid)return -1;
  return alf_cache_load(&io,&d[0],games,4096);
 }
@@ -88,7 +102,7 @@ int load_image(void *image,struct alf_catalog_game *games) {
             subprocess.run(['cc','-shared','-fPIC','-O2','-Wall','-Wextra','-Werror',
                 '-I','amiga/include','amiga/src/alf_catalog.c','amiga/src/alf_fat32.c',
                 'amiga/src/alf_adf.c','amiga/src/alf_cache_checks.c',
-                'amiga/src/alf_catalog_cache.c',str(adapter),'-o',str(library)], cwd=ROOT, check=True)
+                'amiga/src/alf_catalog_cache.c','amiga/src/alf_lz4.c','amiga/src/alf_cache_lz4.c',str(adapter),'-o',str(library)], cwd=ROOT, check=True)
             api = ctypes.CDLL(str(library))
             api.alf_catalog_parse.argtypes = [ctypes.c_char_p,ctypes.c_size_t,ctypes.POINTER(Game),ctypes.c_size_t]
             expected = (Game*4096)()
@@ -100,4 +114,20 @@ int load_image(void *image,struct alf_catalog_game *games) {
             api.load_image.argtypes = [ctypes.c_void_p,ctypes.POINTER(Game)]
             actual = (Game*4096)()
             self.assertEqual(api.load_image(ctypes.create_string_buffer(image),actual),0)
+            self.assertEqual(records,b''.join(map(serialize,actual)))
+            # A literal block inside an otherwise compressed bank shares the
+            # same directory contract. Exercise its copy path across records.
+            from adf_cache_format import descriptor, DESCRIPTOR0, OFFSET, STRIDE
+            from packed_catalog import BLOCK, compress_block
+            body=bytearray();lengths=[]
+            for at in range(0,len(records),BLOCK):
+                block=records[at:at+BLOCK]
+                encoded=block if at==0 else compress_block(block)
+                if len(encoded)>=len(block):encoded=block
+                lengths.append(len(encoded));body.extend(encoded)
+                body.extend(bytes((-len(encoded))%512))
+            mixed=bytearray(image)
+            mixed[OFFSET:OFFSET+len(body)]=body
+            mixed[DESCRIPTOR0:DESCRIPTOR0+512]=descriptor(0,4096,1,image[DESCRIPTOR0+24:DESCRIPTOR0+56],lengths)
+            self.assertEqual(api.load_image(ctypes.create_string_buffer(bytes(mixed)),actual),0)
             self.assertEqual(records,b''.join(map(serialize,actual)))

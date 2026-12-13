@@ -1,5 +1,9 @@
 # Automatic ADF catalog cache — 2026-12-10
 
+Current encoding: [ALFCACH3 compressed prepared records](compressed-adf-cache.md),
+added 2026-12-13. The original timing experiments below used the raw ALFCACH2
+cache. Source-ID freshness and the accepted integrity policy remain unchanged.
+
 Later UI work adds [independent saved favourites and scrolling genres](favourites-and-categories.md). The benchmark below describes its original cache-only revision; it does not include subsequent settings startup work.
 
 Status: integrated in the official launcher; host and KS1.3 emulator checks pass.
@@ -90,18 +94,18 @@ other. All offsets are absolute ADF bytes.
 | Record bank 1 | 574,464 | 303,104 bytes (4,096 × 74) |
 | ADF end | 901,120 | Last bank ends at 877,568 |
 
-Each record is explicit big-endian data: title 24 bytes, folder 9, image 13,
+Each expanded record is explicit big-endian data: title 24 bytes, folder 9, image 13,
 boot CRC32 4, sample CRC32 4, sample sector 2, disk count 1, genre 10, year 5,
 category 1 and initial favourite 1. String tails are zero-filled. Compile-time
 68000 ABI checks permit direct reads into the allocated record array; portable
 host tests use a field codec. Partial final sectors never overwrite the array.
 
-Each 512-byte descriptor contains:
+The current ALFCACH3 descriptor contains:
 
 | Offset | Bytes | Value |
 | --- | ---: | --- |
-| 0 | 8 | `ALFCACH2` |
-| 8 | 4 | Layout version 2 |
+| 0 | 8 | `ALFCACH3` |
+| 8 | 4 | Layout version 3 |
 | 12 | 4 | Record size 74 |
 | 16 | 4 | Record count, 0–4,096 |
 | 20 | 4 | Body length, count × 74 |
@@ -109,10 +113,16 @@ Each 512-byte descriptor contains:
 | 56 | 4 | Nonzero generation, serial comparison with wrap |
 | 60 | 4 | Commit marker `CMIT` |
 | 64 | 4 | Physical slot 0 or 1 |
-| 68 | 440 | Reserved zero bytes |
+| 68 | 4 | Codec: raw 0 or blocked LZ4 1 |
+| 72 | 4 | Stored bytes including sector padding |
+| 76 | 4 | Block count, zero for raw |
+| 80 | 38 | Up to 19 16-bit payload lengths |
+| 118 | 390 | Reserved zero bytes |
 | 508 | 4 | CRC32 of descriptor bytes 0–507 |
 
-There is no body CRC in the descriptor. Match the source ID and choose the
+Independent compressed blocks expand to at most 16 KiB, directly into the native
+record array. The [compression guide](compressed-adf-cache.md#format-and-memory-bounds)
+defines literal blocks, padding and directory bounds. There is no body CRC in the descriptor. Match the source ID and choose the
 newest compatible committed descriptor. Incompatible, empty, torn or unreadable
 metadata is ignored. A failed body load triggers the bounded source refresh;
 it does not publish partially loaded records to the UI.
@@ -251,3 +261,10 @@ Host differential tests compare all 4,096 prepared records with the production C
 parser and load the resulting image through the production C cache loader. The
 full real library can be prepared on the host without running a large emulator
 fixture. First hardware reuse of this prefilled image remains a separate check.
+
+For a program upgrade that preserves the stick's latest favourite choices, use
+`--preferences-from build/current-tested.ADF` with `prepare_adf.py`. Only the
+stable reserved preference regions are copied from that donor; its old program
+and cache descriptors/bodies are not reused. Keep the donor as a backup. Existing
+ALZ2 source catalogs stay compatible with the new cache runtime. Unsupported
+older saved caches refresh from that source automatically.

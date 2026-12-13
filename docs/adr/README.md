@@ -23,4 +23,6 @@
 
 - [0017: Offline genre enrichment](0017-offline-genre-enrichment.md)
 
+- [0018: Compressed prepared ADF cache](0018-compressed-prepared-adf-cache.md)
+
 Add a dated ADR for meaningful changes; supersede rather than silently erase old decisions.

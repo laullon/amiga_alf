@@ -284,3 +284,20 @@ no exact F10 phase measurements were provided. A host-only size probe suggests
 compressed prepared records are worth benchmarking (109,102 versus 232,730 bytes).
 This establishes a byte saving, not a native timing result. No cache format or
 accepted integrity policy changed in the genre update.
+
+## 2026-12-13 — Native compressed ADF result
+
+The user authorized the compressed-cache trial after comparing physical USB/ADF
+results. Implemented ALFCACH3 while retaining the current record/source/pref formats
+and integrity policy. The controlled same-program/metadata/favourites KS1.3 pair
+measured 23.375 s raw and 19.024 s compressed; decrunch cost 2.229 s. Stored body
+fell from 232,960 to 112,640 bytes. The earlier 109,102-byte host probe used a
+different container; sector padding in the deployed block layout explains the
+larger 112,640-byte stored body.
+
+The C writer produced a compatible 124,416-byte stream with its smaller match
+search. Native save and fresh-process reload pass, as do the ordinary eight-game
+UI tests and 53 host tests. These establish correctness and an emulator speedup;
+physical Gotek startup time remains unmeasured. The verified ADF was deployed on
+the subsequently connected USB with its current favourites preserved, and safe
+eject succeeded. [Full evidence and limits](compressed-adf-cache.md).

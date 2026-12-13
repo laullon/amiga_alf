@@ -5,6 +5,9 @@
 /* Emulator-only, read-only experiment. Not the persistent cache contract.
  * Every timing is a difference of PAL scanline samples, nominally 64 us.
  * Keep field order synchronized with the host runner's checked report schema. */
+#ifndef ALF_ADF_CACHE_GAMES
+#define ALF_ADF_CACHE_GAMES 4096u
+#endif
 struct IOStdReq;
 struct alf_cache_benchmark_report {
     uint32_t magic, failure, records, payload_bytes, read_bytes, read_calls;
@@ -14,6 +17,7 @@ struct alf_cache_benchmark_report {
     uint32_t verified_entries, allocation_lines, header_lines;
     uint32_t targets_verified, records_address;
     uint32_t check_cases, check_failure, body_crc_checked, source_calls;
+    uint32_t stored_bytes, codec, unpack_lines;
 };
 int alf_cache_check_vectors(int exhaustive, uint32_t *checks);
 struct alf_launch_target;

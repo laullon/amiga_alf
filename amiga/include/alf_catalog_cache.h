@@ -2,6 +2,10 @@
 #define ALF_CATALOG_CACHE_H
 #include "alf_catalog.h"
 
+#define ALF_CACHE_BLOCK 16384u
+#define ALF_CACHE_BLOCKS 19u
+#define ALF_CACHE_RAW 0u
+#define ALF_CACHE_LZ4 1u
 #define ALF_CACHE_ID_BYTES 32u
 #define ALF_CACHE_MAX_GAMES 4096u
 #define ALF_CACHE_RECORD_BYTES 74u
@@ -13,7 +17,8 @@
 
 struct alf_cache_descriptor {
     unsigned int valid, slot;
-    uint32_t count, bytes, generation;
+    uint32_t count, bytes, generation, codec, stored_bytes, blocks;
+    uint16_t block_bytes[ALF_CACHE_BLOCKS];
     uint8_t id[ALF_CACHE_ID_BYTES];
 };
 enum alf_cache_stage { ALF_CACHE_LOADING, ALF_CACHE_SAVING };
@@ -29,11 +34,17 @@ struct alf_cache_io {
     void (*stage)(void *, enum alf_cache_stage);
     uint32_t (*clock)(void); /* optional benchmark observer, no drive timing */
     uint32_t *validation_ticks;
+    /* Optional bounded temporary storage. Missing/failed allocation permits
+     * raw saves; a compressed hit falls back through the source controller. */
+    void *(*allocate)(size_t);
+    void (*release)(void *, size_t);
+    uint32_t *unpack_ticks;
 };
 enum alf_cache_outcome { ALF_CACHE_NONE, ALF_CACHE_HIT, ALF_CACHE_CREATED, ALF_CACHE_UNSAVED };
 struct alf_cache_report {
     uint32_t outcome, count, source_calls, rebuilt_bad_cache, verified_bytes, slot, generation;
     uint8_t id[ALF_CACHE_ID_BYTES];
+    uint32_t codec, stored_bytes;
 };
 /* A source first checks its small host-generated ID. Return CACHED with a
  * matching slot to avoid the full transfer; otherwise fill validated records.

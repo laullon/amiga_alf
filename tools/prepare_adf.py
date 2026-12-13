@@ -10,7 +10,7 @@ import json
 from pathlib import Path
 import re
 import struct
-from adf_cache_fixture import DESCRIPTOR0, DESCRIPTOR1, OFFSET, STRIDE, RECORD, descriptor
+from adf_cache_format import DESCRIPTOR0, DESCRIPTOR1, OFFSET, STRIDE, RECORD, descriptor, pack_records
 from build_ui import LAUNCHER_IDENTITY, LAUNCHER_IDENTITY_OFFSET, checksum
 from library_names import SHORT_ADF
 from packed_catalog import unpack_catalog
@@ -44,12 +44,31 @@ def records_from_text(raw):
     return bytes(records)
 
 
-def prepare(image, catalog):
+def validate_image(image):
     if (len(image) != 901120 or image[LAUNCHER_IDENTITY_OFFSET:512] != LAUNCHER_IDENTITY
             or checksum(image[:1024]) != 0xffffffff):
         raise ValueError('input is not a valid ALF launcher ADF')
     if 512 + struct.unpack_from('>I', image, 16)[0] > DESCRIPTOR0:
         raise ValueError('launcher executable overlaps the reserved cache')
+
+
+def with_preferences(image, donor):
+    """Overlay only the stable preference regions when upgrading a program.
+
+    Both inputs must be ALF images whose code ends before the reserved tracks.
+    Old cache descriptors/bodies are never copied. The runtime validates the
+    preserved preference roots/pages using their existing version and CRCs.
+    """
+    validate_image(image);validate_image(donor)
+    result=bytearray(image)
+    for offset,length in ((78848,150528),(236544,512),(242176,512)):
+        result[offset:offset+length]=donor[offset:offset+length]
+    return bytes(result)
+
+
+def prepare(image, catalog, compressed=True, preferences_from=None):
+    validate_image(image)
+    if preferences_from is not None:image=with_preferences(image,preferences_from)
     raw = unpack_catalog(catalog)  # Host verifies block CRCs and the source ID.
     records = records_from_text(raw)
     identifier = hashlib.sha256(raw).digest()
@@ -58,10 +77,11 @@ def prepare(image, catalog):
     for header, body in ((DESCRIPTOR0, OFFSET), (DESCRIPTOR1, OFFSET+STRIDE)):
         result[header:header+512] = bytes(512)
         result[body:body+4096*RECORD.size] = bytes(4096*RECORD.size)
-    result[OFFSET:OFFSET+len(records)] = records
+    body, lengths = pack_records(records, compressed)
+    result[OFFSET:OFFSET+len(body)] = body
     count = len(records)//RECORD.size
-    result[DESCRIPTOR0:DESCRIPTOR0+512] = descriptor(0, count, 1, identifier)
-    return bytes(result), {'games': count, 'record_bytes': len(records), 'source_id': identifier.hex(),
+    result[DESCRIPTOR0:DESCRIPTOR0+512] = descriptor(0, count, 1, identifier, lengths)
+    return bytes(result), {'games': count, 'record_bytes': len(records), 'stored_bytes': len(body), 'cache_codec': 'lz4' if lengths else 'raw', 'source_id': identifier.hex(),
                            'adf_sha256': hashlib.sha256(result).hexdigest(),
                            'catalog_sha256': hashlib.sha256(catalog).hexdigest()}
 
@@ -71,11 +91,12 @@ def main():
     parser.add_argument('adf', type=Path)
     parser.add_argument('catalog', type=Path)
     parser.add_argument('output', type=Path)
+    parser.add_argument('--preferences-from', type=Path, help='preserve settings from an older tested ADF while upgrading its program')
     args = parser.parse_args()
     try:
         if args.output.resolve() in (args.adf.resolve(), args.catalog.resolve()):
             raise ValueError('write a separate output ADF; retain the originals')
-        image, report = prepare(args.adf.read_bytes(), args.catalog.read_bytes())
+        image, report = prepare(args.adf.read_bytes(), args.catalog.read_bytes(), preferences_from=args.preferences_from.read_bytes() if args.preferences_from else None)
         args.output.write_bytes(image)
         print(json.dumps(report, indent=2))
     except (OSError, ValueError) as error:

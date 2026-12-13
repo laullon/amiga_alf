@@ -154,3 +154,15 @@ and separates host-only binary size experiments from native/hardware results.
 The [hardware ledger](hardware-results/2026-12-13-saved-library-timing.md) records
 the exact result, source boundaries and next evidence gates. It does not establish
 physical category browsing or game launch/return results.
+
+## Compressed prepared ADF cache — ADR 0018
+
+- [x] Add one current cache version with checked LZ4 block directory and raw fallback.
+- [x] Preserve source-ID policy, bounded decode and inactive-bank verified saves.
+- [x] Keep stack usage bounded and preference regions stable during program upgrades.
+- [x] Pass small native load/save/reboot and ordinary keyboard/favourites regression.
+- [x] Benchmark identical real full-catalog fixtures: 23.375 to 19.024 s on KS1.3.
+- [x] Verify full C-encoder persistence and fresh-process reload.
+- [x] Install the current-favourites-preserving ADF and safely eject the USB.
+- [ ] Measure both F10 pages on the real Gotek and test game launch/swap/return.
+- [ ] Investigate the remaining favourite/binding setup cost after hardware confirmation.

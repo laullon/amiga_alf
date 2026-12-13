@@ -22,5 +22,7 @@ int alf_packed_feed(void *, const uint8_t *, size_t);
 int alf_packed_finish(const struct alf_packed_stream *);
 /* Separate input/output buffers. Bounds checked; output undefined on error.
  * Empty raw LZ4 is accepted by the codec, but container blocks are nonempty. */
+/* Cache saves use a caller-owned 8 KiB table; no hidden allocation/state. */
+int alf_cache_lz4_encode(const uint8_t *, size_t, uint8_t *, size_t, uint16_t[4096]);
 int alf_lz4_decode(const uint8_t *, uint32_t, uint8_t *, uint32_t);
 #endif

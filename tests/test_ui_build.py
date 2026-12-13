@@ -170,10 +170,11 @@ class AdfCacheBenchmarkTests(unittest.TestCase):
         header = seeded[desc:desc+512]
         magic, version, width, count, size = struct.unpack_from('>8s4I', header)
         self.assertEqual((magic, version, width, count, size),
-                         (b'ALFCACH2', 2, 74, 4096, 303104))
+                         (b'ALFCACH3', 3, 74, 4096, 303104))
         self.assertEqual(header[24:56], cache_fixture.source_id())
         self.assertEqual(zlib.crc32(header[:508]), struct.unpack_from('>I', header, 508)[0])
-        records = seeded[offset:offset+size]
+        from adf_cache_format import image_records
+        records = image_records(seeded)
         self.assertEqual(records, cache_fixture.prepared_records())
         self.assertEqual(seeded[desc+512:offset], base[desc+512:offset])
         self.assertEqual(seeded[offset+size:], base[offset+size:])

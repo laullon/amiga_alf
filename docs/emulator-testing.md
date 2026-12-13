@@ -165,3 +165,26 @@ raw codes. Native keyboard assertions total 30. See [ADR 0015](adr/0015-ks13-raw
 and the [before/after record](research-results/2026-12-10-ks13-cursor-fix.json).
 The interactive runner captures on click and enables full keyboard emulation;
 F12 opens the menu/releases capture. Automated smoke keeps host capture off.
+
+## Compressed prepared-cache checks
+
+Use a small native fixture before large performance comparisons:
+
+```sh
+python3 tools/build_ui.py --emulator --smoke --adf-cache-benchmark \
+  --adf-cache-games 8 --adf-cache-mode lz4
+python3 tools/smoke_ui.py --adf-cache-benchmark --adf-cache-write-test \
+  --output build/cache-small-check
+```
+
+The host decodes the actual ADF directory, checks every native loaded record and
+launch target, then checks the C writer's persisted inactive bank. Use `--image`
+with the resulting writable-cache.adf for a fresh-process reload. The same runner
+handles raw and compressed caches and selects the newest committed bank.
+
+For a controlled full-library comparison use `--adf-cache-catalog` with a verified
+ALFCAT.BIN and compare `--adf-cache-mode raw` against `lz4`, preserving each output
+before rebuilding. Keep program bytes, preference snapshot and 100% floppy speed
+identical. The source identifier is mocked in these fixtures, so real Gotek query
+cost remains a separate hardware measurement. Only local KS1.3 was used for the
+[compressed-cache experiment](compressed-adf-cache.md).

@@ -54,7 +54,7 @@ static enum alf_catalog_read_result load(struct alf_cache_io *io,struct source *
 int main(void)
 {
     struct memory_disk disk={calloc(1,901120),0,0,0,0};assert(disk.bytes);
-    struct alf_cache_io io={&disk,mem_read,mem_write,sync_mem,sync_mem,0,0,0};
+    struct alf_cache_io io={&disk,mem_read,mem_write,sync_mem,sync_mem,0,0,0,0,0,0};
     struct source src={{1},3,0,0,0};struct alf_cache_report report;
     struct alf_catalog_game *games=malloc(4096*sizeof(*games));assert(games);
     assert(load(&io,&src,games,0,&report)==ALF_CATALOG_READ);

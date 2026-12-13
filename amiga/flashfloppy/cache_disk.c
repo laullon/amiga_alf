@@ -126,8 +126,11 @@ void alf_cache_disk_close(struct alf_cache_disk *d)
     }
     if (d->chip) { FreeMem(d->chip,CHUNK);d->chip=0; }
 }
+static void *cache_allocate(size_t size) { return AllocMem((ULONG)size,MEMF_PUBLIC); }
+static void cache_release(void *memory,size_t size) { FreeMem(memory,(ULONG)size); }
 void alf_cache_disk_io(struct alf_cache_disk *d, struct alf_cache_io *io)
 {
     io->context=d;io->read=read_bytes;io->write=write_bytes;io->sync=sync;
     io->clear=clear;io->stage=0;io->clock=0;io->validation_ticks=0;
+    io->allocate=cache_allocate;io->release=cache_release;io->unpack_ticks=0;
 }

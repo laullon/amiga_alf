@@ -74,6 +74,19 @@ def run(kickstart, out=None, probe=False, adf_cache_benchmark=False, adf_cache_w
         raise ValueError('build with --emulator --smoke'
             + (' --adf-cache-benchmark' if adf_cache_benchmark else ' --probe' if probe else ''))
     original_image = image.read_bytes()
+    if adf_cache_benchmark:
+        from adf_cache_format import image_records, decode_descriptor, DESCRIPTOR0, DESCRIPTOR1
+        candidates=[]
+        for slot,offset in enumerate((DESCRIPTOR0,DESCRIPTOR1)):
+            try: candidates.append((slot,decode_descriptor(original_image[offset:offset+512],slot)))
+            except ValueError: pass
+        if not candidates: raise ValueError('benchmark has no valid cache descriptor')
+        fixture_slot,fixture_descriptor=candidates[0]
+        for slot,d in candidates[1:]:
+            delta=(d['generation']-fixture_descriptor['generation'])&0xffffffff
+            if 0<delta<0x80000000: fixture_slot,fixture_descriptor=slot,d
+        fixture_records = image_records(original_image,fixture_slot)
+        fixture_count = len(fixture_records)//74
     if adf_cache_write_test or favourites_write_test:
         destination_image = out / ('writable-cache.adf' if adf_cache_write_test else 'writable-favourites.adf')
         if destination_image.resolve() == image.resolve():
@@ -184,7 +197,7 @@ def run(kickstart, out=None, probe=False, adf_cache_benchmark=False, adf_cache_w
                 written = dict(zip(names, values))
                 (out / 'cache-write.json').write_text(json.dumps(written, indent=2)+'\n')
                 if (written['magic'] != 0x41435732 or written['failure']
-                        or written['verified_bytes'] != 303104 or written['records'] != 4096
+                        or not 0 < written['verified_bytes'] <= len(fixture_records)+511 or written['records'] != fixture_count
                         or written['source_slot'] not in (0,1) or written['generation'] < 2):
                     raise RuntimeError(f'cache write test failed: {written}')
                 print(f'Verified native cache write/readback: {written}', flush=True)
@@ -196,7 +209,7 @@ def run(kickstart, out=None, probe=False, adf_cache_benchmark=False, adf_cache_w
                     'read_lines', 'copy_lines', 'crc_lines', 'validate_lines', 'load_lines',
                     'bind_lines', 'model_lines', 'draw_lines', 'splash_lines', 'startup_lines',
                     'source_slot', 'source_generation', 'free_chip', 'free_public', 'canaries',
-                    'verified_entries', 'allocation_lines', 'header_lines', 'targets_verified', 'records_address', 'check_cases', 'check_failure', 'body_crc_checked', 'source_calls']
+                    'verified_entries', 'allocation_lines', 'header_lines', 'targets_verified', 'records_address', 'check_cases', 'check_failure', 'body_crc_checked', 'source_calls', 'stored_bytes', 'codec', 'unpack_lines']
                 send(f'S {destination} {elapsed[-1]} {4*len(names):x}')
                 prompt()
                 values = struct.unpack(f'>{len(names)}I', destination.read_bytes())
@@ -205,10 +218,11 @@ def run(kickstart, out=None, probe=False, adf_cache_benchmark=False, adf_cache_w
                 # original native rejection line and observed byte counts.
                 (out / 'adf-cache.json').write_text(json.dumps(report, indent=2) + '\n')
                 if (report['magic'] != 0x41444331 or report['failure']
-                        or report['records'] != 4096 or report['verified_entries'] != 4096
-                        or report['targets_verified'] != 4096 or report['check_failure']
+                        or report['records'] != fixture_count or report['verified_entries'] != fixture_count
+                        or report['targets_verified'] != fixture_count or report['check_failure']
                         or report['check_cases'] < 1000
-                        or report['payload_bytes'] != 303104 or report['read_bytes'] != 304128
+                        or report['payload_bytes'] != len(fixture_records) or report['read_bytes'] != fixture_descriptor['stored']+1024
+                        or report['stored_bytes'] != fixture_descriptor['stored'] or report['codec'] != fixture_descriptor['codec']
                         or report['body_crc_checked'] or report['crc_lines']
                         or report['source_calls'] != 1 or report['canaries'] != 1):
                     raise RuntimeError(f'ADF-cache benchmark failed: {report}')
@@ -217,8 +231,7 @@ def run(kickstart, out=None, probe=False, adf_cache_benchmark=False, adf_cache_w
                 loaded = out / 'loaded-records.bin'
                 send(f"S {loaded} {report['records_address']:x} {report['payload_bytes']:x}")
                 prompt()
-                from adf_cache_fixture import prepared_records
-                if loaded.read_bytes() != prepared_records():
+                if loaded.read_bytes() != fixture_records:
                     raise RuntimeError('loaded ADF records differ from the independent host fixture')
                 report['loaded_crc32_host'] = f'{zlib.crc32(loaded.read_bytes()):08x}'
                 report['pal_ms'] = {name[:-6]: round(value * 0.064, 3)
@@ -306,15 +319,13 @@ def run(kickstart, out=None, probe=False, adf_cache_benchmark=False, adf_cache_w
         if process.returncode:
             raise RuntimeError(f'emulator exit {process.returncode}')
         if adf_cache_write_test:
-            from adf_cache_fixture import OFFSET, STRIDE, DESCRIPTOR0, DESCRIPTOR1, prepared_records, source_id
+            from adf_cache_format import OFFSET, STRIDE, DESCRIPTOR0, DESCRIPTOR1, image_records, decode_descriptor
             changed = image.read_bytes()
             slot = written['source_slot']
             header_offset = (DESCRIPTOR0, DESCRIPTOR1)[slot]
-            header = changed[header_offset:header_offset+512]
-            if (header[:8] != b'ALFCACH2' or zlib.crc32(header[:508]) != struct.unpack_from('>I',header,508)[0]
-                    or header[24:56] != source_id()
-                    or struct.unpack_from('>I',header,56)[0] != written['generation']
-                    or changed[OFFSET+slot*STRIDE:OFFSET+slot*STRIDE+303104] != prepared_records()):
+            d = decode_descriptor(changed[header_offset:header_offset+512],slot)
+            if (d['identifier'] != fixture_descriptor['identifier'] or d['generation'] != written['generation']
+                    or d['stored'] != written['verified_bytes'] or image_records(changed,slot) != fixture_records):
                 raise RuntimeError('cache did not persist correctly in the actual ADF file')
             for i, (before, after) in enumerate(zip(original_image, changed)):
                 if before != after and not (header_offset <= i < header_offset+512

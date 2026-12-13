@@ -103,7 +103,7 @@ Inside the compressed file, decoded ALF3 records have this shape; let the genera
 title|folder|boot-image|disk-count|cylinder-crc32|sample-sector|sample-crc32|genre|year|initial-favourite
 ```
 
-The JSON is your editable source list; the binary file is what the Amiga reads. Add games, change titles/order or replace disks by editing the JSON, rerunning the generator and replacing `ALFCAT.BIN`. Do not edit the binary file. Regenerate after replacing an ADF. Keep the matching ADF and catalog together; older text/ALZ1 catalogs require their older launcher. For this identifier-cache build, regenerate `ALFCAT.BIN` and install the new ADF together.
+The JSON is your editable source list; the binary file is what the Amiga reads. Add games, change titles/order or replace disks by editing the JSON, rerunning the generator and replacing `ALFCAT.BIN`. Do not edit the binary file. Regenerate after replacing an ADF. Keep the matching ADF and catalog together; older text/ALZ1 catalogs require their older launcher. For the compressed-cache update, an existing ALZ2 `ALFCAT.BIN` can be kept. Preserve current favourites when replacing the ADF with the [preference-overlay workflow](compressed-adf-cache.md#build-and-update).
 
 If validation fails, fix the reported image, name or folder before continuing. In particular, two disks with identical or insufficiently distinguishable content cannot form a safe boot selection with this preview's fingerprint scheme.
 
@@ -142,6 +142,8 @@ python3 tools/build_ui.py
 ```
 
 This produces `build/ALF.adf`, which reads root `ALFCAT.BIN`. Copy it to the USB as **`ALF/ALF.ADF`**. Renaming the ADF file does not change the catalog name compiled into it. Keep the build's reported SHA-256 to compare the initial copy. ALF writes its cache into the ADF later, so a successful cache save changes that whole-file hash. Keep an untouched backup.
+
+The current runtime compresses prepared cache records with LZ4 and refreshes unsupported old caches from ALFCAT.BIN. Normal first-boot caching needs no compiler; optional desktop prefill can preserve the latest favourites with `--preferences-from`. See the [compressed-cache guide](compressed-adf-cache.md).
 
 There is one official runtime build, `ALF.adf`, using the previously hardware-tested seek interval. Use its default root catalog name `ALFCAT.BIN` for the layout in this guide.
 

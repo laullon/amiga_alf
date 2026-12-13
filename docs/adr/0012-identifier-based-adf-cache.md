@@ -55,3 +55,7 @@ samples reached the menu in 20.675776 seconds, versus the previous strict-CRC
 cold boot used the new bank successfully in 20.775616 seconds. These spans
 exclude the real Gotek source-ID query. Physical write durability, complete
 cached startup, refresh and game launch/return remain hardware gates.
+
+
+The later [ADR 0018](0018-compressed-prepared-adf-cache.md) replaces the raw cache
+encoding with ALFCACH3 compression while retaining this freshness/integrity policy.

@@ -289,7 +289,7 @@ def read_game_catalog(path, maximum):
 
 
 def build(toolchain, emulator=False, smoke=False, probe=False,
-          catalog_name='ALFCAT.BIN', catalog_fixture=None, splash_preview=False, adf_cache_benchmark=False):
+          catalog_name='ALFCAT.BIN', catalog_fixture=None, splash_preview=False, adf_cache_benchmark=False, adf_cache_games=4096, adf_cache_mode="lz4", adf_cache_catalog=None):
     """Build the official launcher, or the same UI with emulator-only fixtures.
 
     Hardware always reads USB metadata and uses the verified game launch path.
@@ -302,6 +302,25 @@ def build(toolchain, emulator=False, smoke=False, probe=False,
         raise ValueError('--adf-cache-benchmark requires --emulator --smoke without other fixtures/probes')
     if not re.fullmatch(r'[A-Z0-9_]{1,8}\.BIN', catalog_name):
         raise ValueError('catalog name must be an uppercase 8.3 BIN name')
+    if adf_cache_mode not in ('raw','lz4'):
+        raise ValueError('invalid cache benchmark encoding')
+    if not 1 <= adf_cache_games <= 4096:
+        raise ValueError('cache benchmark count must be 1 to 4096')
+    if not adf_cache_benchmark and (adf_cache_games != 4096 or adf_cache_mode != 'lz4' or adf_cache_catalog):
+        raise ValueError('cache fixture options require --adf-cache-benchmark')
+    cache_fixture_records = cache_fixture_id = None
+    if adf_cache_benchmark:
+        from adf_cache_fixture import prepared_records, source_id
+        if adf_cache_catalog:
+            from packed_catalog import unpack_catalog
+            from prepare_adf import records_from_text
+            raw = unpack_catalog(adf_cache_catalog.read_bytes())
+            cache_fixture_records = records_from_text(raw)
+            adf_cache_games = len(cache_fixture_records)//74
+            cache_fixture_id = hashlib.sha256(raw).digest()
+        else:
+            cache_fixture_records = prepared_records(adf_cache_games)
+            cache_fixture_id = source_id(adf_cache_games)
     out = ROOT / 'build'
     out.mkdir(exist_ok=True)
     compiler = toolchain / 'bin/m68k-amigaos-gcc'
@@ -313,16 +332,15 @@ def build(toolchain, emulator=False, smoke=False, probe=False,
     sources = ['amiga/ui/keyboard.c', 'amiga/ui/keyboard_handler.S', 'amiga/ui/favourites_worker.c', 'amiga/ui/model.c', 'amiga/ui/main.c', 'amiga/ui/compact_font.c', 'amiga/ui/splash.c',
                'amiga/src/alf_catalog.c', 'amiga/src/alf_profile.c', 'amiga/asm/catalog_68000.S', 'amiga/asm/lz4_68000.S',
                'amiga/src/alf_lz4.c', 'amiga/src/alf_packed.c', 'amiga/src/alf_adf.c',
-               'amiga/src/alf_cache_checks.c', 'amiga/src/alf_catalog_cache.c',
+               'amiga/src/alf_cache_checks.c', 'amiga/src/alf_catalog_cache.c', 'amiga/src/alf_cache_lz4.c',
                'amiga/src/alf_preferences.c', 'amiga/flashfloppy/cache_disk.c']
     if emulator:
         target += '-emulator'
         common.extend(['-DALF_EMULATOR', '-iquote', str(out)])
         if adf_cache_benchmark:
-            common.append('-DALF_ADF_CACHE_BENCHMARK')
+            common.extend(['-DALF_ADF_CACHE_BENCHMARK', f'-DALF_ADF_CACHE_GAMES={adf_cache_games}'])
             sources.extend(['amiga/tests/adf_cache_benchmark.c', 'amiga/tests/cache_checks_vectors.c'])
-            from adf_cache_fixture import source_id
-            (out / 'alf_adf_cache_id.inc').write_text(','.join(str(b) for b in source_id())+'\n')
+            (out / 'alf_adf_cache_id.inc').write_text(','.join(str(b) for b in cache_fixture_id)+'\n')
         else:
             fixture = (catalog_fixture or ROOT / 'emulator/catalog.txt').read_text(encoding='ascii')
             if len(fixture) > USB_CATALOG_BYTES:
@@ -377,13 +395,17 @@ def build(toolchain, emulator=False, smoke=False, probe=False,
                        reserve_cache=not emulator or adf_cache_benchmark)
     if adf_cache_benchmark:
         from adf_cache_fixture import seed_benchmark
-        image = seed_benchmark(image)
+        image = seed_benchmark(image, adf_cache_games, adf_cache_mode == 'lz4', cache_fixture_records, cache_fixture_id)
     (out / (target + '.adf')).write_bytes(image)
     version = subprocess.run([str(compiler), '--version'], check=True, capture_output=True,
                              text=True).stdout.splitlines()[0]
     result = {'compiler': version, 'target': target, 'emulator': emulator, 'smoke': smoke,
               'catalog_name': catalog_name, 'adf_cache_benchmark': adf_cache_benchmark, 'payload_bytes': len(payload), 'adf_bytes': len(image),
               'sha256': hashlib.sha256(image).hexdigest(), **validate_hunks(payload)}
+    if adf_cache_benchmark:
+        from adf_cache_format import decode_descriptor, DESCRIPTOR0
+        d = decode_descriptor(image[DESCRIPTOR0:DESCRIPTOR0+512], 0)
+        result['cache_fixture'] = {'games': adf_cache_games, 'codec': d['codec'], 'stored_bytes': d['stored'], 'record_bytes': len(cache_fixture_records)}
     (out / (target + '-build.json')).write_text(json.dumps(result, indent=2) + '\n')
     print(json.dumps(result, indent=2))
 
@@ -400,9 +422,12 @@ if __name__ == '__main__':
     parser.add_argument('--catalog-fixture', type=Path, help='emulator-only catalog text fixture')
     parser.add_argument('--adf-cache-benchmark', action='store_true',
                         help='emulator smoke only: read 4096 prepared records from ADF sectors')
+    parser.add_argument('--adf-cache-games', type=int, default=4096, help='benchmark fixture size; use 8 for routine tests')
+    parser.add_argument('--adf-cache-mode', choices=['raw','lz4'], default='lz4')
+    parser.add_argument('--adf-cache-catalog', type=Path, help='benchmark this verified full catalog instead of synthetic records')
     args = parser.parse_args()
     try:
         build(args.toolchain.resolve(), args.emulator, args.smoke, args.probe,
-              args.catalog_name, args.catalog_fixture, args.splash_preview, args.adf_cache_benchmark)
+              args.catalog_name, args.catalog_fixture, args.splash_preview, args.adf_cache_benchmark, args.adf_cache_games, args.adf_cache_mode, args.adf_cache_catalog)
     except (OSError, ValueError, subprocess.CalledProcessError) as error:
         parser.exit(1, f'build-ui: {error}\n')
