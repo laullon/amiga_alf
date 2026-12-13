@@ -301,3 +301,22 @@ UI tests and 53 host tests. These establish correctness and an emulator speedup;
 physical Gotek startup time remains unmeasured. The verified ADF was deployed on
 the subsequently connected USB with its current favourites preserved, and safe
 eject succeeded. [Full evidence and limits](compressed-adf-cache.md).
+
+## 2026-12-13 — Physical compressed ADF follow-up
+
+Both F10 photographs report saved-library startup, totaling 25.20 seconds.
+The 20 phases reconcile exactly to 1,260 nominal ticks. Relative to the preceding
+28.96-second raw run, ordinary ADF reads save 5.94 seconds and LZ4 costs 2.28
+seconds; total saving is 3.76 seconds / 13.0%. The 2.28-second decrunch is close
+to the native KS1.3 fixture's 2.229 seconds, while its 19.024-second startup
+excludes real Gotek identifier/drive work. Do not compare those whole-run totals
+as equivalent scopes or treat either single run as a repeatability measurement.
+
+Transport counters show five requests, four new windows, one captured-window
+hit and zero recorded failures/retries/timeouts. Only 512 USB source bytes were
+consumed, with no parser/source-block processing. ADF cache bytes are outside
+those transport counters. The 5.88-second model/setup phase remains an unresolved
+optimization target: favourite lookups are plausible, not measured individually.
+[Evidence, full ledger, interpretation and next scope split](hardware-results/2026-12-13-compressed-adf-timing.md).
+Original photo hashes are recorded; no photographs, ROMs or game collection were
+added to the repository. No runtime or device writes were made for this update.

@@ -4,6 +4,8 @@ The user's F10 photograph reports **28.96 seconds** and the saved-library startu
 title. All 20 manually transcribed phase values sum to exactly 1,448 nominal
 20 ms ticks. See the [complete ledger](2026-12-13-saved-library-timing.json).
 The original photograph stays outside the repository; its SHA-256 is recorded.
+The later [compressed hardware follow-up](2026-12-13-compressed-adf-timing.md)
+reports 25.20 s with both F10 pages; the raw ledger here is unchanged.
 
 This measurement begins immediately before splash setup and ends after the first
 menu draw and WaitBlit. It excludes boot loading, screen opening and other work
@@ -96,7 +98,7 @@ not equal-file storage-only benchmarks or repeated-run averages.
 | USB Direct Access, plain catalog | 224,021 | 36.92 s | 64.46 s |
 | USB Direct Access, LZ4 catalog | 126,977 | 22.02 s | 49.76 s |
 | ADF, uncompressed prepared cache | 232,730 assumed | 13.34 s | 28.96 s |
-| ADF, LZ4 prepared cache | 109,102 host size probe | Unmeasured | Unmeasured |
+| ADF, LZ4 prepared cache | 112,640 sector-aligned stored bytes | 7.40 s | 25.20 s |
 
 For USB, the capture column adds status and data capture. Plain data capture
 alone is 18.62 s, with another 18.30 s of status capture. Compressed data capture
@@ -119,6 +121,8 @@ than the compressed USB file. Shared floppy-wire bandwidth does not imply equal
 application throughput: repeated Direct Access status/data windows, commands
 and decoding add substantial overhead in the current implementation.
 
-The compressed ADF case still needs a native benchmark. A size-proportional
-prediction would ignore fixed reads/seeks and the added decrunch cost, so no
-compressed-cache boot time is claimed here.
+The later compressed ADF hardware follow-up measures 7.40 s in the ADF-read
+bucket plus 2.28 s decrunch, and 25.20 s complete profiled startup. This saves
+3.76 s / 13.0% against the raw run. Its byte count is the deployed sector-padded
+body; the older 109,102-byte host probe used a different container. See the
+[full scope and counter interpretation](2026-12-13-compressed-adf-timing.md).

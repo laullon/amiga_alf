@@ -1,8 +1,9 @@
 # Compressed prepared ADF cache — 2026-12-13
 
 Status: implemented; 53 host tests and KS1.3 native load/save/reboot checks pass.
-Physical Gotek timing for this compressed build remains pending. The USB catalog
-stays ALZ2; the prepared ADF cache now uses the single current ALFCACH3 layout.
+The first physical Gotek F10 result is **25.20 s**, down from 28.96 s raw. See the
+[hardware timing and counters](hardware-results/2026-12-13-compressed-adf-timing.md).
+The USB catalog stays ALZ2; the prepared ADF cache uses the single current ALFCACH3 layout.
 
 ## Controlled full-library result
 
@@ -30,10 +31,12 @@ cost. Both runs reported identical final free-memory counters and decoded record
 all 3,145 UI-to-launch mappings matched. No whole-cache body CRC ran. See the
 [full native evidence](research-results/2026-12-13-compressed-adf-cache.json).
 
-These are one controlled emulator pair, not repeatability statistics or a new
-physical boot result. The user's preceding real-Gotek startup was 28.96 s and
-included real source/drive work absent from this benchmark. A real F10 report
-is required before assigning a compressed hardware startup time.
+These are one controlled emulator pair, not repeatability statistics. The later
+physical F10 pair shows 25.20 s compressed versus 28.96 s raw: a 3.76 s / 13.0%
+saving. Its ADF-read phase is 7.40 s and LZ4 decrunch is 2.28 s, with zero observed
+transport failures. Real source/drive work is included on hardware and absent
+from this emulator fixture. Physical game interaction and automatic C-encoder
+refresh/reload remain unconfirmed by those startup photographs.
 
 ## Automatic saves and integrity policy
 

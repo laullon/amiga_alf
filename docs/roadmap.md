@@ -142,7 +142,7 @@ and separates host-only binary size experiments from native/hardware results.
 - [x] Verify and install the new pair; successfully eject the USB.
 - [ ] Check physical genre filtering/overflow and collect the saved-library F10 breakdown.
 - [ ] Refine the 244 unresolved genre entries using reviewed metadata.
-- [ ] Benchmark compressed prepared-cache reads/decrunch/validation and total startup on KS1.3 before changing the deployed format.
+- [x] Benchmark compressed prepared-cache reads/decrunch/validation and total startup on KS1.3 before changing the deployed format.
 
 ## Saved-library hardware timing — 2026-12-13
 
@@ -164,5 +164,10 @@ physical category browsing or game launch/return results.
 - [x] Benchmark identical real full-catalog fixtures: 23.375 to 19.024 s on KS1.3.
 - [x] Verify full C-encoder persistence and fresh-process reload.
 - [x] Install the current-favourites-preserving ADF and safely eject the USB.
-- [ ] Measure both F10 pages on the real Gotek and test game launch/swap/return.
+- [x] Reconcile both physical compressed F10 pages: 25.20 s, 2.28 s decrunch, zero transport failures.
+- [ ] Qualify favourite/category interaction, game launch/swap/return and automatic C-encoder refresh/reload on hardware.
 - [ ] Investigate the remaining favourite/binding setup cost after hardware confirmation.
+
+The [compressed physical follow-up](hardware-results/2026-12-13-compressed-adf-timing.md)
+records a 3.76 s / 13.0% saving. Next isolate the remaining 5.88 s setup phase;
+its favourite/category attribution is still unmeasured.

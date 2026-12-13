@@ -150,9 +150,12 @@
     {
       "path": "ADF LZ4 prepared cache",
       "host_size_probe_bytes": 109102,
-      "read_seconds": null,
-      "startup_seconds": null,
-      "limits": "Host size only; no native/hardware compressed-cache timing exists."
+      "startup_seconds": 25.2,
+      "limits": "Later physical follow-up; 3145-game deployment assumed, single run. Stored bytes include sector padding. The older host probe used another container.",
+      "stored_body_bytes": 112640,
+      "adf_read_bucket_seconds": 7.4,
+      "decrunch_seconds": 2.28,
+      "source_record": "2026-12-13-compressed-adf-timing.json"
     }
   ]
 }

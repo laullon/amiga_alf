@@ -1,0 +1,196 @@
+{
+  "reported_date": "2026-12-13",
+  "evidence": "two user photographs of physical F10 timing and transport-counter screens",
+  "source_photos": [
+    {
+      "page": "timings",
+      "filename": "9ADEF994-5004-4EBC-9F16-14003FE30878.heic",
+      "sha256": "9f0bb300d3e74181ab226a2174515e3ede596e5f2d2d75882db42df13b53cd64"
+    },
+    {
+      "page": "counters",
+      "filename": "E91B6939-0D39-4D73-9A29-6520FEB69C81.heic",
+      "sha256": "bdf11f47fe7408d660d0d91b60f86e8f1efd04be85d4f8cc51aae777307b309a"
+    }
+  ],
+  "transcription": "manual from local viewing copies; all timing values reconcile exactly",
+  "outcome_displayed": "STARTUP / SAVED LIBRARY",
+  "clock_tick_ms": 20,
+  "total_ticks": 1260,
+  "total_seconds": 25.2,
+  "scope": "profiling begins immediately before splash setup and ends after the first menu draw/WaitBlit; earlier boot loading excluded",
+  "phases": [
+    {
+      "label": "OTHER / REMAINDER",
+      "ticks": 1,
+      "seconds": 0.02
+    },
+    {
+      "label": "SPLASH SETUP",
+      "ticks": 35,
+      "seconds": 0.7
+    },
+    {
+      "label": "ADF READ / CACHE",
+      "ticks": 370,
+      "seconds": 7.4
+    },
+    {
+      "label": "DISK OWNERSHIP",
+      "ticks": 0,
+      "seconds": 0.0
+    },
+    {
+      "label": "MOTOR WAIT",
+      "ticks": 32,
+      "seconds": 0.64
+    },
+    {
+      "label": "SEEK TO 255",
+      "ticks": 68,
+      "seconds": 1.36
+    },
+    {
+      "label": "COMMAND ENCODE",
+      "ticks": 1,
+      "seconds": 0.02
+    },
+    {
+      "label": "COMMAND DMA",
+      "ticks": 8,
+      "seconds": 0.16
+    },
+    {
+      "label": "ACK SETTLE",
+      "ticks": 8,
+      "seconds": 0.16
+    },
+    {
+      "label": "STATUS CAPTURE",
+      "ticks": 70,
+      "seconds": 1.4
+    },
+    {
+      "label": "STATUS DECODE",
+      "ticks": 5,
+      "seconds": 0.1
+    },
+    {
+      "label": "DATA CAPTURE",
+      "ticks": 59,
+      "seconds": 1.18
+    },
+    {
+      "label": "DATA DECODE",
+      "ticks": 6,
+      "seconds": 0.12
+    },
+    {
+      "label": "RECORDS / PARSER",
+      "ticks": 95,
+      "seconds": 1.9
+    },
+    {
+      "label": "SEEK TO ZERO",
+      "ticks": 65,
+      "seconds": 1.3
+    },
+    {
+      "label": "RESTORE / VERIFY",
+      "ticks": 17,
+      "seconds": 0.34
+    },
+    {
+      "label": "MODEL / SPLASH END",
+      "ticks": 294,
+      "seconds": 5.88
+    },
+    {
+      "label": "FIRST MENU DRAW",
+      "ticks": 12,
+      "seconds": 0.24
+    },
+    {
+      "label": "LZ4 DECRUNCH",
+      "ticks": 114,
+      "seconds": 2.28
+    },
+    {
+      "label": "BLOCK CRC32",
+      "ticks": 0,
+      "seconds": 0.0
+    }
+  ],
+  "counters": {
+    "MBR / SUPERFLOPPY": 1,
+    "PARTITION BPB": 1,
+    "ROOT SECTORS": 2,
+    "FAT SECTORS": 0,
+    "FILE SECTORS": 1,
+    "TOTAL REQUESTS": 5,
+    "SET LBA ATTEMPTS": 4,
+    "CAPTURE CACHE HITS": 1,
+    "CAPTURE CACHE MISSES": 4,
+    "STATUS CAPTURES": 5,
+    "DATA CAPTURES": 4,
+    "DMA TIMEOUTS": 0,
+    "ACK RETRIES": 0,
+    "DECODE FAILURES": 0,
+    "COMMAND DMA STARTS": 4,
+    "STEPS OUT": 255,
+    "STEPS BACK": 255,
+    "PARSER INPUT BYTES": 0,
+    "COMPRESSED INPUT BYTES": 512,
+    "VERIFIED BLOCKS": 0
+  },
+  "sum_reconciles": true,
+  "baseline_record": "2026-12-13-saved-library-timing.json",
+  "comparison": {
+    "baseline_seconds": 28.96,
+    "current_seconds": 25.2,
+    "saved_seconds": 3.76,
+    "reduction_percent": 12.9834,
+    "adf_read_saved_seconds": 5.94,
+    "added_decrunch_seconds": 2.28,
+    "read_plus_decrunch_saved_seconds": 3.66,
+    "remaining_phases_saved_seconds": 0.1
+  },
+  "workload_assumption": "last deployed 3145-game compressed genre cache; count, source ID, codec and exact image revision not printed on the photographed pages",
+  "last_deployment": {
+    "games": 3145,
+    "record_bytes": 232730,
+    "stored_bytes": 112640,
+    "cache_codec": "lz4",
+    "source_id": "ad0b50488b3a97f59c5094c7f2dff2699c232526ddc1cf6dd843859bff4daf9c",
+    "adf_sha256_before_runtime_saves": "927d1bcf754db4835a6180cd9297789c7f1dd2db7fa0bab2dde6700a9b3c8f77",
+    "evidence_limit": "known local install record, not a checksum recovered from the photographs"
+  },
+  "counter_interpretation": {
+    "catalog_source": "one 512-byte source-file sector was fetched for the ALZ2 identifier; zero parser bytes and zero source blocks agree with a saved-cache hit",
+    "capture_cache": "one captured-DA-window hit is separate from the persistent ADF library-cache outcome",
+    "compressed_input_bytes": "USB source consumption counter, not prepared ADF bytes; ADF cache decrunch reuses the LZ4 timing bucket without incrementing source byte/block counters",
+    "failures": "zero observed DMA timeouts, ACK retries and decode failures for this recorded startup; not a claim about all hardware sessions"
+  },
+  "emulator_reference": {
+    "record": "../research-results/2026-12-13-compressed-adf-cache.json",
+    "startup_seconds": 19.024128,
+    "decrunch_seconds": 2.2288,
+    "limits": "real source/drive query excluded; scanline clock differs from nominal 20 ms physical buckets"
+  },
+  "next_measurement": "split MODEL / SPLASH END into binding, preference load/control, preference application, category/filter construction and splash teardown, retaining exclusive nested ADF reads",
+  "hypotheses": [
+    "Per-game exact-identity/hash/probe favourite lookup may contribute to the 5.88-second model/setup phase; individual cost remains unmeasured."
+  ],
+  "unconfirmed": [
+    "visible game count/source ID",
+    "category/favourite interaction",
+    "single/multidisk launching and return",
+    "automatic C-encoder rebuild and subsequent physical reload",
+    "repeated-run range",
+    "power-on-to-menu elapsed time"
+  ],
+  "runtime_code_changed": false,
+  "usb_modified": false,
+  "firmware_changed": false,
+  "starter_zip_rebuilt": false
+}

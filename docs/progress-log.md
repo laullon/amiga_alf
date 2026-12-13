@@ -1045,3 +1045,28 @@ See [ADR 0018](adr/0018-compressed-prepared-adf-cache.md), the
 [reproducible benchmark record](research-results/2026-12-13-compressed-adf-cache.json).
 Physical compressed startup, favourites, game launches and return remain the next
 user checks; both F10 pages are requested before Play.
+
+## 2026-12-13 — Physical compressed ADF result: 25.20 seconds
+
+Read both supplied HEIC F10 photographs using local temporary viewing copies;
+originals remain private. Manually transcribed 20 exclusive phases and 20 counters
+with original hashes. The ledger sums exactly to 1,260 nominal 20 ms ticks.
+Saved-library startup is 25.20 s versus 28.96 s raw: 3.76 s / 13.0% saved.
+ADF reads decrease 13.34 to 7.40 s; decrunch adds 2.28 s. Records remain 1.90 s
+and model/setup 5.88 s. Both pages show saved-library startup and the counters
+show zero DMA timeouts, ACK retries and decode failures.
+
+The 512 compressed-input bytes are the USB source prefix, not ADF cache size;
+zero parser bytes/source blocks confirm the source import was bypassed. Cached
+ADF decompression reuses the LZ4 timer without source byte/block counters. The
+last installed 3,145-game workload is assumed, since count/ID/image revision are
+not printed. Recorded source/measurement limits and comparison arithmetic in the
+[hardware report](hardware-results/2026-12-13-compressed-adf-timing.md).
+
+Next isolate binding, preference load/control, preference application, UI model
+construction and splash teardown inside the remaining 5.88-second setup phase.
+Favourite hashing is a candidate, not an established explanation. Hardware
+interaction, launch/return and automatic C-encoder refresh/reload remain separate
+checks. Validated integer ledger sums, counter relationships, arithmetic and
+Markdown/local links. No runtime, ADF, USB, firmware, ROM or starter ZIP changes;
+no emulator run or runtime test was needed for this evidence-only update.
