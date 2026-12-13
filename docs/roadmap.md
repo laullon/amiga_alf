@@ -143,3 +143,14 @@ and separates host-only binary size experiments from native/hardware results.
 - [ ] Check physical genre filtering/overflow and collect the saved-library F10 breakdown.
 - [ ] Refine the 244 unresolved genre entries using reviewed metadata.
 - [ ] Benchmark compressed prepared-cache reads/decrunch/validation and total startup on KS1.3 before changing the deployed format.
+
+## Saved-library hardware timing — 2026-12-13
+
+- [x] Reconcile the complete physical startup timing page: 28.96 s / 1,448 ticks.
+- [x] Trace broad setup/read scopes before attributing their costs.
+- [ ] Collect the corresponding F10 transport counters and confirm the workload ID/count.
+- [ ] Split setup timings before selecting a favourite/category optimization.
+
+The [hardware ledger](hardware-results/2026-12-13-saved-library-timing.md) records
+the exact result, source boundaries and next evidence gates. It does not establish
+physical category browsing or game launch/return results.

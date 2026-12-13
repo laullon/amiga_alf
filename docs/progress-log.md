@@ -968,3 +968,28 @@ remain unmeasured; the deployed cache format is unchanged. See
 [ADR 0017](adr/0017-offline-genre-enrichment.md), the
 [genre and performance notes](catalog-genres.md) and
 [deployment evidence](research-results/2026-12-11-catalog-genres.json).
+
+## 2026-12-13 — Exact saved-library hardware ledger: 28.96 seconds
+
+Read the user's physical F10 photograph and transcribed all 20 phase values.
+They sum exactly to 1,448 nominal 20 ms ticks, matching 28.96 seconds displayed.
+The screen identifies saved-library startup. Largest buckets are ADF READ / CACHE
+13.34 s, MODEL / SPLASH END 5.86 s and cached-record validation 1.92 s. Both seeks
+total 2.74 s; status/data captures total 2.54 s. LZ4 and block CRC are zero.
+
+Traced actual scope boundaries before interpreting the setup bucket. It includes
+binding, favourite restore/application, category/filter initialization and splash
+teardown, with nested ADF reads charged separately. The current favourite path
+hashes and probes every game when overrides exist; its individual cost is still
+unknown. Planned setup submeasurements before attributing or optimizing that
+5.86 s. Prepared-cache compression remains the largest I/O size opportunity to
+benchmark, using the existing 109,102-byte host size probe as evidence of byte
+savings only. No faster boot time is claimed.
+
+Recorded the [full hardware ledger and priorities](hardware-results/2026-12-13-saved-library-timing.md)
+and [structured transcription](hardware-results/2026-12-13-saved-library-timing.json).
+The last 3,145-game genre build is the assumed workload; its exact ID/count is not
+visible. Transport counters and category/game/return checks were not supplied.
+No runtime code, USB, firmware, ROM or release ZIP changed. Verified the integer
+ledger and documentation formatting/links; no emulator or runtime tests were
+needed for this evidence-only update.

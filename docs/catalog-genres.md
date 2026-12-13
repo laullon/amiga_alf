@@ -59,6 +59,9 @@ favourite pages. The genre update changes the source identifier; the prepared
 cache is rebuilt with that same identifier. New game filenames, launch targets,
 firmware, native code and cache formats remain unchanged.
 
+The later [physical timing ledger](hardware-results/2026-12-13-saved-library-timing.md)
+records 28.96 seconds and refines the priorities below.
+
 ## Verification and next performance work
 
 All 49 host tests pass. The new tests cover year disambiguation, conflicting

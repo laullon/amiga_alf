@@ -1,0 +1,122 @@
+{
+  "reported_date": "2026-12-13",
+  "evidence": "user photograph of physical F10 timing screen",
+  "source_photo_sha256": "a567ee93d567c5de47cd092bdc05a60fda6562af8e3bc69264b7ba5335c3f423",
+  "transcription": "manual; all displayed phase values reconcile exactly",
+  "outcome_displayed": "STARTUP / SAVED LIBRARY",
+  "clock_tick_ms": 20,
+  "total_ticks": 1448,
+  "total_seconds": 28.96,
+  "scope": "profiling begins immediately before splash setup and ends after the first menu draw/WaitBlit; earlier boot loading excluded",
+  "phases": [
+    {
+      "label": "OTHER / REMAINDER",
+      "ticks": 2,
+      "seconds": 0.04
+    },
+    {
+      "label": "SPLASH SETUP",
+      "ticks": 35,
+      "seconds": 0.7
+    },
+    {
+      "label": "ADF READ / CACHE",
+      "ticks": 667,
+      "seconds": 13.34
+    },
+    {
+      "label": "DISK OWNERSHIP",
+      "ticks": 2,
+      "seconds": 0.04
+    },
+    {
+      "label": "MOTOR WAIT",
+      "ticks": 32,
+      "seconds": 0.64
+    },
+    {
+      "label": "SEEK TO 255",
+      "ticks": 68,
+      "seconds": 1.36
+    },
+    {
+      "label": "COMMAND ENCODE",
+      "ticks": 2,
+      "seconds": 0.04
+    },
+    {
+      "label": "COMMAND DMA",
+      "ticks": 6,
+      "seconds": 0.12
+    },
+    {
+      "label": "ACK SETTLE",
+      "ticks": 8,
+      "seconds": 0.16
+    },
+    {
+      "label": "STATUS CAPTURE",
+      "ticks": 70,
+      "seconds": 1.4
+    },
+    {
+      "label": "STATUS DECODE",
+      "ticks": 7,
+      "seconds": 0.14
+    },
+    {
+      "label": "DATA CAPTURE",
+      "ticks": 57,
+      "seconds": 1.14
+    },
+    {
+      "label": "DATA DECODE",
+      "ticks": 5,
+      "seconds": 0.1
+    },
+    {
+      "label": "RECORDS / PARSER",
+      "ticks": 96,
+      "seconds": 1.92
+    },
+    {
+      "label": "SEEK TO ZERO",
+      "ticks": 69,
+      "seconds": 1.38
+    },
+    {
+      "label": "RESTORE / VERIFY",
+      "ticks": 17,
+      "seconds": 0.34
+    },
+    {
+      "label": "MODEL / SPLASH END",
+      "ticks": 293,
+      "seconds": 5.86
+    },
+    {
+      "label": "FIRST MENU DRAW",
+      "ticks": 12,
+      "seconds": 0.24
+    },
+    {
+      "label": "LZ4 DECRUNCH",
+      "ticks": 0,
+      "seconds": 0.0
+    },
+    {
+      "label": "BLOCK CRC32",
+      "ticks": 0,
+      "seconds": 0.0
+    }
+  ],
+  "sum_reconciles": true,
+  "workload_assumption": "last deployed 3145-game genre build; count, source ID and exact image revision not visible in this photograph",
+  "transport_counters": "not supplied; retries/timeouts cannot be assessed from this timing page",
+  "category_navigation_result": "not established by timing screenshot",
+  "runtime_code_changed": false,
+  "usb_modified": false,
+  "firmware_changed": false,
+  "starter_zip_rebuilt": false,
+  "scope_analysis_revision": "ae58a7d774e46d011bc89aa75b75621c6b974c5d"
+}
