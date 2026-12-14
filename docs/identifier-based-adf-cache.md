@@ -7,7 +7,7 @@ cache. Source-ID freshness and the accepted integrity policy remain unchanged.
 Later UI work adds [independent saved favourites and scrolling genres](favourites-and-categories.md). The benchmark below describes its original cache-only revision; it does not include subsequent settings startup work.
 
 Status: integrated in the official launcher; host and KS1.3 emulator checks pass.
-Physical Gotek cache writes and complete cached startup remain unverified.
+These were the checks at the time of this experiment. Later [physical startup measurements](hardware-results/2026-12-13-compressed-adf-timing.md) cover the compressed cache.
 [ADR 0012](adr/0012-identifier-based-adf-cache.md) records the accepted speed policy.
 
 ## User behavior

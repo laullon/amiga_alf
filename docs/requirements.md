@@ -16,7 +16,9 @@
 - **R11.** Save favourite ON/OFF overrides independently of catalog/cache IDs; preserve same-path choices through reordering, metadata edits and F9. Keep browsing responsive during saves and show pending/failure state.
 - **R12.** Derive categories from all catalog genres; support more than fit on screen with pinned ALL/FAVS, mouse panning and keyboard/joystick navigation through 16-bit IDs.
 
-## Tentative constraints
+## Original assumptions
+
+For the current target and supported installation, use the [first-tester guide](first-test-guide.md). The following records the initial planning assumptions.
 
 Kickstart 1.3; 1 MB RAM, split unknown; A500/68000/OCS; software-only; ADF; no HDD; FlashFloppy, with the read-only diagnostic tested on a user-identified STM32F105 reporting 3.28. Original discussion proposed 512 KB and Rust, but neither is a confirmed requirement. PAL 320×256 is a provisional design target; NTSC remains open.
 

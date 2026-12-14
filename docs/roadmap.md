@@ -1,5 +1,7 @@
 # Roadmap
 
+> Development history. For the current setup, controls and return procedure, use the [first-tester guide](first-test-guide.md).
+
 ## Phase 0 — underway
 
 - [x] Establish project and decision log.

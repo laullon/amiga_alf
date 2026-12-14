@@ -1201,3 +1201,30 @@ KS1.3 framebuffer. The new hardware and interactive ADFs are in
 `build/afterglow/full-height/`, separate from earlier mounted preview images.
 All 53 host tests and both small KS1.3 runs passed again, including the
 three-pixel padding check for the shortcut and save messages.
+
+## 2026-12-14 — Documentation review for v1.0
+
+- Reviewed the user paths for a starter archive and a personal collection. Updated setup, controls, catalog format, cache guidance and firmware instructions. Marked earlier prototype procedures as historical and added a [documentation index](README.md).
+- Changed the starter packager to copy the maintained FlashFloppy configuration templates. Previously its generated configuration differed from the tutorial on folder sorting and the Direct Access cylinder setting.
+- All 53 host tests passed. In a temporary USB layout, generated ALFCAT.BIN from the tutorial's two-game JSON example and decoded it to confirm both titles. The second disk was a synthetic fixture. This checks catalog generation only.
+- Added a [release checklist](release-checklist.md) for the final candidate, including hardware acceptance, the archive identifier and redistribution evidence. Left the existing ZIP, USB and hardware untouched.
+
+## 2026-12-14 — Emulator walkthrough video
+
+Captured the eight-game UI fixture in FS-UAE on Kickstart 1.3. Edited native splash and menu checkpoints with the captured Copper animation into two captioned H.264 exports at 960 × 720 and 50 fps. The 30-second cut ends with the Space shortcut. The 72-second walkthrough includes Favourites, the simulated launch dialog, USB layout and the two return procedures. Used Lotus Turbo II to keep the selection consistent across the emulator shots. Both exports decoded through the final frame. Local outputs are under `build/video/afterglow-introduction/`.
+
+### Commodore 1084 walkthrough edit
+
+Reframed the 72-second emulator walkthrough at 1600 × 900. A 1084-style bezel surrounds the 4:3 launcher picture. Faint scanlines and edge shading apply inside the glass. Tutorial captions sit to the right, and USB and reset instructions appear on separate reference cards. Inspected sample frames and decoded all 3,600 frames of the final H.264 export at 50 fps. The edit is available locally as `build/video/afterglow-introduction/ALF-walkthrough-1084.mp4`.
+
+Strengthened the walkthrough CRT effect with curved scanlines, an RGB phosphor mask, highlight glow and darker glass edges. Verified the full 72-second export decodes at 50 fps and checked the lettering and favourite star in a scaled frame. Local video: `build/video/afterglow-introduction/ALF-walkthrough-1084-CRT.mp4`.
+
+Reduced the CRT curvature coefficients by about 75% for the 72-second walkthrough. Kept the approved phosphor texture, scanline strength and glow settings. Verified all 3,600 frames of `ALF-walkthrough-1084-gentle-curve.mp4` decoded.
+
+Added 0.4-second eased picture dissolves between walkthrough shots. Each changing caption fades out and back in separately. Verified the full 72-second video decoded at 50 fps. Local export: `build/video/afterglow-introduction/ALF-walkthrough-1084-fades.mp4`.
+
+Created Last Light on Paula, a four-channel ProTracker MOD for the sunset walkthrough. The local composition script creates the score and all eleven PCM instruments from oscillators and seeded noise. VLC decoded the 72-second module. Mixed that render under the walkthrough, copied the video stream, and verified the final stereo export decoded through frame 3,600. Video, module and generator are in `build/video/afterglow-introduction/sunset/`.
+
+## Public starter preview 2
+
+Rebuilt the hardware ADF from main and matched the full-height PAL build hash. All 53 host tests passed. The starter includes Solid Gold, its source and notices, the ALZ2 catalog and the optional STM32F105 update. Trap Runner was excluded pending permission for the complete disk image. The README links directly to the GitHub release asset.

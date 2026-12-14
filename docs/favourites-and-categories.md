@@ -77,7 +77,7 @@ genres again.
 
 ## ADF settings layout
 
-The existing program boundary, ALFCACH2 descriptors and two record banks are
+The existing program boundary, cache descriptor offsets and two record banks are
 unchanged. Settings occupy previously unused sectors between them. The generic
 trackdisk writer additionally permits only the following exact sectors.
 

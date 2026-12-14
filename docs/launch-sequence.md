@@ -1,5 +1,7 @@
 # Stock FlashFloppy launch sequence — source-backed design
 
+> Development history. For the current setup, controls and return procedure, use the [first-tester guide](first-test-guide.md).
+
 Date: 2026-12-08. Status: design for an experiment, not a hardware-validated implementation. All FlashFloppy references below use commit `469781f68982f5d96c259f23b8869cd0776816cd`; selector references use `f7d540627eba90dba1e02778dbfdc372c70fe614`.
 
 ## Why command acceptance is not mount completion

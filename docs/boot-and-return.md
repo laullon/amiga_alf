@@ -6,7 +6,7 @@ A complete power cycle also starts the Gotek again when it is powered by the Ami
 
 1. Copy the corrected launcher to `ALF/ALF.ADF` on the USB. Keep it alongside the game folders since FlashFloppy 3.44 resolves game folder names relative to the launcher. Keep `ALFCAT.BIN` at the USB root.
 2. Place [INIT_A.CFG](../examples/flashfloppy/INIT_A.CFG) in `FF/` if that directory exists, or at the USB root otherwise. The file names the image relative to the root, without a leading slash.
-3. In the same directory, merge the three keys in [FF.CFG.fragment](../examples/flashfloppy/FF.CFG.fragment) into `FF.CFG`. Keep the existing interface, display, timing and button settings. Save the original configuration before changing it.
+3. In the same directory, merge the settings in [FF.CFG.fragment](../examples/flashfloppy/FF.CFG.fragment) into `FF.CFG`. Keep the existing interface, display, timing and button settings. Save the original configuration before changing it.
 4. Verify the copied image and configuration, eject the USB, then test on the Amiga.
 
 FlashFloppy 3.44 copies the static path from `INIT_A.CFG` into its current-image file `IMAGE_A.CFG` during media initialization. While playing, FlashFloppy can still save the current game or disk in `IMAGE_A.CFG`. The next initialization reloads the static path. [Tagged startup code](https://github.com/keirf/flashfloppy/blob/v3.44/src/main.c#L1361-L1538) · [Tagged configuration example](https://github.com/keirf/flashfloppy/blob/v3.44/examples/FF.CFG)
@@ -21,7 +21,7 @@ Select `ALF.ADF` on the Gotek and press **Ctrl–Amiga–Amiga** once the image 
 
 The [small FlashFloppy 3.44 patch](../firmware/flashfloppy-v3.44-load-startup.patch) adds **Load Startup** to the OLED Eject Menu when the native startup setup above is active. The item is one detent left of the menu header. Wait for the game to finish disk writes, open the menu, select **Load Startup**, wait for the display to show `ALF.ADF`, then press **Ctrl–Amiga–Amiga**. The menu action restarts the Gotek so that it reuses its normal static mount path. The keyboard shortcut restarts the Amiga. During ordinary play, the selector still works within the chosen game folder.
 
-The patch builds for the STM32F105. Physical tests of the shortcut and power-on path remain pending. A warm-return pass requires the shortcut to work from both a single-disk game and disk 2 of a multidisk game. Launch from A.L.F. and a normal in-game disk swap must still work.
+The patch builds for the STM32F105. An earlier prototype worked on the development Gotek. Repeat the following checks on the final release candidate. A warm-return pass requires the shortcut to work from both a single-disk game and disk 2 of a multidisk game. Launch from A.L.F. and a normal in-game disk swap must still work.
 
 ## Automatic keyboard-only return
 

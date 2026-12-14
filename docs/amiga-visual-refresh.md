@@ -1,5 +1,7 @@
 # Amiga visual refresh and loading feedback — 2026-12-13
 
+> Development history. For the current setup, controls and return procedure, use the [first-tester guide](first-test-guide.md).
+
 The user paused further loading optimization and requested clearer feedback plus
 a late-1980s/early-1990s Amiga appearance. This pass keeps Copper Dreams and the
 full-width library, adding chrome pixel lettering, amber selection, shallow

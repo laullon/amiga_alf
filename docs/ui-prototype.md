@@ -1,5 +1,7 @@
 # Native launcher UI
 
+> Development history. For the current setup, controls and return procedure, use the [first-tester guide](first-test-guide.md).
+
 The original layout below is now shared by the official runtime and emulator. The measurements in this page describe earlier UI development; current emulator commands are in [emulator testing](emulator-testing.md).
 
 The A.L.F. launcher boots from a raw 880 KiB ADF and opens its own 320×256 eight-colour screen on a 68000. It runs without Workbench or an HDD. The boot block loads and relocates its HUNK executable. The sample library has eight games, six visible rows, genre, year and disk count columns, category tabs, favourites and a simulated launch dialog. Metadata is illustrative, and favourites live in memory.

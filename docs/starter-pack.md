@@ -2,17 +2,17 @@
 
 **Experimental software: use at your own risk, without warranty.** Back up your USB, configuration and game saves. Use a spare FAT32 USB for the first test. The supplied optional firmware is ONLY for STM32F105 Goteks with an existing FlashFloppy bootloader; installing it on another MCU is unsupported and can require recovery.
 
-This preview contains A.L.F., two public-domain homebrew games (Solid Gold and Trap Runner), a ready-made compressed ALZ1 catalog, and the optional Load Startup firmware. It targets a PAL A500/68000 with 1 MB RAM, at least 512 KiB Chip RAM, no HDD and a Gotek as DF0. Kickstart 1.3 and 2.04 have emulator UI coverage. The latest review fixes await a complete hardware retest.
+This preview contains A.L.F., the single-disk homebrew game Solid Gold, a ready-made compressed ALZ2 catalog, and the optional Load Startup firmware. It targets a PAL A500/68000 with 1 MB RAM, at least 512 KiB Chip RAM, no HDD and a Gotek as DF0. The current menu has emulator coverage on Kickstart 1.3. The latest review fixes await a complete hardware retest.
 
 ## Copy and boot
 
 1. Unzip the package on your computer.
-2. Copy the **contents of `USBROOT`** to the root of a spare FAT32 USB. Do not copy the `USBROOT` folder itself. The root must contain `ALFCAT.BIN`, `FF.CFG`, `INIT_A.CFG` and the `ALF` folder. No catalog generation or compiler is needed for these included games.
+2. Copy the **contents of `USBROOT`** to the root of a spare FAT32 USB. Do not copy the `USBROOT` folder itself. The root must contain `ALFCAT.BIN`, `FF.CFG`, `INIT_A.CFG` and the `ALF` folder. No catalog generation or compiler is needed for the included game.
 3. For an existing stick, merge the supplied configuration keys into the active FF.CFG, preserving your interface/display/control settings. If you have an `FF/` directory, its configuration takes priority: put the merged FF.CFG and supplied INIT_A.CFG there. Do not overwrite your working configuration blindly.
 4. Safely eject the USB, insert it into the Gotek, and turn on the Amiga. With stock FlashFloppy 3.44, the configured startup disk is `ALF/ALF.ADF`. If necessary, select it manually first.
-5. Wait for A.L.F. to load the catalog. Use Up/Down and Enter or Space to launch a game. The Amiga should restart into that game. Left/Right switches categories and F toggles a session favourite. The games use a joystick in the normal game port; menu keyboard controls do not replace their own controls.
+5. Wait for A.L.F. to load the catalog. Use Up/Down to select a game and Enter to launch it. The Amiga should restart into the game. Left/Right changes categories, Space toggles a saved favourite and F1 opens favourites. Wait for FAVOURITES SAVED before turning off power. The games use a joystick in the normal game port; menu keyboard controls do not replace their own controls.
 
-These two games are single-disk titles. The pack does not qualify multidisk behavior. Use the full tutorial to add a matched multidisk game you own.
+Solid Gold uses one disk. Use the full tutorial to add a matched multidisk game you own.
 
 ## Optional Load Startup firmware
 
@@ -27,17 +27,17 @@ To return from a game, wait for disk writes to finish, choose **Load Startup** i
 
 ## Add your own games
 
-The included `USBROOT/catalog.json` is editable. From the included A.L.F. source directory, run the catalog generator with that JSON at its actual mounted USB path:
+The included `USBROOT/catalog.json` is editable. Extract `SOURCES/amiga_alf-source.tar.gz` on your computer. From the extracted `amiga_alf` directory, use Python 3.10+ to run the catalog generator with that JSON at its actual mounted USB path:
 
 ```sh
 python3 tools/write_catalog.py /path/to/USB/catalog.json /path/to/USB/ALFCAT.BIN
 ```
 
-Use a separate game folder per title and uppercase 8.3 disk names. Regenerate after replacing disks. See `SOURCES/amiga_alf-source.tar.gz`, containing the full first-tester tutorial in `docs/first-test-guide.md`.
+Use a short uppercase folder per game. Inside it, readable names such as `D1 Full Game Name.adf` are supported. List disks in filename order with the boot disk first. Regenerate after replacing disks. See `SOURCES/amiga_alf-source.tar.gz`, containing the full first-tester tutorial in `docs/first-test-guide.md`.
 
 ## Problems and recovery
 
-- Missing catalog: check the text file is at the USB root, not inside `ALF` or `USBROOT`.
+- Missing catalog: check the binary file `ALFCAT.BIN` is at the USB root, not inside `ALF` or `USBROOT`.
 - No power-on menu: mount `ALF.ADF` manually, then check the active config location and startup path.
 - Wrong disk / Restore A.L.F.: remount `ALF/ALF.ADF` using the Gotek. Dismissing an error alone does not restore its selected directory.
 - Firmware update failure: stop and consult the official updater error guide for your board. Do not try another MCU's package.
@@ -53,8 +53,4 @@ The games retain their own public-domain release terms and credits; see `NOTICES
 
 ## Archive versions
 
-Existing starter ZIPs are self-contained snapshots and are rebuilt only on
-release. Older previews contain `ALFCAT.TXT` with their matching older launcher.
-This guide and the current packager describe the next compressed-catalog build.
-Keep an archive's ADF and catalog together; do not combine an old text catalog
-with the current `ALFCAT.BIN` launcher. The existing ZIP has not been rebuilt.
+Each starter ZIP includes the instructions and files for its own revision. Keep its ADF and catalog together. The current generator produces ALZ2. If you have an older text or ALZ1 catalog, regenerate it from your manifest before installing the current launcher.

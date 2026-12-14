@@ -40,7 +40,7 @@ See the [readable filename guide](readable-disk-names.md) for importer behavior 
 
 Each game folder must contain exactly its declared disk images. Leave extra selectable images and subfolders out. Disk one must sort first alphabetically; list all disks in filename order. Rename copies if necessary so the boot disk comes first. Dotfiles such as macOS `._D1 My two disk game.adf` are ignored by native FlashFloppy navigation.
 
-Do not put the JSON manifest or a launcher ADF inside a game folder. The JSON manifest stays on your computer. Other unrelated collections can remain elsewhere on the USB.
+Do not put the JSON manifest or a launcher ADF inside a game folder. Keep your working manifest on your computer. The starter pack also supplies an example at the USB root. Other unrelated collections can remain elsewhere on the USB.
 
 ## 3. Create and generate the game list
 
@@ -72,7 +72,7 @@ Save the following as `build/my-games.json`. Replace `/path/to/USB/ALF` with the
 
 Supply genres to populate the scrolling category strip. Imported lists without genre facts default to UNKNOWN. The [offline genre guide](catalog-genres.md) describes bulk metadata joins and metadata-only updates.
 
-Optional JSON fields restore the original menu metadata:
+To set a category, year and initial favourite, replace the first entry above with this one.
 
 ```json
 {
@@ -119,7 +119,7 @@ python3 tools/write_catalog.py build/library-plan.staged.json build/ALFCAT.BIN
 python3 tools/import_library.py /path/to/library /path/to/USB/ALF --report build/library-plan.json --apply-plan --copy
 ```
 
-The first command scans only; `--stage` creates host symlinks for validation. The second command calculates the usual two disk fingerprints. The final command copies the selected sets, verifies their SHA-256 and records a local copy journal. Existing source files are preserved. Copies are byte-checked through the filesystem; safely eject after installing the launcher/catalog so queued writes finish before removal. A partial copy can be resumed with the same plan; differing destination files stop the import instead of being overwritten. The importer checks allocation overhead and reserves 32 MiB before it starts. It removes only AppleDouble sidecars attached to its newly created destinations: macOS provenance metadata can otherwise consume one FAT cluster for every file and folder. Original source metadata is left alone. If there is not enough space, use a larger/spare USB.
+The first command writes a local plan and leaves the USB untouched; `--stage` creates host symlinks for validation. The second command calculates the usual two disk fingerprints. The final command copies the selected sets, verifies their SHA-256 and records a local copy journal. Existing source files are preserved. Copies are byte-checked through the filesystem; safely eject after installing the launcher/catalog so queued writes finish before removal. A partial copy can be resumed with the same plan; differing destination files stop the import instead of being overwritten. The importer checks allocation overhead and reserves 32 MiB before it starts. It removes only AppleDouble sidecars attached to its newly created destinations: macOS provenance metadata can otherwise consume one FAT cluster for every file and folder. Original source metadata is left alone. If there is not enough space, use a larger/spare USB.
 
 Keep `build/library-plan.manifest.json` as the editable manifest pointing at the installed USB folders. For future updates, rerun `write_catalog.py` against that manifest after adding/removing games. Keep the report, manifest and journal locally; copy only `ALFCAT.BIN` to the USB root, then install the normal launcher as described below.
 
@@ -178,7 +178,7 @@ ALF/ALF.ADF
 
 The path starts at the USB root with no leading slash. The [startup example](../examples/flashfloppy/INIT_A.CFG) uses the same standard path.
 
-Safely eject the USB from your computer. Insert it into the Gotek and power on the Amiga. The Gotek should select `ALF.ADF`. On first boot ALF reads and validates `ALFCAT.BIN`, saves its prepared library in the ADF, and displays your games. Wait for SAVING GAME LIST to finish. On later unchanged boots it checks the small source identifier and loads the saved records. This still involves Direct Access seeks to cylinder 255 and back; it avoids the full source transfer, decrunch and parse. The actual cached hardware time remains to be measured.
+Safely eject the USB from your computer. Insert it into the Gotek and power on the Amiga. The Gotek should select `ALF.ADF`. On first boot ALF reads and validates `ALFCAT.BIN`, saves its prepared library in the ADF, and displays your games. Wait for SAVING GAME LIST to finish. On later unchanged boots it checks the small source identifier and loads the saved records. This still involves Direct Access seeks to cylinder 255 and back; it avoids the full source transfer, decrunch and parse. A previous 3,145-game physical run measured 25.20 seconds for startup with a compressed cache. See the [hardware timing report](hardware-results/2026-12-13-compressed-adf-timing.md). Your library and hardware may differ.
 
 Press **F10** after startup: CACHE SAVED means the refresh was stored, SAVED LIBRARY means reuse, and CACHE NOT SAVED means the list is usable but will be read again next boot. Press **F9** to force a full reread and rebuild, or hold the **left mouse button** while ALF starts. Regenerating a changed catalog automatically causes one refresh; replacing the launcher ADF starts with an empty cache. Saved favourites remain through F9 and catalog regeneration while game paths and the same launcher ADF are kept. Replacing the ADF with a fresh build resets its cache and preferences; back it up. FAVS NOT SAVED means the current choices are only in memory. See the [favourites and category guide](favourites-and-categories.md). See the [cache guide](identifier-based-adf-cache.md) for the accepted integrity policy and emulator measurements.
 
@@ -196,7 +196,7 @@ Before updating, save a stock STM32F105-compatible FlashFloppy update outside th
 2. Safely eject the USB and insert it into the Gotek with the Amiga powered off.
 3. Enter the FlashFloppy updater by powering on while holding both direction buttons; supported Select/rotary controls can be used as described in the official guide.
 4. When the updater appears, release the buttons and let the update finish with stable power. Do not remove the USB or turn off power during programming.
-5. Confirm the application reports `3.44-alf1`. A.L.F.'s read-only diagnostic can also read the reported firmware string.
+5. Confirm the application reports `3.44-alf1` on the Gotek display.
 6. After a successful update, move the update package out of the USB root when the stick is next connected to your computer.
 
 An unchanged version means the update has not been confirmed. Stop and use the upstream error guide rather than trying packages for a different MCU. E01 can mean no compatible update was found; E02 indicates multiple update files. Repeated flash errors need upstream recovery instructions.

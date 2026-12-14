@@ -1,5 +1,7 @@
 # Read-only Gotek hardware test
 
+> Development history. For the current setup, controls and return procedure, use the [first-tester guide](first-test-guide.md).
+
 **Historical experiment log.** The standalone diagnostic, swap, boot-target and timing modes described below have been removed. Use the [first-tester guide](first-test-guide.md) for the official launcher and [emulator testing](emulator-testing.md) for current test commands.
 
 ## Preparing the user's test stick

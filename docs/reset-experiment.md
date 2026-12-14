@@ -1,5 +1,7 @@
 # Reset observability experiment plan
 
+> Development history. For the current setup, controls and return procedure, use the [first-tester guide](first-test-guide.md).
+
 Date: 2026-12-08. Status: automatic detection is proposed; no physical signal captures or detector implemented.
 
 The user verified an intentional software reset into a selected ADF on real hardware. Detecting player-initiated resets remains a separate experiment. See [the reboot instructions](gotek-test.md#reboot-into-the-selected-adf).

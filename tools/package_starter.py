@@ -22,7 +22,6 @@ FF_REV = '830edcda740a1582d3dc76e0ee774b71ad400053'
 FW_SHA = '85108b6354e8d650bd02310cba7ffcf38817291b906da471f12092044736aa83'
 GAMES = [
     ('Solid Gold', 'SOLIDGLD', '81a08c1a73be2a5bc8e06f351572d3203d520293054ba833031268d6e7ffe0a6'),
-    ('Trap Runner', 'TRAPRUN', '9fb4f4e78e44377ea340583f97feb986d87de751e015acf94b7edbd0e96aec91'),
 ]
 
 
@@ -65,9 +64,10 @@ def package(upstream, output):
     if len(launcher) != 901120 or checksum(launcher[:1024]) != 0xffffffff:
         raise ValueError('launcher is not a valid DD boot image')
     copy('USBROOT/ALF/ALF.ADF', ROOT / 'build/ALF.adf')
-    add('USBROOT/INIT_A.CFG', 'ALF/ALF.ADF\n')
-    add('USBROOT/FF.CFG', 'nav-mode = native\nimage-on-startup = static\nejected-on-startup = no\n'
-        'folder-sort = always\nsort-priority = folders\nautoselect-file-secs = 2\nautoselect-folder-secs = 2\n')
+    # Ship the same startup files used in the installation tutorial.
+    config = ROOT / 'examples/flashfloppy'
+    copy('USBROOT/INIT_A.CFG', config / 'INIT_A.CFG')
+    copy('USBROOT/FF.CFG', config / 'FF.CFG.fragment')
     add('FIRMWARE/FF_Gotek-3.44-alf1.upd', firmware)
     copy('START-HERE.md', ROOT / 'docs/starter-pack.md')
     copy('NOTICES/ALF-GPL-3.0.txt', ROOT / 'LICENSE')
